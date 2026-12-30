@@ -1,1 +1,1 @@
-{"category": "Review", "author": "nakiner", "changes": "Comments made in Branch stay in Branch instead of also appearing in workspace and chat views."}
+{"category": "Review", "author": "nakiner", "changes": "A submitted comment says \"Handed to the chat\" and no longer \"Sent to the agent\": the plugin cannot know whether the message was removed from the queue. Needs agenticc 0.9.7."}

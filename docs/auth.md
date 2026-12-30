@@ -30,6 +30,8 @@ A plugin with `code` and at least one `net:<host>` permission can declare `"auth
 | `scopes` | string[] | no | Up to 64 scopes; each is 1–200 characters without whitespace or control characters. |
 | `port` | integer | no | Redirect port for `authorize`, `1024`–`65535`. Default `0` picks any free port. Not allowed with `device`. |
 
+Until your app is registered with the service, write a placeholder in angle brackets as `client_id`, such as `"<register an app>"`: the login then says that this is missing, and asks nobody.
+
 There is **no `client_secret` field**: plugins are public, so services that require a client secret cannot use `auth`.
 
 ## How sign-in works
@@ -60,8 +62,9 @@ Write `${secret.login}` in an `http` action **header only** (never in `body` or 
 ## Consent, updates and signing out
 
 - Before enabling, the user sees the auth URLs and scopes.
-- If an update changes the auth URLs or scopes, the plugin is disabled until enabled again.
+- If an update changes the auth URLs, the scopes, the `client_id` or the port, the person is asked again. One that changes `client_id` or `token`, or drops `auth`, ends the login that is kept.
 - Disabling keeps the login; removing the plugin deletes it.
+- In the desktop app the settings have "Sign in" and "Sign out" too, without your code. A loaded script then gets `settings` with `login` in `changed`.
 - Signing out deletes the local token without notifying the remote service.
 
 ## Example: GitHub Device Flow

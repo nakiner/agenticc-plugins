@@ -1,1 +1,1 @@
-{"category": "Search", "author": "nakiner", "build": "src/web-search", "needs": "A Exa API key", "changes": "First version in the store."}
+{"category": "Search", "author": "nakiner", "build": "src/web-search", "needs": "An Exa API key", "changes": "A result has only the fields of the contract: title, url and snippet."}

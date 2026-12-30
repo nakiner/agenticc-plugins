@@ -8,4 +8,4 @@ The connection uses `muse acp` with `MUSE_EXPERIMENTAL_ACP=on`. That ACP mode is
 - `muse-code_muse:acp` is the connection name agenticc writes for this plugin.
 - The plugin has no actions, panels or settings.
 
- Install Muse Code first, then sign in with the command above. The plugin is not tried with the live program.
+Install Muse Code first, then sign in with the command above. The plugin is not tried with the live program.

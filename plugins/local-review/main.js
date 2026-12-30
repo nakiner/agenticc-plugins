@@ -1,6 +1,8 @@
 // Comments on lines of the changes, sent to the agent as one message. The store has two
 // entries for a comment: <workspace>/<chat>/<id> and its text under <the same>/text, which
 // may be too long to travel in `with`. Nothing is kept in memory between two events.
+// chat.send has no answer: the message may wait in the queue and be removed there. So a
+// comment says that it was handed to the chat, at `sent`, and never that the agent has it.
 const prefixOf = e => e.workspace + "/" + (e.chat ? e.chat + "/" : ""); // a shell has no chat: it sees those of all
 const load = (e, then) => emit({do: "store.get", prefix: prefixOf(e), with: then});
 const quoted = 20; // lines of the code in the message
@@ -44,7 +46,7 @@ on("store.value", e => {
       return emit({do: "done", error: "there is no comment " + ask.id});
     }
     if (ask.then === "resolve") n.state = n.state === "open" ? "resolved" : "open";
-    if (ask.then === "edited") delete n.sent; // the agent has not seen this text
+    if (ask.then === "edited") delete n.sent; // this text was not handed to the chat
     keep(n);
     if (ask.then === "delete") {
       changed[n.key] = changed[n.key + "/text"] = null;
@@ -60,9 +62,9 @@ on("store.value", e => {
       keep(n);
     }
   }
-  if (ask.then === "list") return emit({do: "done", text: notes.map(n => n.id + (n.state === "open" ? n.sent ? " (sent)" : "" : " (resolved)") + " " + written(n)).join("\n\n") || "There are no comments."});
+  if (ask.then === "list") return emit({do: "done", text: notes.map(n => n.id + (n.state === "open" ? n.sent ? " (handed to the chat)" : "" : " (resolved)") + " " + written(n)).join("\n\n") || "There are no comments."});
   if (ask.then === "submit") {
-    if (!fresh.length) return emit({do: "done", text: "There is no new comment to send."});
+    if (!fresh.length) return emit({do: "done", text: "There is no new comment."});
     emit({do: "chat.send", text: "Review of the current changes:\n\n" + fresh.map(written).join("\n\n")});
     for (const n of fresh) {
       n.sent = new Date().toISOString();
@@ -71,7 +73,7 @@ on("store.value", e => {
   }
   if (Object.keys(changed).length) emit({do: "store.set", values: changed});
   show(notes, branch);
-  if (ask.then === "submit") emit({do: "done", text: fresh.length === 1 ? "1 comment sent" : fresh.length + " comments sent"});
+  if (ask.then === "submit") emit({do: "done", text: (fresh.length === 1 ? "1 comment" : fresh.length + " comments") + " handed to the chat"});
 });
 
 // path:12-14, the lines, the comment.
@@ -88,9 +90,9 @@ function written(n) {
 function show(notes, branch) {
   const count = notes.filter(n => n.state === "open" && !n.sent).length;
   for (const view of ["workspace", "chat", ...(branch ? ["branch"] : [])]) {
-    emit({do: "diff.threads", view, count, threads: notes.filter(n => n.view === view || n.view !== "branch" && n.place.side === "new" && view !== "branch").slice(-500).map(n => ({
+    emit({do: "changes.threads", view, count, threads: notes.filter(n => n.view === view || n.view !== "branch" && n.place.side === "new" && view !== "branch").slice(-500).map(n => ({
       id: n.id, state: n.state, place: n.place,
-      notes: [{id: "text", author: "You", text: n.text, at: n.at}, ...(n.sent ? [{author: "Local review", text: "Sent to the agent", at: n.sent}] : [])],
+      notes: [{id: "text", author: "You", text: n.text, at: n.at}, ...(n.sent ? [{author: "Local review", text: "Handed to the chat", at: n.sent}] : [])],
       buttons: [{id: "resolve", label: n.state === "open" ? "Resolve" : "Open again"}, {id: "delete", label: "Delete"}]}))});
   }
 }

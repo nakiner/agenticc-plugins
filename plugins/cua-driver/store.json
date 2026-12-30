@@ -1,1 +1,1 @@
-{"category": "Computer use", "author": "nakiner", "needs": "Cua Driver", "changes": "First version in the store. Not tried with the live program yet."}
+{"category": "Computer use", "author": "nakiner", "needs": "Cua Driver", "changes": "On Linux the program gets DISPLAY, WAYLAND_DISPLAY and XAUTHORITY, so that it finds the screen. Needs agenticc 0.9.7. Not tried with the live program yet."}

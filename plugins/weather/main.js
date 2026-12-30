@@ -55,8 +55,8 @@ on("http.done", e => {
   ]);
 });
 
-function draw(city, body) {
-  emit({do: "panel", id: "today", title: city, body: [...body,
+function draw(city, elements) {
+  emit({do: "panel", id: "today", title: city, elements: [...elements,
     {kind: "field", id: "city", label: "City", value: city, placeholder: "Name"},
     {kind: "button", id: "show", label: "Show", icon: "refresh", style: "main"}]});
 }

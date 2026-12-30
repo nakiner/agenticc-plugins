@@ -2,7 +2,7 @@
 
 Permissions control what a plugin's `code` may ask agenticc to do. They are declared in `plugin.json` under `"permissions"` (up to 64 unique entries; requires `code`).
 
-Before a plugin is enabled, agenticc shows the user every permission, host, login address, external program, hook, memory limit above 64 MB, and file to download. If a later update asks for anything more, the plugin is disabled until the user enables it again.
+Before a plugin is enabled, agenticc shows the user every permission, host, login address, external program, hook, memory limit above 64 MB, file to download, and environment variable that a program gets (`pass_env`). If a later update asks for anything more, the plugin is disabled until the user enables it again.
 
 ## Available permissions
 
@@ -15,7 +15,7 @@ Before a plugin is enabled, agenticc shows the user every permission, host, logi
 | `net:<host>` | Send HTTP requests to `<host>` (exact hostname or IP, no scheme, port or path), and attach secrets to `https://` requests to that host. | Allows private/local hosts when explicitly named. |
 | `http` | Send HTTP requests to any public host on the internet. | Never carries secrets. Cannot reach private or loopback addresses. |
 | `microphone` | Receive audio recordings made with the dictation button (`audio` event). | Requires `speech` in `plugin.json`. |
-| `changes` | Receive changed file names, Git repository metadata (`repo`), line comments (`changes.comment`), `place` action arguments, and show threads in Changes (`diff.threads`). | Read-only view of changes; cannot edit workspace files. |
+| `changes` | Receive changed file names, Git repository metadata (`repo`), line comments (`changes.comment`), `place` action arguments, and show threads in Changes (`changes.threads`). | Read-only view of changes; cannot edit workspace files. |
 | `chat.send` | Send a message to the current chat's agent (`chat.send`). | Only once per piece of work started by a person's `click` or `command` in a chat. |
 
 ## What needs no permission
@@ -27,6 +27,7 @@ These actions are always available to plugin code because the user sees the resu
 - Showing progress (`progress`)
 - Finishing work (`done`)
 - Starting a declared `auth` sign-in (`login`), which opens a browser only after a person's `click` or `command`
+- Ending a module's answer (`end`)
 
 ## What is never possible
 

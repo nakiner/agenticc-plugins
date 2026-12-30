@@ -1,7 +1,8 @@
 {
   "api": 2,
+  "agenticc": "0.9.7",
   "name": "local-review",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "title": "Local review",
   "about": "Comment on lines of the changes and send them to the agent as one review.",
   "code": {"js": "main.js"},
@@ -14,7 +15,7 @@
     {"name": "edit", "about": "Change the text of a comment", "args": [{"name": "id", "kind": "text"}, {"name": "text", "kind": "text"}]},
     {"name": "resolve", "about": "Resolve a comment, or open it again", "args": [{"name": "id", "kind": "text"}]},
     {"name": "delete", "about": "Delete a comment", "args": [{"name": "id", "kind": "text"}]},
-    {"name": "submit", "about": "Send the new comments to the agent"}
+    {"name": "submit", "about": "Hand the new comments to the chat as one message"}
   ],
   "ui": [{"place": "changes", "id": "submit", "label": "Submit review", "icon": "check", "action": "submit"}]
 }

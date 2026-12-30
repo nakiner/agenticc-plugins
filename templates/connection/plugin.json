@@ -1,5 +1,6 @@
 {
   "api": 2,
+  "agenticc": "0.9.7",
   "name": "example-connection",
   "version": "1.0.0",
   "title": "Example connection",
@@ -7,7 +8,7 @@
   "connections": [
     {
       "id": "agent",
-      "name": "Example Agent",
+      "title": "Example Agent",
       "command": "example-agent",
       "args": ["acp"],
       "install": "Install example-agent from its project page."

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
+	"math"
 	"net"
 	"net/url"
 	"regexp"
@@ -22,6 +23,7 @@ const (
 	manifestLimit = 64 << 10
 	maxWasmMB     = 512
 	maxFileSize   = 4 << 30
+	maxBound      = 1<<53 - 1 // as far as a number of JSON is exact
 	loginSecret   = "login"
 	slugWords     = "1-64 lower-case letters, digits and hyphens, beginning with a letter or digit"
 )
@@ -33,7 +35,9 @@ var (
 	envNameRE    = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,127}$`)
 	headerNameRE = regexp.MustCompile(`^[A-Za-z0-9-]{1,128}$`)
 	hostNameRE   = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$`)
-	languageRE   = regexp.MustCompile(`^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$`)
+	leastRE      = regexp.MustCompile(`^\d{1,9}\.\d{1,9}\.\d{1,9}$`)
+	filledRE     = regexp.MustCompile(`\$\{[^}]*\}`)
+	deviceRE     = regexp.MustCompile(`(?i)^(con|prn|aux|nul|conin\$|conout\$|(com|lpt)[1-9¹²³])$`)
 	fileNameRE   = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
 	digestRE     = regexp.MustCompile(`^[0-9a-f]{64}$`)
 	secretUseRE  = regexp.MustCompile(`\$\{secret\.([^}]*)\}`)
@@ -44,6 +48,7 @@ var (
 	argKinds     = []string{"text", "integer", "choice", "file", "place"}
 	buttonPlaces = []string{"composer", "message", "changes"}
 	panelPlaces  = []string{"panel", "settings"}
+	systems      = []string{"darwin", "linux", "windows"}
 	allowedIcons = []string{
 		"activity", "archive", "branch", "chat", "check", "clock", "code", "copy", "diff", "file",
 		"folder", "info", "key", "microphone", "monitor", "moon", "palette", "pencil", "phone", "plug",
@@ -54,6 +59,7 @@ var (
 		"PostToolUseFailure", "PermissionRequest", "PreCompact", "PostCompact",
 		"Stop", "SubagentStart", "SubagentStop", "Notification",
 	}
+	setForAgent      = []string{"HOME", "USERPROFILE", "TMPDIR", "TEMP", "TMP", "BROWSER"}
 	withheldEnvExact = []string{
 		"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY",
 		"AWS_BEARER_TOKEN_BEDROCK", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN",
@@ -66,6 +72,7 @@ var (
 
 type manifest struct {
 	API         int      `json:"api"`
+	Agenticc    string   `json:"agenticc"`
 	Name        string   `json:"name"`
 	Version     string   `json:"version"`
 	Title       string   `json:"title"`
@@ -106,10 +113,8 @@ type manifest struct {
 		Icon   string `json:"icon"`
 		Action string `json:"action"`
 	} `json:"ui"`
-	Speech *struct {
-		Languages []string `json:"languages"`
-	} `json:"speech"`
-	Auth *struct {
+	Speech *struct{} `json:"speech"`
+	Auth   *struct {
 		Authorize string   `json:"authorize"`
 		Device    string   `json:"device"`
 		Token     string   `json:"token"`
@@ -124,14 +129,16 @@ type manifest struct {
 		Size   int64  `json:"size"`
 	} `json:"files"`
 	MCP []struct {
-		Name    string            `json:"name"`
-		Command string            `json:"command"`
-		Args    []string          `json:"args"`
-		Env     map[string]string `json:"env"`
-		Install string            `json:"install"`
-		URL     string            `json:"url"`
-		Type    string            `json:"type"`
-		Headers map[string]string `json:"headers"`
+		Name      string            `json:"name"`
+		Command   string            `json:"command"`
+		Args      []string          `json:"args"`
+		Env       map[string]string `json:"env"`
+		PassEnv   []string          `json:"pass_env"`
+		Install   string            `json:"install"`
+		URL       string            `json:"url"`
+		Type      string            `json:"type"`
+		Headers   map[string]string `json:"headers"`
+		Platforms []string          `json:"platforms"`
 	} `json:"mcp"`
 	Hooks []struct {
 		Role           string `json:"role"`
@@ -149,13 +156,14 @@ type manifest struct {
 		KeepBackground bool   `json:"keep_background"`
 	} `json:"hooks"`
 	Connections []struct {
-		ID      string            `json:"id"`
-		Name    string            `json:"name"`
-		Command string            `json:"command"`
-		Args    []string          `json:"args"`
-		Env     map[string]string `json:"env"`
-		PassEnv []string          `json:"pass_env"`
-		Install string            `json:"install"`
+		ID        string            `json:"id"`
+		Title     string            `json:"title"`
+		Command   string            `json:"command"`
+		Args      []string          `json:"args"`
+		Env       map[string]string `json:"env"`
+		PassEnv   []string          `json:"pass_env"`
+		Install   string            `json:"install"`
+		Platforms []string          `json:"platforms"`
 	} `json:"connections"`
 }
 
@@ -166,8 +174,8 @@ type setting struct {
 	Kind        string         `json:"kind"`
 	Default     jsontext.Value `json:"default"`
 	Options     []string       `json:"options"`
-	Min         *int64         `json:"min"`
-	Max         *int64         `json:"max"`
+	Min         *float64       `json:"min"`
+	Max         *float64       `json:"max"`
 	Unit        string         `json:"unit"`
 	Multiline   bool           `json:"multiline"`
 	Placeholder string         `json:"placeholder"`
@@ -189,10 +197,30 @@ func (c *checker) text(field, val string, req bool, limit int) {
 		c.fail(field, "is missing")
 	case utf8.RuneCountInString(val) > limit:
 		c.fail(field, "is longer than %d characters", limit)
-	case strings.ContainsFunc(val, unicode.IsControl):
-		c.fail(field, "must be one line without control characters")
+	case strings.ContainsFunc(val, reorders):
+		c.fail(field, "must be one line without control characters and ones that change the direction of text")
 	}
 }
+
+// exact checks a value that a person has to see as it is.
+func (c *checker) exact(field, val string) {
+	if strings.ContainsFunc(val, invisible) {
+		c.fail(field, "must be one line without control characters and invisible ones")
+	}
+}
+
+// invisible is a character that has no place in what runs or is reached.
+func invisible(r rune) bool {
+	return r == '\u2800' || unicode.IsControl(r) ||
+		unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp, unicode.Variation_Selector, unicode.Other_Default_Ignorable_Code_Point)
+}
+
+// reorders is a character that has no place in a readable line.
+func reorders(r rune) bool {
+	return r != '\t' && unicode.IsControl(r) || r >= 0x202A && r <= 0x202E || r >= 0x2066 && r <= 0x2069 || unicode.In(r, unicode.Zl, unicode.Zp)
+}
+
+func reordersLines(r rune) bool { return r != '\n' && r != '\r' && reorders(r) }
 
 func (c *checker) name(field, val string, re *regexp.Regexp, words string) {
 	if val == "" {
@@ -239,8 +267,10 @@ func (c *checker) https(field, val string, loopback bool) {
 	case val == "":
 		c.fail(field, "is missing")
 	case err != nil || u.Hostname() == "" || u.User != nil || len(val) > 2048 || !portOK ||
-		strings.ContainsFunc(val, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }):
+		strings.ContainsFunc(val, func(r rune) bool { return unicode.IsSpace(r) || invisible(r) }):
 		c.fail(field, "%q is not an address without a user name", val)
+	case !hostNameRE.MatchString(u.Hostname()) && net.ParseIP(u.Hostname()) == nil:
+		c.fail(field, "%+q must name its host with the letters a-z, digits, dots and hyphens; another alphabet is written xn--…", val)
 	case u.Scheme == "https":
 	case loopback && u.Scheme == "http" && (strings.EqualFold(u.Hostname(), "localhost") || net.ParseIP(u.Hostname()).IsLoopback()):
 	default:
@@ -249,26 +279,54 @@ func (c *checker) https(field, val string, loopback bool) {
 }
 
 func (c *checker) plain(field, val string) {
-	if len(val) > 4096 || strings.ContainsFunc(val, unicode.IsControl) {
-		c.fail(field, "must be one line of at most 4096 bytes without control characters")
+	if len(val) > 4096 {
+		c.fail(field, "is longer than 4096 bytes")
 	}
+	c.exact(field, val)
 	if secretUseRE.MatchString(val) {
 		c.fail(field, "a secret goes to a host the plugin was granted, never to a program")
 	}
 }
 
-func (c *checker) process(field, cmd string, args []string, env map[string]string, install string) {
+// process checks a program; filled is the ${…} that agenticc fills in there, "" for none.
+func (c *checker) process(field, filled, cmd string, args []string, env map[string]string, passEnv []string, install string) {
+	value := func(at, val string) {
+		c.plain(at, val)
+		if use := filledRE.FindString(strings.ReplaceAll(val, filled, "")); use != "" && !secretUseRE.MatchString(val) {
+			c.fail(at, "%s is nothing agenticc fills in here", use)
+		}
+	}
 	c.text(field+".command", cmd, true, 1000)
-	c.plain(field+".command", cmd)
+	value(field+".command", cmd)
 	c.text(field+".install", install, false, 500)
 	c.count(field+".args", len(args), 64)
 	c.count(field+".env", len(env), 64)
+	c.count(field+".pass_env", len(passEnv), 64)
 	for i, a := range args {
-		c.plain(fmt.Sprintf("%s.args[%d]", field, i), a)
+		value(fmt.Sprintf("%s.args[%d]", field, i), a)
 	}
 	for _, k := range slices.Sorted(maps.Keys(env)) {
 		c.name(field+".env", k, envNameRE, "the name of an environment variable")
-		c.plain(field+".env."+k, env[k])
+		value(field+".env."+k, env[k])
+		if slices.ContainsFunc(passEnv, func(passed string) bool { return strings.EqualFold(passed, k) }) {
+			c.fail(field+".env."+k, "is in pass_env too: keep it in pass_env to pass the person's own value, or in env to give one")
+		}
+	}
+	for i, k := range passEnv {
+		at := fmt.Sprintf("%s.pass_env[%d]", field, i)
+		c.name(at, k, envNameRE, "the name of an environment variable")
+		if isWithheldEnv(k) {
+			c.fail(at, "%q is a credential variable", k)
+		}
+	}
+}
+
+func (c *checker) platforms(field string, names []string) {
+	seen := map[string]bool{}
+	for i, name := range names {
+		at := fmt.Sprintf("%s.platforms[%d]", field, i)
+		c.oneOf(at, name, systems)
+		c.once(at, name, seen)
 	}
 }
 
@@ -347,7 +405,16 @@ func (m manifest) allows(p string) bool { return slices.Contains(m.Permissions, 
 
 func (m manifest) validate() []string {
 	c := &checker{}
+	if m.Agenticc != "" && !leastRE.MatchString(m.Agenticc) {
+		c.fail("agenticc", "%q must be a version such as 0.9.7", m.Agenticc)
+	}
 	c.name("name", m.Name, pluginNameRE, slugWords)
+	c.exact("version", m.Version)
+	for _, f := range [][2]string{{"name", m.Name}, {"title", m.Title}} {
+		if strings.EqualFold(strings.TrimSpace(f[1]), "agenticc") {
+			c.fail(f[0], "%q is the name of the program itself", f[1])
+		}
+	}
 	for _, f := range []struct {
 		name, val string
 		req       bool
@@ -466,8 +533,15 @@ func (m manifest) checkToolsAndFiles(c *checker) {
 		if len(t.Description) > 8<<10 {
 			c.fail(f+".description", "is longer than 8 KiB")
 		}
-		if len(t.Parameters) > 0 && t.Parameters.Kind() != jsontext.KindBeginObject {
-			c.fail(f+".parameters", "must be a JSON Schema object")
+		if strings.ContainsFunc(t.Description, reordersLines) {
+			c.fail(f+".description", "must not have control characters or ones that change the direction of text")
+		}
+		if len(t.Parameters) > 0 {
+			if err := checkSchema(t.Parameters, 0); err != nil {
+				c.fail(f+".parameters", "is not a JSON Schema agenticc can use: %s", err)
+			} else if !isObjectSchema(t.Parameters) {
+				c.fail(f+".parameters", `must be a JSON Schema with "type": "object"`)
+			}
 		}
 	}
 	seenFiles := map[string]bool{}
@@ -504,8 +578,19 @@ func (m manifest) checkSettings(c *checker) {
 		c.text(f+".placeholder", s.Placeholder, false, 200)
 		c.oneOf(f+".kind", s.Kind, settingKinds)
 		c.options(f, s.Kind, s.Options)
-		if s.Kind != "integer" && (s.Min != nil || s.Max != nil) || s.Min != nil && s.Max != nil && *s.Max < *s.Min {
-			c.fail(f, "min and max are for an integer, and max is not below min")
+		for _, bound := range []*float64{s.Min, s.Max} {
+			switch {
+			case bound == nil:
+			case s.Kind != "integer" && s.Kind != "number":
+				c.fail(f, "min and max are for an integer or a number")
+			case math.Abs(*bound) > maxBound:
+				c.fail(f, "min and max are at most %d, above or below zero", int64(maxBound))
+			case s.Kind == "integer" && *bound != math.Trunc(*bound):
+				c.fail(f, "min and max of an integer are whole numbers")
+			}
+		}
+		if s.Min != nil && s.Max != nil && *s.Max < *s.Min {
+			c.fail(f, "max is below min")
 		}
 		if s.Kind == "secret" && s.Key == loginSecret {
 			c.fail(f+".key", "%q is reserved for login", s.Key)
@@ -525,6 +610,12 @@ func checkSettingDefault(s setting) error {
 		}
 		return nil
 	}
+	within := func(n float64) error {
+		if s.Min != nil && n < *s.Min || s.Max != nil && n > *s.Max {
+			return errors.New("is outside min and max")
+		}
+		return nil
+	}
 	switch s.Kind {
 	case "bool":
 		return read(new(bool), "true or false")
@@ -533,18 +624,22 @@ func checkSettingDefault(s setting) error {
 		if err := read(&n, "a whole number"); err != nil {
 			return err
 		}
-		if s.Min != nil && n < *s.Min || s.Max != nil && n > *s.Max {
-			return fmt.Errorf("%d is outside min and max", n)
-		}
+		return within(float64(n))
 	case "number":
-		return read(new(float64), "a number")
+		var n float64
+		if err := read(&n, "a number"); err != nil {
+			return err
+		}
+		return within(n)
 	case "list":
 		var list []string
 		if err := read(&list, "a list of texts"); err != nil {
 			return err
 		}
-		if len(list) > 100 || slices.ContainsFunc(list, func(v string) bool { return len(v) > 1000 || strings.ContainsAny(v, ",\n\r") }) {
-			return errors.New("must have at most 100 entries of 1000 bytes, without commas and line breaks")
+		if len(list) > 100 || slices.ContainsFunc(list, func(v string) bool {
+			return len(v) > 1000 || strings.ContainsRune(v, ',') || strings.ContainsFunc(v, reorders)
+		}) {
+			return errors.New("must have at most 100 entries of 1000 bytes, without commas, control characters and line breaks")
 		}
 	case "secret":
 		return errors.New("a secret has no default")
@@ -556,8 +651,12 @@ func checkSettingDefault(s setting) error {
 		if s.Kind == "choice" && !slices.Contains(s.Options, text) {
 			return fmt.Errorf("%q is not one of %s", text, strings.Join(s.Options, ", "))
 		}
-		if len(text) > 10_000 || !s.Multiline && strings.ContainsAny(text, "\n\r") {
-			return errors.New("must be at most 10000 bytes, and one line unless multiline is set")
+		unfit := reorders
+		if s.Multiline {
+			unfit = reordersLines
+		}
+		if len(text) > 10_000 || strings.ContainsFunc(text, unfit) {
+			return errors.New("must be at most 10000 bytes without control characters, and one line unless multiline is set")
 		}
 	}
 	return nil
@@ -622,17 +721,8 @@ func (m manifest) checkActionsAndUI(c *checker) {
 }
 
 func (m manifest) checkSpeechAndAuth(c *checker) {
-	if m.Speech != nil {
-		if !m.allows("microphone") {
-			c.fail("speech", `needs "microphone" in permissions`)
-		}
-		c.count("speech.languages", len(m.Speech.Languages), 200)
-		if len(m.Speech.Languages) == 0 {
-			c.fail("speech.languages", "is missing")
-		}
-		for i, code := range m.Speech.Languages {
-			c.name(fmt.Sprintf("speech.languages[%d]", i), code, languageRE, "a language code such as en or pt-BR")
-		}
+	if m.Speech != nil && !m.allows("microphone") {
+		c.fail("speech", `needs "microphone" in permissions`)
 	}
 	if a := m.Auth; a != nil {
 		if (a.Authorize == "") == (a.Device == "") {
@@ -644,9 +734,10 @@ func (m manifest) checkSpeechAndAuth(c *checker) {
 		}
 		c.https("auth.token", a.Token, false)
 		c.text("auth.client_id", a.ClientID, true, 200)
+		c.exact("auth.client_id", a.ClientID)
 		c.count("auth.scopes", len(a.Scopes), 64)
 		for i, sc := range a.Scopes {
-			if sc == "" || len(sc) > 200 || strings.ContainsFunc(sc, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) {
+			if sc == "" || len(sc) > 200 || strings.ContainsFunc(sc, func(r rune) bool { return unicode.IsSpace(r) || invisible(r) }) {
 				c.fail(fmt.Sprintf("auth.scopes[%d]", i), "must be one word of at most 200 characters")
 			}
 		}
@@ -664,19 +755,20 @@ func (m manifest) checkMCPAndConnections(c *checker) {
 	for i, s := range m.MCP {
 		f := fmt.Sprintf("mcp[%d]", i)
 		c.slug(f+".name", s.Name, seenMCP)
+		c.platforms(f, s.Platforms)
 		if (s.Command == "") == (s.URL == "") {
 			c.fail(f, "needs either command or url")
 		}
 		if s.Command != "" {
-			c.process(f, s.Command, s.Args, s.Env, s.Install)
+			c.process(f, "${plugin}", s.Command, s.Args, s.Env, s.PassEnv, s.Install)
 			if s.Type != "" || len(s.Headers) > 0 {
 				c.fail(f, "type and headers go with url")
 			}
 			continue
 		}
 		c.https(f+".url", s.URL, true)
-		if len(s.Args)+len(s.Env) > 0 || s.Install != "" {
-			c.fail(f, "args, env and install go with command")
+		if len(s.Args)+len(s.Env)+len(s.PassEnv) > 0 || s.Install != "" {
+			c.fail(f, "args, env, pass_env and install go with command")
 		}
 		if s.Type != "" {
 			c.oneOf(f+".type", s.Type, []string{"http", "sse"})
@@ -686,6 +778,7 @@ func (m manifest) checkMCPAndConnections(c *checker) {
 			v := s.Headers[k]
 			c.name(f+".headers", k, headerNameRE, "the name of an HTTP header")
 			c.text(f+".headers."+k, v, true, 4096)
+			c.exact(f+".headers."+k, v)
 			for _, use := range secretUseRE.FindAllStringSubmatch(v, -1) {
 				if !slices.ContainsFunc(m.Settings, func(st setting) bool { return st.Kind == "secret" && st.Key == use[1] }) {
 					c.fail(f+".headers."+k, "%s names no setting of kind secret", use[0])
@@ -703,19 +796,20 @@ func (m manifest) checkMCPAndConnections(c *checker) {
 		if m.Name != "" && cn.ID != "" && len(m.Name)+1+len(cn.ID) > 64 {
 			c.fail(f+".id", "full name %s_%s is longer than 64 characters", m.Name, cn.ID)
 		}
-		c.text(f+".name", cn.Name, true, 100)
-		c.process(f, cn.Command, cn.Args, cn.Env, cn.Install)
+		c.text(f+".title", cn.Title, true, 100)
+		c.platforms(f, cn.Platforms)
+		c.process(f, "", cn.Command, cn.Args, cn.Env, cn.PassEnv, cn.Install)
 		for _, k := range slices.Sorted(maps.Keys(cn.Env)) {
 			if isWithheldEnv(k) {
 				c.fail(f+".env."+k, "is a credential variable")
 			}
+			if isSetForAgent(k) {
+				c.fail(f+".env."+k, "is set by agenticc: remove it")
+			}
 		}
-		c.count(f+".pass_env", len(cn.PassEnv), 64)
 		for j, k := range cn.PassEnv {
-			at := fmt.Sprintf("%s.pass_env[%d]", f, j)
-			c.name(at, k, envNameRE, "the name of an environment variable")
-			if isWithheldEnv(k) {
-				c.fail(at, "%q is a credential variable", k)
+			if isSetForAgent(k) {
+				c.fail(fmt.Sprintf("%s.pass_env[%d]", f, j), "%q is set by agenticc: remove it", k)
 			}
 		}
 	}
@@ -835,9 +929,15 @@ func isWithheldEnv(name string) bool {
 		slices.ContainsFunc(withheldEnvExact, func(v string) bool { return strings.EqualFold(v, name) })
 }
 
+// isSetForAgent is a variable that agenticc sets itself for the agent of a connection.
+func isSetForAgent(name string) bool {
+	return slices.ContainsFunc(setForAgent, func(v string) bool { return strings.EqualFold(v, name) })
+}
+
+// validRelPath is a plain path inside the plugin that Linux, macOS and Windows can have.
 func validRelPath(value string) bool {
 	if value == "" || value == "." || len(value) > 255 || !fs.ValidPath(value) ||
-		strings.ContainsAny(value, `\:`) || strings.ContainsFunc(value, unicode.IsControl) {
+		strings.ContainsAny(value, `\:*?"<>|`) || strings.ContainsFunc(value, invisible) {
 		return false
 	}
 	for part := range strings.SplitSeq(value, "/") {
@@ -845,9 +945,7 @@ func validRelPath(value string) bool {
 			return false
 		}
 		stem, _, _ := strings.Cut(part, ".")
-		upper := strings.ToUpper(stem)
-		if slices.Contains([]string{"CON", "PRN", "AUX", "NUL"}, upper) ||
-			len(upper) == 4 && (strings.HasPrefix(upper, "COM") || strings.HasPrefix(upper, "LPT")) && upper[3] >= '1' && upper[3] <= '9' {
+		if deviceRE.MatchString(strings.TrimRight(stem, " ")) {
 			return false
 		}
 	}

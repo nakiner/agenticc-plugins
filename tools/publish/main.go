@@ -29,15 +29,18 @@ type image struct {
 	SHA256 string `json:"sha256"`
 }
 
-// release is one published version.
+// release is one published version, with what it takes to run it.
 type release struct {
-	Version string `json:"version"`
-	Source  string `json:"source"`
-	SHA256  string `json:"sha256"`
-	Size    int    `json:"size"`
-	Date    string `json:"date"`
-	Changes string `json:"changes,omitempty"`
-	Content string `json:"content"` // digest of what the archive was made from
+	Version   string   `json:"version"`
+	API       int      `json:"api"`
+	Agenticc  string   `json:"agenticc,omitempty"`  // the least version of agenticc
+	Platforms []string `json:"platforms,omitempty"` // none is all
+	Source    string   `json:"source"`
+	SHA256    string   `json:"sha256"`
+	Size      int      `json:"size"`
+	Date      string   `json:"date"`
+	Changes   string   `json:"changes,omitempty"`
+	Content   string   `json:"content"` // digest of what the archive was made from
 }
 
 type entry struct {
@@ -46,11 +49,9 @@ type entry struct {
 	Description string   `json:"description,omitempty"`
 	Author      string   `json:"author,omitempty"`
 	Category    string   `json:"category,omitempty"`
-	Platforms   []string `json:"platforms,omitempty"`
 	Homepage    string   `json:"homepage,omitempty"`
 	Needs       string   `json:"needs,omitempty"`
 	Permissions []string `json:"permissions,omitempty"`
-	API         int      `json:"api"`
 	Parts       *parts   `json:"parts,omitempty"`
 	Icon        *image   `json:"icon,omitempty"`
 	Screenshots []image  `json:"screenshots,omitempty"`
@@ -58,16 +59,31 @@ type entry struct {
 	Versions []release `json:"versions,omitempty"` // earlier ones, newest first
 }
 
-// parts is as much of plugin.json as tells where the plugin works: in the
-// window, in the terminal or for the model.
+// parts is as much of plugin.json as tells where the plugin works, in the window, in
+// the terminal or for the model, and which programs it connects to.
 type parts struct {
-	UI       []named   `json:"ui,omitempty"`
-	Actions  []named   `json:"actions,omitempty"`
-	Commands []string  `json:"commands,omitempty"`
-	Speech   *struct{} `json:"speech,omitempty"`
-	Tools    []named   `json:"tools,omitempty"`
-	MCP      []named   `json:"mcp,omitempty"`
-	Skills   []string  `json:"skills,omitempty"`
+	UI          []named      `json:"ui,omitempty"`
+	Actions     []named      `json:"actions,omitempty"`
+	Commands    []string     `json:"commands,omitempty"`
+	Speech      *struct{}    `json:"speech,omitempty"`
+	Tools       []named      `json:"tools,omitempty"`
+	MCP         []server     `json:"mcp,omitempty"`
+	Skills      []string     `json:"skills,omitempty"`
+	Connections []connection `json:"connections,omitempty"`
+}
+
+type server struct {
+	Name      string   `json:"name"`
+	Platforms []string `json:"platforms,omitempty"`
+}
+
+// connection is what a person can know of an agent before the plugin is installed.
+type connection struct {
+	ID        string   `json:"id"`
+	Title     string   `json:"title"`
+	Command   string   `json:"command"`
+	Install   string   `json:"install,omitempty"`
+	Platforms []string `json:"platforms,omitempty"`
 }
 
 type named struct {
@@ -84,9 +100,13 @@ var (
 	repo       = flag.String("repo", "nakiner/agenticc-plugins", "GitHub repository")
 	commit     = flag.String("commit", "main", "the commit whose files the list names")
 	nameRE     = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
-	versionRE  = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$`)
+	versionRE  = regexp.MustCompile(`^[0-9]{1,18}\.[0-9]{1,18}\.[0-9]{1,18}(-[0-9A-Za-z.]+)?$`)
+	leastRE    = regexp.MustCompile(`^[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}$`)
+	systems    = []string{"darwin", "linux", "windows"}
 	imageLimit = 256 << 10
 )
+
+const contract = 2 // the api of plugin.json
 
 func main() {
 	log.SetFlags(0)
@@ -135,9 +155,9 @@ func run() error {
 
 func plugin(dir string, before entry) (entry, error) {
 	var man struct {
-		API                                   int
-		Name, Version, Title, About, Homepage string
-		Permissions                           []string
+		API                                             int
+		Agenticc, Name, Version, Title, About, Homepage string
+		Permissions                                     []string
 		parts
 	}
 	var store struct {
@@ -147,11 +167,14 @@ func plugin(dir string, before entry) (entry, error) {
 	if err := errors.Join(read(filepath.Join(dir, "plugin.json"), &man), read(filepath.Join(dir, "store.json"), &store)); err != nil {
 		return entry{}, err
 	}
-	if man.API != 2 || man.Name != filepath.Base(dir) || !nameRE.MatchString(man.Name) || !versionRE.MatchString(man.Version) {
+	if man.API != contract || man.Name != filepath.Base(dir) || !nameRE.MatchString(man.Name) || !versionRE.MatchString(man.Version) {
 		return entry{}, errors.New(`plugin.json needs "api": 2, the folder's name and a version like 1.2.0`)
 	}
+	if man.Agenticc != "" && !leastRE.MatchString(man.Agenticc) {
+		return entry{}, fmt.Errorf("plugin.json: agenticc: %q must be a version such as 0.9.7", man.Agenticc)
+	}
 	e := entry{Name: man.Name, Title: man.Title, Description: man.About, Author: store.Author, Category: store.Category,
-		Platforms: store.Platforms, Homepage: man.Homepage, Needs: store.Needs, Permissions: man.Permissions, API: man.API, Parts: &man.parts}
+		Homepage: man.Homepage, Needs: store.Needs, Permissions: man.Permissions, Parts: &man.parts}
 	if e.Homepage == "" {
 		e.Homepage = "https://github.com/" + *repo + "/tree/main/" + filepath.ToSlash(dir)
 	}
@@ -166,7 +189,8 @@ func plugin(dir string, before entry) (entry, error) {
 		if before.Content != content {
 			return entry{}, fmt.Errorf("version %s is published already and its files changed: raise the version (or revert index.json, if only your own trial run listed it)", man.Version)
 		}
-		e.release, e.Versions = before.release, before.Versions
+		e.release, e.Versions = before.release, earlier(before.Versions, before.Platforms, store.Platforms)
+		e.API, e.Agenticc, e.Platforms = man.API, man.Agenticc, store.Platforms
 		return e, nil
 	}
 	if before.Version != "" && !newer(man.Version, before.Version) {
@@ -190,28 +214,53 @@ func plugin(dir string, before entry) (entry, error) {
 	if err := os.WriteFile(filepath.Join("dist", tag+".tar.gz"), packed, 0o644); err != nil {
 		return entry{}, err
 	}
-	e.release = release{Version: man.Version, SHA256: sum(packed), Size: len(packed), Changes: store.Changes, Content: content,
+	e.release = release{Version: man.Version, API: man.API, Agenticc: man.Agenticc, Platforms: store.Platforms, SHA256: sum(packed), Size: len(packed), Changes: store.Changes, Content: content,
 		Source: "https://github.com/" + *repo + "/releases/download/" + tag + "/" + tag + ".tar.gz", Date: time.Now().UTC().Format(time.DateOnly)}
 	if before.Version != "" {
-		e.Versions = append([]release{before.release}, before.Versions...)
+		e.Versions = earlier(append([]release{before.release}, before.Versions...), before.Platforms, store.Platforms)
 	}
 	fmt.Println("new:", man.Name, man.Version)
 	return e, nil
 }
 
-// newer compares two versions of the form versionRE allows; 1.0.0-beta is before 1.0.0.
-func newer(a, b string) bool {
-	numbers, tagA, _ := strings.Cut(a, "-")
-	others, tagB, _ := strings.Cut(b, "-")
-	other := strings.Split(others, ".")
-	for i, text := range strings.Split(numbers, ".") {
-		x, _ := strconv.Atoi(text)
-		y, _ := strconv.Atoi(other[i])
-		if x != y {
-			return x > y
+// earlier keeps each earlier version for whom it was. agenticc takes the platforms of the
+// entry for a version that names none, and its own api for one without: so both are said.
+// was are the platforms of the entry up to now, and now those of the new one.
+func earlier(versions []release, was, now []string) []release {
+	versions = slices.Clone(versions)
+	for i := range versions {
+		v := &versions[i]
+		if v.API == 0 {
+			v.API = contract
+		}
+		if len(v.Platforms) == 0 {
+			v.Platforms = was
+		}
+		if len(v.Platforms) == 0 && len(now) > 0 {
+			v.Platforms = systems
 		}
 	}
+	return versions
+}
+
+// newer compares two versions of the form versionRE allows as agenticc does: number by
+// number, 1.0.0-beta before 1.0.0, and two tags as text.
+func newer(a, b string) bool {
+	numbersA, tagA := numbers(a)
+	numbersB, tagB := numbers(b)
+	if order := slices.Compare(numbersA, numbersB); order != 0 {
+		return order > 0
+	}
 	return tagB != "" && (tagA == "" || tagA > tagB)
+}
+
+func numbers(version string) (list []uint64, tag string) {
+	text, tag, _ := strings.Cut(version, "-")
+	for part := range strings.SplitSeq(text, ".") {
+		number, _ := strconv.ParseUint(part, 10, 64) // versionRE leaves only what fits
+		list = append(list, number)
+	}
+	return list, tag
 }
 
 func read(file string, to any) error {
@@ -303,6 +352,11 @@ func digest(dir, build string) (string, error) {
 		if err != nil {
 			return "", err
 		}
+		used, err := packages(build)
+		if err != nil {
+			return "", err
+		}
+		list = append(list, used...)
 	}
 	var lines strings.Builder
 	for _, file := range list {
@@ -313,6 +367,40 @@ func digest(dir, build string) (string, error) {
 		fmt.Fprintln(&lines, sum(raw), filepath.ToSlash(file))
 	}
 	return sum([]byte(lines.String())), nil
+}
+
+// packages are the Go files of this repository that the module in build uses from outside
+// its folder, such as sdk: a change there is a change of the plugin too.
+func packages(build string) (files []string, err error) {
+	if !filepath.IsLocal(build) {
+		return nil, nil
+	}
+	here, err := filepath.Abs(".")
+	if err != nil {
+		return nil, err
+	}
+	cmd := exec.Command("go", "list", "-deps", "-f", "{{if not .Standard}}{{.Dir}}{{end}}", "./"+filepath.ToSlash(build))
+	cmd.Env = append(os.Environ(), "GOOS=wasip1", "GOARCH=wasm", "CGO_ENABLED=0")
+	out, err := cmd.Output()
+	if err != nil {
+		if failed, ok := errors.AsType[*exec.ExitError](err); ok {
+			err = fmt.Errorf("%w\n%s", err, failed.Stderr)
+		}
+		return nil, fmt.Errorf("store.json: build: %w", err)
+	}
+	for dir := range strings.Lines(string(out)) {
+		rel, err := filepath.Rel(here, strings.TrimSpace(dir))
+		inside, outside := filepath.Rel(build, rel)
+		if err != nil || strings.TrimSpace(dir) == "" || !filepath.IsLocal(rel) || outside == nil && filepath.IsLocal(inside) {
+			continue
+		}
+		found, err := filepath.Glob(filepath.Join(rel, "*.go"))
+		if err != nil {
+			return nil, err
+		}
+		files = append(files, slices.DeleteFunc(found, func(f string) bool { return strings.HasSuffix(f, "_test.go") })...)
+	}
+	return files, nil
 }
 
 func pack(dir string) ([]byte, error) {

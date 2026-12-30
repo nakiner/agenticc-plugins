@@ -6,7 +6,7 @@ A WebAssembly module declared in `"code": {"wasm": "plugin.wasm"}` (WASI preview
 - **`speech`** transcription (always handled by `code.wasm`; see [speech-and-files.md](speech-and-files.md))
 - **Events** (`open`, `click`, `command`, etc.) when the plugin has no `code.js`
 
-See [src/web-search](../src/web-search/) for a complete Go module in this repository.
+See [templates/module-go](../templates/module-go/) for a small Go module with a tool and a command, [src/web-search](../src/web-search/) for a complete one with a request, and `sdk/sdk.go` for the types and the loop that reads and writes the lines.
 
 ## Building a module
 
@@ -23,7 +23,7 @@ The module runs inside a WASI sandbox with:
 - `stdin`, `stdout`, `stderr` (stderr capped at 1 MiB)
 - No environment variables, no sockets, no host filesystem
 - Read-only `/in/<n>/<filename>` only when the user passes a `file` argument or an `audio` recording (directory listing is empty)
-- Read-only `/files/<name>` for declared `files` (directory listing is empty)
+- Read-only `/files/<name>` for declared `files`, in tool calls and events (directory listing is empty)
 
 ## Declaring `tools` in `plugin.json`
 
@@ -55,7 +55,7 @@ Up to **64** tools; requires `code.wasm`.
 | --- | --- | --- | --- |
 | `name` | string | yes | 1–64 characters (`A-Z`, `a-z`, `0-9`, `-`, `_`), unique in `tools`. The full name `plugin__<plugin>__<tool>` must be at most **64 characters**. |
 | `description` | string | no | Shown to the model, up to **8 KiB**. |
-| `parameters` | object | no | JSON Schema object. When omitted, any JSON object is accepted. |
+| `parameters` | object | no | A valid JSON Schema with `"type": "object"`. When omitted, any JSON object is accepted. |
 | `readonly` | boolean | no | Declares that the tool changes nothing. Counts for auto-approval only when the plugin has no network permission; also blocks `need_http` methods other than `GET` and `HEAD`. |
 
 ## Tool call protocol
@@ -132,5 +132,25 @@ If a plugin has `code.wasm` and no `code.js`, agenticc sends events (`open`, `cl
 
 - One fresh instance per event (except `speech` modules; see [speech-and-files.md](speech-and-files.md)).
 - Reads one JSON event line from stdin (with `"kv"` populated if `kv` permission is granted).
-- Writes one JSON action per line to stdout, then exits.
+- Writes one JSON action per line to stdout, then the line `{"do": "end"}`, then exits. Without that last line the answer counts as cut and is refused. After `end` nothing may follow.
+- Does not get `start`, `stop` and `settings`: it holds nothing between events, and each one has the present settings.
+- `store.get` is not for a module: what is stored is in `kv`. It writes with `store.set`.
 - Limits: `code.memory_mb`, **30 s** per event, **4 MiB** stdout per event, **100** actions per event.
+
+```sh
+$ echo '{"event": "command", "action": "echo", "args": {"text": "hi"}}' | go run ./templates/module-go
+{"do":"done","text":"hi"}
+{"do":"end"}
+```
+
+A module may have tools and events. A request has `tool` for a call and `event` for an event; a tool's answer is one object and has no `end`.
+
+## A web search plugin
+
+agenticc's own `web_search` can ask a plugin instead of the built-in search: the person names it in the settings. It fits if it has exactly one tool, `search`, and exactly one permission, `net:<host>` with the host of the search service (`brave`, `exa` or `searxng`).
+
+- The tool gets `{"Provider": "brave", "Endpoint": "https://…", "Query": {"query": "…", "limit": 5}}` as `args`.
+- It answers with one `need_http`: the very request that service takes for the query, without a key. agenticc adds the key and refuses any other request, a second one and a redirect.
+- Its `result` is a text with `{"results": [{"title": "…", "url": "https://…", "snippet": "…"}]}` and no field besides these.
+
+[src/web-search](../src/web-search/) is one.

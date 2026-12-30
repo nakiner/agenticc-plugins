@@ -118,7 +118,7 @@ const steps = {
 function none(e, ask) {
   if (ask.kept) { // it was closed or merged
     emit({do: "store.set", values: {[keyOf(e)]: null}});
-    emit({do: "diff.threads", view: "branch", threads: []});
+    emit({do: "changes.threads", view: "branch", threads: []});
   }
   stop(ask, `GitHub has no open pull request from ${headOf(e)}; push the branch and open one, or, for the branch of somebody's fork, work in a clone of that fork`);
 }
@@ -153,7 +153,7 @@ function show(e, ask, list, more) {
     threads.unshift(thread);
   }
   emit({do: "store.set", values: {[keyOf(e)]: {branch: e.repo.branch, number: ask.number, login: e.signed_in}}});
-  emit({do: "diff.threads", view: "branch", base: ask.base, count: threads.length, threads});
+  emit({do: "changes.threads", view: "branch", base: ask.base, count: threads.length, threads});
   const count = threads.reduce((sum, t) => sum + t.notes.length, 0);
   let text = `${ask.said ? ask.said + " " : ""}${count} ${count === 1 ? "comment" : "comments"} of pull request ${ask.number}${more ? ", the newest; there are more on its page" : ""}`;
   // Only a window has Changes to show them in.

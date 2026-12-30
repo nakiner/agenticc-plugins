@@ -20,7 +20,7 @@ func TestManifestRules(t *testing.T) {
 		// Valid forms
 		{"valid minimal script", `{"api":2,"name":"demo","version":"1.0.0","code":{"js":"main.js"}}`, true},
 		{"valid wasm with tool and file", `{"api":2,"name":"demo","version":"1.0.0","code":{"wasm":"p.wasm","memory_mb":128},"permissions":["log","llm"],"tools":[{"name":"t","description":"d","parameters":{"type":"object"}}],"files":[{"name":"m.bin","url":"https://a.example/m","sha256":"` + hex64 + `","size":10}]}`, true},
-		{"valid speech", `{"api":2,"name":"demo","version":"1.0.0","code":{"wasm":"p.wasm"},"permissions":["microphone"],"speech":{"languages":["en","pt-BR"]},"ui":[{"place":"composer","id":"mic","label":"Mic","action":"speech.toggle"}]}`, true},
+		{"valid speech", `{"api":2,"name":"demo","version":"1.0.0","code":{"wasm":"p.wasm"},"permissions":["microphone"],"speech":{},"ui":[{"place":"composer","id":"mic","label":"Mic","action":"speech.toggle"}]}`, true},
 		{"valid mcp url with secret", `{"api":2,"name":"demo","version":"1.0.0","settings":[{"key":"k","label":"K","kind":"secret"}],"mcp":[{"name":"s","url":"http://127.0.0.1:8080/mcp","type":"sse","headers":{"X-Key":"${secret.k}"}}]}`, true},
 		{"valid hook with matcher and if", `{"api":2,"name":"demo","version":"1.0.0","hooks":[{"event":"PreToolUse","matcher":"shell|read_file","if":"tool == \"shell\" && args.command contains \"rm\"","command":"echo 1"}]}`, true},
 		{"valid visible_when", `{"api":2,"name":"demo","version":"1.0.0","code":{"js":"main.js"},"settings":[{"key":"mode","label":"Mode","kind":"choice","options":["a","b"],"default":"a"},{"key":"sub","label":"Sub","kind":"text","visible_when":{"key":"mode","values":["b"]}}]}`, true},
@@ -53,7 +53,7 @@ func TestManifestRules(t *testing.T) {
 		{"tool full name over 64", `{"api":2,"name":"` + strings.Repeat("a", 30) + `","version":"1.0.0","code":{"wasm":"p.wasm"},"tools":[{"name":"` + strings.Repeat("b", 25) + `","description":"d"}]}`, false},
 		{"llm without wasm", `{"api":2,"name":"demo","version":"1.0.0","code":{"js":"main.js"},"permissions":["llm"]}`, false},
 		{"microphone without speech", `{"api":2,"name":"demo","version":"1.0.0","code":{"wasm":"p.wasm"},"permissions":["microphone"]}`, false},
-		{"speech without microphone", `{"api":2,"name":"demo","version":"1.0.0","code":{"wasm":"p.wasm"},"speech":{"languages":["en"]}}`, false},
+		{"speech without microphone", `{"api":2,"name":"demo","version":"1.0.0","code":{"wasm":"p.wasm"},"speech":{}}`, false},
 		{"auth without net perm", `{"api":2,"name":"demo","version":"1.0.0","code":{"js":"main.js"},"auth":{"authorize":"https://a.example/auth","token":"https://a.example/tok","client_id":"id"}}`, false},
 		{"auth both flows", `{"api":2,"name":"demo","version":"1.0.0","code":{"js":"main.js"},"permissions":["net:a.example"],"auth":{"authorize":"https://a.example/a","device":"https://a.example/d","token":"https://a.example/t","client_id":"id"}}`, false},
 		{"file dup case-insensitive", `{"api":2,"name":"demo","version":"1.0.0","code":{"wasm":"p.wasm"},"files":[{"name":"A.bin","url":"https://a.example/1","sha256":"` + hex64 + `","size":1},{"name":"a.bin","url":"https://a.example/2","sha256":"` + hex64 + `","size":1}]}`, false},
@@ -82,9 +82,27 @@ func TestManifestRules(t *testing.T) {
 		{"mcp arg control char", "{\"api\":2,\"name\":\"demo\",\"version\":\"1.0.0\",\"mcp\":[{\"name\":\"s\",\"command\":\"c\",\"args\":[\"a\\nb\"]}]}", false},
 		{"auth scope control char", "{\"api\":2,\"name\":\"demo\",\"version\":\"1.0.0\",\"code\":{\"js\":\"main.js\"},\"permissions\":[\"net:a.example\"],\"auth\":{\"authorize\":\"https://a.example/a\",\"token\":\"https://a.example/t\",\"client_id\":\"id\",\"scopes\":[\"read\\u0001write\"]}}", false},
 		{"mcp header unknown secret", `{"api":2,"name":"demo","version":"1.0.0","mcp":[{"name":"s","url":"https://a.example","headers":{"X-K":"${secret.nope}"}}]}`, false},
-		{"connection digit name", `{"api":2,"name":"1app","version":"1.0.0","connections":[{"id":"a","name":"A","command":"c"}]}`, false},
-		{"connection credential env", `{"api":2,"name":"app","version":"1.0.0","connections":[{"id":"a","name":"A","command":"c","env":{"OPENAI_API_KEY":"x"}}]}`, false},
-		{"connection npm_config_userconfig", `{"api":2,"name":"app","version":"1.0.0","connections":[{"id":"a","name":"A","command":"c","pass_env":["npm_config_userconfig"]}]}`, false},
+		{"connection digit name", `{"api":2,"name":"1app","version":"1.0.0","connections":[{"id":"a","title":"A","command":"c"}]}`, false},
+		{"connection credential env", `{"api":2,"name":"app","version":"1.0.0","connections":[{"id":"a","title":"A","command":"c","env":{"OPENAI_API_KEY":"x"}}]}`, false},
+		// The contract of agenticc 0.9.7
+		{"valid new fields", `{"api":2,"agenticc":"0.9.7","name":"app","version":"1.0.0","mcp":[{"name":"s","command":"${plugin}/bin/s","env":{"A":"b"},"pass_env":["DISPLAY"],"platforms":["linux"]}],"connections":[{"id":"a","title":"A","command":"c","pass_env":["LANG"],"platforms":["darwin","linux"]}],"settings":[{"key":"n","label":"N","kind":"number","min":0.5,"max":2,"default":1}]}`, true},
+		{"agenticc of two numbers", `{"api":2,"agenticc":"0.9","name":"demo","version":"1.0.0","code":{"js":"main.js"}}`, false},
+		{"the program's own name", `{"api":2,"name":"demo","title":"Agenticc","version":"1.0.0","code":{"js":"main.js"}}`, false},
+		{"connection with the old name", `{"api":2,"name":"app","version":"1.0.0","connections":[{"id":"a","name":"A","command":"c"}]}`, false},
+		{"speech with languages", `{"api":2,"name":"demo","version":"1.0.0","code":{"wasm":"p.wasm"},"permissions":["microphone"],"speech":{"languages":["en"]}}`, false},
+		{"tool without an object", `{"api":2,"name":"demo","version":"1.0.0","code":{"wasm":"p.wasm"},"tools":[{"name":"t","parameters":{"properties":{}}}]}`, false},
+		{"tool with a wrong schema", `{"api":2,"name":"demo","version":"1.0.0","code":{"wasm":"p.wasm"},"tools":[{"name":"t","parameters":{"type":"object","properties":{"a":{"type":"text"}}}}]}`, false},
+		{"unknown placeholder", `{"api":2,"name":"demo","version":"1.0.0","mcp":[{"name":"s","command":"c","args":["${home}/a"]}]}`, false},
+		{"plugin folder in a connection", `{"api":2,"name":"app","version":"1.0.0","connections":[{"id":"a","title":"A","command":"${plugin}/bin/a"}]}`, false},
+		{"variable in env and pass_env", `{"api":2,"name":"demo","version":"1.0.0","mcp":[{"name":"s","command":"c","env":{"Display":":0"},"pass_env":["DISPLAY"]}]}`, false},
+		{"connection sets HOME", `{"api":2,"name":"app","version":"1.0.0","connections":[{"id":"a","title":"A","command":"c","env":{"home":"/"}}]}`, false},
+		{"connection passes TMPDIR", `{"api":2,"name":"app","version":"1.0.0","connections":[{"id":"a","title":"A","command":"c","pass_env":["TMPDIR"]}]}`, false},
+		{"pass_env of an address", `{"api":2,"name":"demo","version":"1.0.0","mcp":[{"name":"s","url":"https://a.example","pass_env":["A"]}]}`, false},
+		{"unknown platform", `{"api":2,"name":"demo","version":"1.0.0","mcp":[{"name":"s","command":"c","platforms":["macos"]}]}`, false},
+		{"half a bound of an integer", `{"api":2,"name":"demo","version":"1.0.0","code":{"js":"main.js"},"settings":[{"key":"n","label":"N","kind":"integer","min":0.5}]}`, false},
+		{"number default past max", `{"api":2,"name":"demo","version":"1.0.0","code":{"js":"main.js"},"settings":[{"key":"n","label":"N","kind":"number","max":1,"default":1.5}]}`, false},
+		{"invisible in a command", `{"api":2,"name":"demo","version":"1.0.0","mcp":[{"name":"s","command":"c\u200b"}]}`, false},
+		{"connection npm_config_userconfig", `{"api":2,"name":"app","version":"1.0.0","connections":[{"id":"a","title":"A","command":"c","pass_env":["npm_config_userconfig"]}]}`, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -122,6 +140,8 @@ func TestCheckDirNamesTheFault(t *testing.T) {
 		{"export", "main.js", "\nexport const a = 1;", "main.js: syntax error: line 2: Unexpected token 'export'"},
 		{"await outside a function", "main.js", "const a = await 1;", "syntax error"},
 		{"return outside a function", "main.js", "return;", "syntax error"},
+		{"file of an MCP server that is not there", "plugin.json", `{"api":2,"name":"demo","version":"1.0.0","mcp":[{"name":"s","command":"sh","args":["${plugin}/bin/none"]}]}`, "plugin.json: mcp[0].args[0]: the plugin has no file bin/none"},
+		{"file of a hook that is not there", "plugin.json", `{"api":2,"name":"demo","version":"1.0.0","hooks":[{"event":"SessionStart","command":"\"${plugin}\"/bin/none"}]}`, "plugin.json: hooks[0].command: the plugin has no file bin/none"},
 		{"skill without a header", "skills/write/SKILL.md", "Write.", "skills/write/SKILL.md: must begin with a header"},
 		{"agent of another name", "agents/helper.md", strings.Replace(agent, "helper", "other", 1), "must be the file's name"},
 		{"agent with an unknown key", "agents/helper.md", strings.Replace(agent, "---\nHelp", "memory: true\n---\nHelp", 1), "memory is not one of"},
@@ -195,6 +215,31 @@ func TestTryRunsAScript(t *testing.T) {
 	var action struct{ Do, URL string }
 	if err := json.Unmarshal([]byte(lines[len(lines)-1]), &action, json.MatchCaseInsensitiveNames(true)); err != nil || action.Do != "http" || action.URL != "https://api.example.com/status" {
 		t.Fatalf("%v: %s", err, out)
+	}
+}
+
+// What agenticc refuses, the trial run refuses too, in the same words.
+func TestTryRefusesWhatAgenticcRefuses(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("needs node")
+	}
+	for script, want := range map[string]string{
+		`on("open", () => emit({do: "panel", id: "p", body: []}))`:                                   `body: there is no such field in "panel", which has: id, title, elements`,
+		`on("open", () => emit({do: "panel", id: "p", elements: [{kind: "progress", done: 1}]}))`:    `elements[0].done: there is no such field in "progress", which has: label, share`,
+		`on("open", () => emit({do: "diff.threads", view: "chat", threads: []}))`:                    `diff.threads: there is no such action`,
+		`on("open", () => emit({do: "http", url: "https://a.example/"}))`:                            `no permission for a.example`,
+		`on("open", async () => { await null; throw new Error("late"); })`:                           `late`,
+		`on("open", () => { for (let i = 0; i < 101; i++) emit({do: "progress"}); })`:                `more than 100 actions`,
+		`on("open", () => { console.error("a"); emit({do: "progress", share: 0.5, text: "Half"}) })`: ``,
+	} {
+		dir := t.TempDir()
+		mustWrite(t, filepath.Join(dir, "plugin.json"), `{"api":2,"name":"demo","version":"1.0.0","code":{"js":"main.js"},"ui":[{"place":"panel","id":"p","label":"P"}]}`)
+		mustWrite(t, filepath.Join(dir, "main.js"), script)
+		out, err := exec.Command(node, "../try.mjs", dir, `{"event":"open","panel":"p"}`).CombinedOutput()
+		if (err == nil) != (want == "") || !strings.Contains(string(out), want) {
+			t.Errorf("%s: %v\n%s", script, err, out)
+		}
 	}
 }
 

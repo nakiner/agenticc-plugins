@@ -1,6 +1,8 @@
 // Type definitions for agenticc JavaScript plugins (API 2).
 // Use via `/// <reference path="../../sdk/agenticc.d.ts" />` or a jsconfig.json.
-// No build step is needed. Only console.log is provided in the runtime.
+// No build step is needed. The runtime has the JavaScript language, on, emit and console,
+// and nothing of a browser or Node.js. An action and an element have only the fields listed
+// here: agenticc refuses one with another field.
 
 type Surface = "window" | "web" | "terminal" | "shell";
 
@@ -161,15 +163,15 @@ interface ToggleElement {
   value?: boolean;
 }
 
-/** Progress indicator. Omit done for an indeterminate spinner. */
+/** Progress indicator. Without share it shows only that something is going on. */
 interface ProgressElement {
   kind: "progress";
   label?: string;
-  /** Value from 0 to 1. */
-  done?: number;
+  /** How much is done, from 0 to 1. */
+  share?: number;
 }
 
-/** Base64-encoded PNG, JPEG, or WebP image (up to 1 MiB). */
+/** Base64-encoded PNG, JPEG, or WebP image (up to 1 MiB). The body_base64 of http.done fits as it is. */
 interface ImageElement {
   kind: "image";
   data: string;
@@ -199,6 +201,8 @@ type PanelElement =
 
 /** Fields present on every event. */
 interface BaseEvent {
+  /** The version of agenticc, such as "0.9.7"; empty in a build that has none. */
+  agenticc: string;
   surface: Surface;
   locale: string;
   /** Opaque id of the workspace folder; prefix store keys with it for per-project data. */
@@ -257,8 +261,22 @@ interface StoreValueEvent extends BaseEvent {
 interface HttpDoneSuccessEvent extends BaseEvent {
   event: "http.done";
   status: number;
+  /** Names are in lower case. */
   headers: Record<string, string>;
   body: string;
+  body_base64?: undefined;
+  error?: undefined;
+  with?: any;
+}
+
+/** The answer is not a text in UTF-8: a picture, a sound, a page in another encoding. */
+interface HttpDoneBytesEvent extends BaseEvent {
+  event: "http.done";
+  status: number;
+  headers: Record<string, string>;
+  body?: undefined;
+  /** The bytes; Uint8Array.fromBase64 decodes them. */
+  body_base64: string;
   error?: undefined;
   with?: any;
 }
@@ -269,10 +287,11 @@ interface HttpDoneErrorEvent extends BaseEvent {
   status?: undefined;
   headers?: undefined;
   body?: undefined;
+  body_base64?: undefined;
   with?: any;
 }
 
-type HttpDoneEvent = HttpDoneSuccessEvent | HttpDoneErrorEvent;
+type HttpDoneEvent = HttpDoneSuccessEvent | HttpDoneBytesEvent | HttpDoneErrorEvent;
 
 interface LoginDoneEvent extends BaseEvent {
   event: "login.done";
@@ -280,7 +299,7 @@ interface LoginDoneEvent extends BaseEvent {
   with?: any;
 }
 
-/** Recording ready (WASM speech modules only). */
+/** Recording ready (WASM speech modules only). language is a code such as "en", or "auto". */
 interface AudioEvent extends BaseEvent {
   event: "audio";
   file: string;
@@ -325,7 +344,7 @@ interface PanelAction {
   do: "panel";
   id: string;
   title?: string;
-  body: PanelElement[];
+  elements?: PanelElement[];
 }
 
 interface ComposerInsertAction {
@@ -342,8 +361,8 @@ interface NotifyAction {
 interface ProgressAction {
   do: "progress";
   text?: string;
-  /** Value from 0 to 1. */
-  done?: number;
+  /** How much is done, from 0 to 1. */
+  share?: number;
 }
 
 interface HttpAction {
@@ -352,6 +371,8 @@ interface HttpAction {
   method?: string;
   headers?: Record<string, string>;
   body?: string;
+  /** Bytes in place of body. A secret is not put into them. */
+  body_base64?: string;
   with?: any;
 }
 
@@ -370,20 +391,15 @@ interface StoreSetAction {
   values: Record<string, any>;
 }
 
-/** Recognised speech text (WASM speech modules only). */
-interface TextAction {
-  do: "text";
-  text: string;
-}
-
-interface DiffThreadsAction {
-  do: "diff.threads";
+interface ChangesThreadsAction {
+  do: "changes.threads";
   view: DiffView;
   base?: string;
-  threads: Thread[];
+  threads?: Thread[];
   count?: number;
 }
 
+/** There is no answer: the message may wait in the chat's queue, and a person may remove it there. */
 interface ChatSendAction {
   do: "chat.send";
   text: string;
@@ -396,6 +412,7 @@ interface DoneAction {
   error?: string;
 }
 
+/** What a script may emit. A module has "text" and "end" too; sdk/sdk.go has its types. */
 type AgenticcAction =
   | PanelAction
   | ComposerInsertAction
@@ -405,20 +422,26 @@ type AgenticcAction =
   | LoginAction
   | StoreGetAction
   | StoreSetAction
-  | TextAction
-  | DiffThreadsAction
+  | ChangesThreadsAction
   | ChatSendAction
   | DoneAction;
 
-/** Register a handler for one named event. Returns a function that removes it. */
-declare function on<K extends keyof EventMap>(event: K, handler: (e: EventMap[K]) => void): () => void;
+/**
+ * Register a handler for one named event. Returns a function that removes it.
+ * An error the handler throws, or its promise is rejected with, ends the work.
+ */
+declare function on<K extends keyof EventMap>(event: K, handler: (e: EventMap[K]) => void | Promise<void>): () => void;
 /** Register a handler for every event. Returns a function that removes it. */
-declare function on(handler: (e: AgenticcEvent) => void): () => void;
+declare function on(handler: (e: AgenticcEvent) => void | Promise<void>): () => void;
 
 /** Send an action to agenticc. */
 declare function emit(action: AgenticcAction): void;
 
-/** Minimal console provided by the plugin runtime. */
+/** All five write a line to agenticc's log. */
 declare const console: {
   log(...args: any[]): void;
+  debug(...args: any[]): void;
+  info(...args: any[]): void;
+  warn(...args: any[]): void;
+  error(...args: any[]): void;
 };

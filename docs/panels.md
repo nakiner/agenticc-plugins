@@ -9,14 +9,14 @@ When a panel comes into view, agenticc sends an `open` event. The plugin draws t
   "do": "panel",
   "id": "today",
   "title": "Berlin",
-  "body": [
+  "elements": [
     {"kind": "text", "text": "**12 °C**, light rain"},
     {"kind": "table", "columns": ["Day", "°C"], "rows": [["Mon", "12"], ["Tue", "9"]]},
     {"kind": "list", "items": [{"id": "n1", "label": "Umbrella", "detail": "from 15:00", "buttons": [{"id": "drop", "label": "Remove"}]}]},
     {"kind": "field", "id": "city", "label": "City", "value": "Berlin", "placeholder": "Name", "lines": 1},
     {"kind": "choice", "id": "unit", "label": "Unit", "options": ["C", "F"], "value": "C"},
     {"kind": "toggle", "id": "wind", "label": "Show wind", "value": true},
-    {"kind": "progress", "label": "Loading", "done": 0.4},
+    {"kind": "progress", "label": "Loading", "share": 0.4},
     {"kind": "image", "data": "iVBORw0...", "alt": "Radar"},
     {"kind": "button", "id": "refresh", "label": "Refresh", "icon": "refresh", "style": "main", "off": false}
   ]
@@ -24,6 +24,8 @@ When a panel comes into view, agenticc sends an `open` event. The plugin draws t
 ```
 
 ## Element kinds
+
+An element has `kind` and the fields of its row, and no other: `elements[0].done: there is no such field in "progress", which has: label, share`.
 
 | `kind` | Fields | Notes |
 | --- | --- | --- |
@@ -33,15 +35,15 @@ When a panel comes into view, agenticc sends an `open` event. The plugin draws t
 | `field` | `id` (required), `label`, `value` (string ≤ 64 KiB), `placeholder`, `lines` (integer height) | Text input. Does not fire events while typing. |
 | `choice` | `id` (required), `label`, `options` (1–500 strings, ≤ 8 KiB each), `value` (one of `options`) | Single-choice picker. |
 | `toggle` | `id` (required), `label`, `value` (boolean) | On/off switch. |
-| `progress` | `label`, `done` (number `0`–`1`, optional) | Without `done`, shows indeterminate activity while work is running. |
-| `image` | `data` (base64 PNG, JPEG or WebP; base64 length ≤ 1 MiB), `alt` (required, 1 B–8 KiB) | Never a URL — embed the bytes in base64. |
+| `progress` | `label`, `share` (number `0`–`1`, optional) | Without `share`, shows indeterminate activity while work is running. |
+| `image` | `data` (base64 PNG, JPEG or WebP; base64 length ≤ 1 MiB), `alt` (required, 1 B–8 KiB) | Never a URL: fetch the picture with `http` and give the `body_base64` of `http.done` as `data`. |
 | `button` | `id` (required), `label` (required, 1 B–8 KiB), `icon` (one of the 28 icons in [manifest.md](manifest.md)), `style` (`plain` default, `main`, `danger`), `off` (boolean, greys out the button) | Same fields are used for `buttons` inside `list` items and Changes `threads`. |
 
 ## Limits
 
 - Total `panel` action size: **4 MiB** (shared with all actions of one event)
 - `title`: up to **8 KiB**
-- `body`: up to **200** elements
+- `elements`: up to **200**
 - `id`: 1–256 bytes; unique across all interactive elements (`field`, `choice`, `toggle`, `button`) in the panel
 - `label`, `placeholder`, `detail`, `alt`, table cells, `choice` options: up to **8 KiB** each
 - `text` and `field.value`: up to **64 KiB** each

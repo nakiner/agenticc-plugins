@@ -1,10 +1,14 @@
 {
   "api": 2,
+  "agenticc": "0.9.7",
   "name": "example-module",
   "version": "1.0.0",
   "title": "Example module",
-  "about": "Starter Go WASM plugin that provides one read-only tool.",
+  "about": "Starter Go WASM plugin with one read-only tool and one command.",
   "code": {"wasm": "plugin.wasm"},
+  "actions": [
+    {"name": "echo", "about": "Say the text back", "args": [{"name": "text", "kind": "text"}]}
+  ],
   "tools": [
     {
       "name": "echo",

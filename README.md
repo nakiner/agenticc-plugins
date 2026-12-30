@@ -7,7 +7,7 @@ agenticc plugin search
 agenticc plugin install web-search-brave
 ```
 
-Plugins in this repository use `"api": 2` in `plugin.json`.
+Plugins in this repository use `"api": 2` in `plugin.json`, in the form of agenticc 0.9.7. An older agenticc keeps the versions it has.
 
 ## Plugins
 

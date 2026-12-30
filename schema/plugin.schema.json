@@ -13,12 +13,12 @@
     },
     "line": {
       "type": "string",
-      "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$"
+      "pattern": "^[^\\u0000-\\u0008\\u000a-\\u001f\\u007f-\\u009f\\u2028\\u2029\\u202a-\\u202e\\u2066-\\u2069]*$"
     },
     "reqLine": {
       "type": "string",
       "minLength": 1,
-      "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*\\S[^\\u0000-\\u001f\\u007f-\\u009f]*$"
+      "pattern": "^[^\\u0000-\\u0008\\u000a-\\u001f\\u007f-\\u009f\\u2028\\u2029\\u202a-\\u202e\\u2066-\\u2069]*\\S[^\\u0000-\\u0008\\u000a-\\u001f\\u007f-\\u009f\\u2028\\u2029\\u202a-\\u202e\\u2066-\\u2069]*$"
     },
     "httpsUrl": {
       "type": "string",
@@ -35,14 +35,26 @@
     "plainArg": {
       "type": "string",
       "maxLength": 4096,
-      "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+      "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u200b-\\u200f\\u2028-\\u202e\\u2060-\\u206f\\u2800\\ufe00-\\ufe0f\\ufeff]*$",
       "not": { "pattern": "\\$\\{secret\\." }
+    },
+    "mcpValue": {
+      "allOf": [{ "$ref": "#/$defs/plainArg" }, { "not": { "pattern": "\\$\\{(?!plugin\\})[^}]*\\}" } }]
+    },
+    "connValue": {
+      "allOf": [{ "$ref": "#/$defs/plainArg" }, { "not": { "pattern": "\\$\\{[^}]*\\}" } }]
+    },
+    "platforms": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "enum": ["darwin", "linux", "windows"] },
+      "description": "Where this part runs. Without it, everywhere. Elsewhere it is left out."
     },
     "envName": {
       "type": "string",
       "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$"
     },
-    "connEnvName": {
+    "passedEnvName": {
       "allOf": [
         { "$ref": "#/$defs/envName" },
         { "not": { "pattern": "^[Aa][Gg][Ee][Nn][Tt][Ii][Cc][Cc]_" } },
@@ -58,6 +70,12 @@
             ]
           }
         }
+      ]
+    },
+    "connEnvName": {
+      "allOf": [
+        { "$ref": "#/$defs/passedEnvName" },
+        { "not": { "pattern": "^([Hh][Oo][Mm][Ee]|[Uu][Ss][Ee][Rr][Pp][Rr][Oo][Ff][Ii][Ll][Ee]|[Tt][Mm][Pp][Dd][Ii][Rr]|[Tt][Ee][Mm][Pp]|[Tt][Mm][Pp]|[Bb][Rr][Oo][Ww][Ss][Ee][Rr])$" } }
       ]
     },
     "hasCode": {
@@ -155,8 +173,14 @@
       "type": "integer",
       "description": "Manifest format version. Must be 2."
     },
+    "agenticc": {
+      "type": "string",
+      "pattern": "^[0-9]{1,9}\\.[0-9]{1,9}\\.[0-9]{1,9}$",
+      "description": "The least version of agenticc that runs the plugin, such as 0.9.7. Give it when you use something that came with that version."
+    },
     "name": {
       "$ref": "#/$defs/slug",
+      "not": { "const": "agenticc" },
       "description": "Plugin identifier: 1-64 lower-case letters, digits, or hyphens, starting with a letter or digit."
     },
     "version": {
@@ -166,6 +190,7 @@
     },
     "title": {
       "$ref": "#/$defs/line",
+      "not": { "pattern": "^\\s*[Aa][Gg][Ee][Nn][Tt][Ii][Cc][Cc]\\s*$" },
       "maxLength": 100,
       "description": "Human-readable name shown in the interface (up to 100 characters, one line)."
     },
@@ -242,7 +267,9 @@
           },
           "parameters": {
             "type": "object",
-            "description": "JSON Schema object describing tool arguments."
+            "required": ["type"],
+            "properties": { "type": { "const": "object" } },
+            "description": "JSON Schema of the arguments, with \"type\": \"object\". Without it, any object is taken."
           },
           "readonly": {
             "type": "boolean",
@@ -290,8 +317,8 @@
             "description": "Allowed values for kind 'choice' (1-100 unique lines, each up to 100 characters).",
             "items": { "$ref": "#/$defs/reqLine", "maxLength": 100 }
           },
-          "min": { "type": "integer", "description": "Minimum value (for kind 'integer' only)." },
-          "max": { "type": "integer", "description": "Maximum value (for kind 'integer' only; must not be below min)." },
+          "min": { "type": "number", "minimum": -9007199254740991, "maximum": 9007199254740991, "description": "Least value, for kinds 'integer' and 'number'. Without it there is no limit." },
+          "max": { "type": "number", "minimum": -9007199254740991, "maximum": 9007199254740991, "description": "Greatest value, for kinds 'integer' and 'number'; not below min." },
           "unit": { "$ref": "#/$defs/line", "maxLength": 20, "description": "Unit suffix shown after integer or number settings." },
           "multiline": { "type": "boolean", "description": "Allow line breaks in text settings." },
           "placeholder": { "$ref": "#/$defs/line", "maxLength": 200, "description": "Placeholder text shown when empty." },
@@ -314,8 +341,11 @@
           },
           {
             "if": { "properties": { "kind": { "const": "integer" } } },
-            "then": { "properties": { "default": { "type": "integer" } } },
-            "else": { "not": { "anyOf": [{ "required": ["min"] }, { "required": ["max"] }] } }
+            "then": { "properties": { "default": { "type": "integer" }, "min": { "type": "integer" }, "max": { "type": "integer" } } }
+          },
+          {
+            "if": { "not": { "properties": { "kind": { "enum": ["integer", "number"] } } } },
+            "then": { "not": { "anyOf": [{ "required": ["min"] }, { "required": ["max"] }] } }
           },
           {
             "if": { "properties": { "kind": { "const": "bool" } } },
@@ -431,16 +461,7 @@
     "speech": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["languages"],
-      "description": "Speech-to-text configuration. Requires code.wasm and the 'microphone' permission.",
-      "properties": {
-        "languages": {
-          "type": "array",
-          "minItems": 1,
-          "maxItems": 200,
-          "items": { "type": "string", "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$" }
-        }
-      }
+      "description": "Says that the module turns recordings into text. It has no fields: write {}. Requires code.wasm and the 'microphone' permission."
     },
     "auth": {
       "type": "object",
@@ -475,7 +496,7 @@
     "files": {
       "type": "array",
       "maxItems": 16,
-      "description": "Large files downloaded when the plugin is enabled. Requires code.wasm.",
+      "description": "Large files downloaded when the person asks for them. The module reads them at /files/<name>. Requires code.wasm.",
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -508,22 +529,29 @@
           },
           {
             "required": ["url"],
-            "not": { "anyOf": [{ "required": ["command"] }, { "required": ["args"] }, { "required": ["env"] }, { "required": ["install"] }] }
+            "not": { "anyOf": [{ "required": ["command"] }, { "required": ["args"] }, { "required": ["env"] }, { "required": ["pass_env"] }, { "required": ["install"] }] }
           }
         ],
         "properties": {
           "name": { "$ref": "#/$defs/slug" },
           "command": {
-            "allOf": [{ "$ref": "#/$defs/reqLine" }, { "$ref": "#/$defs/plainArg" }, { "maxLength": 1000 }]
+            "allOf": [{ "$ref": "#/$defs/reqLine" }, { "$ref": "#/$defs/mcpValue" }, { "maxLength": 1000 }]
           },
-          "args": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/plainArg" } },
+          "args": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/mcpValue" } },
           "env": {
             "type": "object",
             "maxProperties": 64,
             "propertyNames": { "$ref": "#/$defs/envName" },
-            "additionalProperties": { "$ref": "#/$defs/plainArg" }
+            "additionalProperties": { "$ref": "#/$defs/mcpValue" }
+          },
+          "pass_env": {
+            "type": "array",
+            "maxItems": 64,
+            "items": { "$ref": "#/$defs/passedEnvName" },
+            "description": "Names of variables of the person's environment that the program gets too, if they are set. None may be in env as well."
           },
           "install": { "$ref": "#/$defs/line", "maxLength": 500 },
+          "platforms": { "$ref": "#/$defs/platforms" },
           "url": {
             "type": "string",
             "format": "uri",
@@ -598,26 +626,28 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "name", "command"],
+        "required": ["id", "title", "command"],
         "properties": {
           "id": { "$ref": "#/$defs/slug" },
-          "name": { "$ref": "#/$defs/reqLine", "maxLength": 100 },
+          "title": { "$ref": "#/$defs/reqLine", "maxLength": 100 },
           "command": {
-            "allOf": [{ "$ref": "#/$defs/reqLine" }, { "$ref": "#/$defs/plainArg" }, { "maxLength": 1000 }]
+            "allOf": [{ "$ref": "#/$defs/reqLine" }, { "$ref": "#/$defs/connValue" }, { "maxLength": 1000 }]
           },
-          "args": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/plainArg" } },
+          "args": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/connValue" } },
           "env": {
             "type": "object",
             "maxProperties": 64,
             "propertyNames": { "$ref": "#/$defs/connEnvName" },
-            "additionalProperties": { "$ref": "#/$defs/plainArg" }
+            "additionalProperties": { "$ref": "#/$defs/connValue" }
           },
           "pass_env": {
             "type": "array",
             "maxItems": 64,
-            "items": { "$ref": "#/$defs/connEnvName" }
+            "items": { "$ref": "#/$defs/connEnvName" },
+            "description": "Names of variables of the person's environment that the program gets too, if they are set. None may be in env as well."
           },
-          "install": { "$ref": "#/$defs/line", "maxLength": 500 }
+          "install": { "$ref": "#/$defs/line", "maxLength": 500 },
+          "platforms": { "$ref": "#/$defs/platforms" }
         }
       }
     }

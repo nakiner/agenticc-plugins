@@ -38,6 +38,7 @@ on(e => {
 - `on(fn)` runs `fn(event)` for every event.
 - Both return an unsubscribe function `() => void`.
 - Calling `on` with wrong argument types throws `TypeError`.
+- `fn` may be `async`. See [Microtasks](#microtasks-promise--async).
 
 ### `emit(action)`
 
@@ -47,17 +48,19 @@ Sends one action object to agenticc:
 emit({do: "http", url: "https://api.example.org/items", with: {step: "list"}});
 ```
 
+- An action has only its own fields ([events-and-actions.md](events-and-actions.md)); a field with the value `undefined` is left out.
+- The 101st `emit` of one event throws.
 - `action` is serialized with `JSON.stringify`. Non-JSON-serializable values (such as `undefined` or functions) throw `TypeError`.
 - Actions are collected while the event runs and executed by agenticc after the handler (and its microtasks) finish.
 
-### `console.log(...args)`
+### `console`
 
 Writes a line to agenticc's log:
 
-- `console` is frozen and has **only `console.log`** (there is no `console.warn`, `console.error`, `console.info` or `console.debug`).
+- `console` is frozen and has `log`, `debug`, `info`, `warn` and `error`. All five do the same.
 - Objects are formatted as JSON when possible; other values use `String(v)`.
 - Each log line is truncated at **4,096 bytes**.
-- At most **256** `console.log` calls are recorded per event; further calls in that event are ignored.
+- At most **256** lines are recorded per event; further calls in that event are ignored.
 
 ## Standard globals present
 
@@ -67,7 +70,7 @@ Only standard ECMAScript built-ins exist alongside `on`, `emit` and `console`:
 
 ## Globals that do NOT exist
 
-Do not use browser, Node.js or QuickJS CLI globals — they are `undefined`:
+There is nothing of a browser, Node.js or the QuickJS command line. Using such a name stops the script, and the error says so: `main.js:3: ReferenceError: 'URL' is not defined; a script has the JavaScript language, on, emit and console, …`:
 
 - **No timers:** no `setTimeout`, `setInterval`, `clearTimeout`, `clearInterval`, `queueMicrotask`
 - **No network APIs:** no `fetch`, `XMLHttpRequest`, `WebSocket` (use `emit({do: "http", ...})`)
@@ -75,11 +78,22 @@ Do not use browser, Node.js or QuickJS CLI globals — they are `undefined`:
 - **No filesystem or OS:** no `fs`, `os`, `std`, `process`, `window`, `document`
 - **No module system:** no `require`, `module`, `exports`, `import`, `export`
 
-Build query strings with `encodeURIComponent` (see [plugins/weather/main.js](../plugins/weather/main.js)).
+Build query strings with `encodeURIComponent` (see [plugins/weather/main.js](../plugins/weather/main.js)). For base64 the language itself has `Uint8Array.fromBase64(text)` and `bytes.toBase64()`; the first one reads the `body_base64` of an `http.done`.
 
 ## Microtasks (`Promise` / `async`)
 
-Microtasks queued during script load or during an event handler (for example `Promise.resolve().then(...)`) are drained before the event finishes, sharing the same 0.5 s timeout. You cannot `await` an `http` or `store.get` response: those arrive as separate `http.done` and `store.value` events.
+Microtasks queued during script load or during an event handler (for example `Promise.resolve().then(...)`) are drained before the event finishes, sharing the same 0.5 s timeout.
+
+**An error in an `async` handler ends the work** like one that is thrown: agenticc looks at the promise the handler returns. So return or `await` every promise; what one that nobody waits for is rejected with is lost, and nobody sees it.
+
+```js
+on("open", async e => {
+  const title = await Promise.resolve("Notes");
+  emit({do: "panel", id: "main", title});
+});
+```
+
+You cannot `await` an `http` or `store.get` response: those arrive as separate `http.done` and `store.value` events.
 
 ## Trying a script without agenticc
 
@@ -90,7 +104,7 @@ node tools/try.mjs plugins/weather '{"event": "open", "panel": "today"}' \
   '{"event": "http.done", "error": "no network", "with": {"step": "place", "city": "Berlin", "action": "show"}}'
 ```
 
-It checks neither permissions nor the fields of an action.
+It stops with an error where agenticc would: at an unknown action, a field that an action or an element does not have, a missing permission, an error in a handler, the 101st action. It does not check values and sizes, and its limits of time and memory are not those of agenticc.
 
 ## Limits
 
@@ -100,9 +114,9 @@ It checks neither permissions nor the fields of an action.
 | VM memory | 64 MiB | Work fails, VM is closed, next event starts a fresh VM |
 | Time per load or per event | 0.5 s (including microtasks) | Work fails, VM is closed, next event starts a fresh VM |
 | Call stack depth | 512 slots | Throws `RangeError` |
-| Actions per event | 100 | Work fails |
+| Actions per event | 100 | The next `emit` throws `RangeError` |
 | Emitted JSON per event | 4 MiB total | Work fails |
-| `console.log` per event | 256 calls, 4,096 bytes each | Truncated / extra calls ignored |
+| Lines of `console` per event | 256 calls, 4,096 bytes each | Truncated / extra calls ignored |
 
 To stop uninterruptible native loops, the runtime also throws `RangeError` if:
 
@@ -115,7 +129,7 @@ To stop uninterruptible native loops, the runtime also throws `RangeError` if:
 ## Unloading and state
 
 - The script is loaded lazily on its first event and receives `start` first.
-- It stays loaded while in use and is unloaded after **1 minute** with no event. Before unloading, it receives `stop` (with a 1 s budget; only `store.set` actions count in `start` and `stop`).
+- It stays loaded while in use and is unloaded after **1 minute** with no event, or earlier when the scripts that wait hold more than 32 MB together. Before unloading, it receives `stop` (with a 1 s budget; only `store.set` actions count in `start` and `stop`).
 - **A script may be stopped between any two events** (idle timeout, file edit, uncaught error, disable or restart). Never rely on top-level variables to survive across events:
   - Keep durable data in `store.set` / `store.get` (with the `kv` permission).
   - Keep per-request continuation state in `with` on `http`, `login` and `store.get`.

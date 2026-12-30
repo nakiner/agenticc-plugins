@@ -5,12 +5,13 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
 
 func TestNewer(t *testing.T) {
-	order := []string{"0.9.0", "1.0.0-beta.1", "1.0.0-beta.2", "1.0.0", "1.2.0", "1.10.0"}
+	order := []string{"0.9.0", "1.0.0-beta.1", "1.0.0-beta.2", "1.0.0", "1.2.0", "1.9.0", "1.10.0", "9.0.0", "10.0.0"}
 	for i, a := range order {
 		for j, b := range order {
 			if newer(a, b) != (i > j) {
@@ -76,7 +77,8 @@ func TestTheListNamesTheParts(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "demo")
 	for file, text := range map[string]string{
 		"plugin.json": `{"api": 2, "name": "demo", "version": "1.0.0", "speech": {"label": "x"}, "skills": ["use"],
-			"ui": [{"place": "panel", "id": "p", "title": "x"}], "tools": [{"name": "t", "description": "x"}]}`,
+			"ui": [{"place": "panel", "id": "p", "title": "x"}], "tools": [{"name": "t", "description": "x"}], "mcp": [{"name": "s", "command": "x"}],
+			"connections": [{"id": "a", "title": "Agent", "command": "agent", "args": ["acp"], "install": "Get it."}]}`,
 		"store.json": "{}", "icon.png": "x",
 	} {
 		if err := errors.Join(os.MkdirAll(dir, 0o755), os.WriteFile(filepath.Join(dir, file), []byte(text), 0o644)); err != nil {
@@ -92,8 +94,53 @@ func TestTheListNamesTheParts(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, _ := json.Marshal(e.Parts)
-	want := `{"ui":[{"id":"p","place":"panel"}],"speech":{},"tools":[{"name":"t"}],"skills":["use"]}`
+	want := `{"ui":[{"id":"p","place":"panel"}],"speech":{},"tools":[{"name":"t"}],"mcp":[{"name":"s"}],"skills":["use"],"connections":[{"id":"a","title":"Agent","command":"agent","install":"Get it."}]}`
 	if string(got) != want || e.API != 2 {
 		t.Errorf("api %d, parts %s", e.API, got)
+	}
+}
+
+// A new version that needs a later agenticc and one system leaves the earlier ones to those
+// who had them: agenticc takes the platforms of the entry for a version that names none.
+func TestAnEarlierVersionStaysWhereItRan(t *testing.T) {
+	t.Chdir(t.TempDir())
+	dir := filepath.Join("plugins", "demo")
+	write := func(version, agenticc, platforms string) {
+		t.Helper()
+		for file, text := range map[string]string{
+			"plugin.json": `{"api": 2, ` + agenticc + `"name": "demo", "version": "` + version + `", "skills": ["use"]}`,
+			"store.json":  `{"author": "a"` + platforms + `}`, "icon.png": "x",
+		} {
+			if err := errors.Join(os.MkdirAll(dir, 0o755), os.WriteFile(filepath.Join(dir, file), []byte(text), 0o644)); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	list := func() (entry, error) {
+		t.Helper()
+		err := run()
+		var now index
+		raw, _ := os.ReadFile("index.json")
+		if json.Unmarshal(raw, &now) != nil || len(now.Plugins) != 1 {
+			t.Fatalf("%v: %s", err, raw)
+		}
+		return now.Plugins[0], err
+	}
+	write("1.9.0", "", "")
+	first, err := list()
+	if err != nil {
+		t.Fatal(err)
+	}
+	write("1.10.0", `"agenticc": "0.9.7", `, `, "platforms": ["linux"]`)
+	now, err := list()
+	if err != nil || now.Version != "1.10.0" || now.Agenticc != "0.9.7" || !slices.Equal(now.Platforms, []string{"linux"}) || len(now.Versions) != 1 {
+		t.Fatalf("%v: %+v", err, now)
+	}
+	if old := now.Versions[0]; old.Version != "1.9.0" || old.SHA256 != first.SHA256 || old.Source != first.Source || old.API != 2 || old.Agenticc != "" || !slices.Equal(old.Platforms, systems) {
+		t.Errorf("the earlier version: %+v", old)
+	}
+	write("1.9.1", "", "")
+	if _, err := list(); err == nil || !strings.Contains(err.Error(), "1.9.1 is not above the published 1.10.0") {
+		t.Error(err)
 	}
 }

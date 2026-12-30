@@ -27,8 +27,12 @@ func TestOfficialProviderFixturesAndBoundedSearchProtocol(t *testing.T) {
 			if err := json.Unmarshal(phase, &in.Phase); err != nil {
 				t.Fatal(err)
 			}
-			if run(in)["result"] == nil {
-				t.Fatal("missing final normalized result")
+			var final struct {
+				Results []map[string]string `json:"results"`
+			}
+			text, _ := run(in)["result"].(string)
+			if err := json.Unmarshal([]byte(text), &final); err != nil || len(final.Results) != 1 || len(final.Results[0]) != 3 || final.Results[0]["snippet"] == "" {
+				t.Fatalf("a result has title, url and snippet, not %s", text)
 			}
 		})
 	}

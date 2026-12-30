@@ -1,1 +1,1 @@
-{"category": "Examples", "author": "nakiner", "changes": "Handles empty results, unreadable responses, errors during lookup, and missing precipitation values."}
+{"category": "Examples", "author": "nakiner", "changes": "Moves to the plugin format of agenticc 0.9.7 and needs that version."}

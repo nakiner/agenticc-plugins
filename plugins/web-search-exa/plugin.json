@@ -1,7 +1,7 @@
 {
   "api": 2,
   "name": "web-search-exa",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "title": "Exa search",
   "about": "Web search through the Exa API, with your own key.",
   "code": {"wasm": "plugin.wasm"},

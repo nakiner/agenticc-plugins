@@ -9,6 +9,7 @@ Up to **16** MCP servers. Each entry is either a local program (`command`) or a 
 ```json
 {
   "api": 2,
+  "agenticc": "0.9.7",
   "name": "example-mcp",
   "version": "1.0.0",
   "settings": [{"key": "token", "label": "Token", "kind": "secret"}],
@@ -16,8 +17,10 @@ Up to **16** MCP servers. Each entry is either a local program (`command`) or a 
     {
       "name": "local",
       "command": "example-server",
-      "args": ["mcp", "${plugin}/data/rules.json"],
+      "args": ["mcp", "--quiet"],
       "env": {"MODE": "quiet"},
+      "pass_env": ["DISPLAY"],
+      "platforms": ["darwin", "linux"],
       "install": "brew install example-server"
     },
     {
@@ -33,13 +36,24 @@ Up to **16** MCP servers. Each entry is either a local program (`command`) or a 
 | Field | Applies to | Rules |
 | --- | --- | --- |
 | `name` | both | Part name, unique in `mcp`. Exposed as `<plugin>_<name>`; its tools appear as `mcp__<plugin>_<name>__<tool>`. |
-| `command` | local | Required for local servers, 1–1,000 characters, one line, no `${secret.*}`. `${plugin}` expands to the plugin folder. |
-| `args` | local | Up to 64 strings, ≤ 4,096 bytes each, no control characters or `${secret.*}`. `${plugin}` expands to the plugin folder. |
-| `env` | local | Up to 64 entries. Keys match `^[A-Za-z_][A-Za-z0-9_]{0,127}$`; values ≤ 4,096 bytes, no control characters or `${secret.*}`. `${plugin}` expands to the plugin folder. |
+| `command` | local | Required for local servers, 1–1,000 characters, one line. `${plugin}` expands to the plugin folder, as in `args` and `env`: `"${plugin}/data/rules.json"`. That file has to be in the plugin. Any other `${…}` is an error. |
+| `args` | local | Up to 64 strings, ≤ 4,096 bytes each, no control or invisible characters. |
+| `env` | local | Up to 64 entries. Keys match `^[A-Za-z_][A-Za-z0-9_]{0,127}$`; values ≤ 4,096 bytes. |
+| `pass_env` | local | Up to 64 names of variables of the person's own environment that the program gets as well, if they are set. The person is asked about them. See below. |
 | `install` | local | Up to 500 characters, one line. Shown when `command` is missing from `PATH`. |
+| `platforms` | both | List of `darwin`, `linux`, `windows`. Without it, everywhere. Elsewhere this one part is left out and asks for nothing, and the person is told once. |
 | `url` | remote | `https://` address (or `http://` to `localhost` or a loopback IP), ≤ 2,048 bytes, no credentials. |
 | `type` | remote | `http` (default) or `sse`. |
 | `headers` | remote | Up to 32 entries. Header names match `^[A-Za-z0-9-]{1,128}$`; values 1–4,096 characters, one line. May reference `${secret.<key>}` for any declared `secret` setting. |
+
+### What a program gets of the environment
+
+A program of an MCP server or a connection starts with few variables: `PATH`, `HOME`, the language, the proxy, and for an MCP server `XDG_…`. What else it needs you name:
+
+- `env` gives a variable a **value of yours**: `{"MODE": "quiet"}`.
+- `pass_env` passes the **person's own value**: `["DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY"]` for a program that opens windows or looks at the screen on Linux.
+- A variable stands in one of them, not in both; upper and lower case count as the same.
+- Neither names a credential, such as `OPENAI_API_KEY`, or a variable `AGENTICC_…`.
 
 A remote MCP server that uses OAuth is signed in to with `agenticc mcp login <plugin>_<server>`.
 
@@ -142,17 +156,18 @@ Up to **64** command hooks. A hook runs a shell command when a session event occ
 
 ## `connections`
 
-Up to **16** ACP agent connections. When `connections` is present, the plugin's `name` must start with a letter.
+Up to **16** agents that speak ACP. When `connections` is present, the plugin's `name` must start with a letter.
 
 ```json
 {
   "api": 2,
+  "agenticc": "0.9.7",
   "name": "muse-code",
   "version": "1.0.0",
   "connections": [
     {
       "id": "muse",
-      "name": "Muse Code",
+      "title": "Muse Code",
       "command": "muse",
       "args": ["acp"],
       "env": {"MUSE_EXPERIMENTAL_ACP": "on"},
@@ -166,11 +181,14 @@ Up to **16** ACP agent connections. When `connections` is present, the plugin's 
 | Field | Required | Rules |
 | --- | --- | --- |
 | `id` | yes | Part name, unique in `connections`. `<plugin>_<id>` must be at most **64 characters**. Exposed as `<plugin>_<id>:acp`. |
-| `name` | yes | Display name, 1–100 characters, one line. |
-| `command` | yes | Program to run, 1–1,000 characters, one line, no `${secret.*}`. |
-| `args` | no | Up to 64 strings, ≤ 4,096 bytes each, no `${secret.*}`. |
-| `env` | no | Up to 64 environment variables; values ≤ 4,096 bytes; cannot set credential variables or `${secret.*}`. |
-| `pass_env` | no | Up to 64 variable names copied from the user's environment; cannot name credential variables. |
-| `install` | no | Up to 500 characters, one line. Shown when `command` is not found on `PATH`. |
+| `title` | yes | What people see, 1–100 characters, one line. |
+| `command` | yes | Program to run, 1–1,000 characters, one line. Every `${…}` is an error, also in `args` and `env`. |
+| `args` | no | Up to 64 strings, ≤ 4,096 bytes each. |
+| `env` | no | Up to 64 environment variables; values ≤ 4,096 bytes; no credential, and none that agenticc sets itself: `HOME`, `USERPROFILE`, `TMPDIR`, `TEMP`, `TMP`, `BROWSER`. |
+| `pass_env` | no | Up to 64 variable names copied from the user's environment, if they are set; the same names are forbidden as in `env`, and none may be in both. |
+| `install` | no | Up to 500 characters, one line. Shown when `command` is not found on `PATH`, and in the store before the plugin is installed. |
+| `platforms` | no | As for an MCP server. |
 
-Enabling writes `acp/<plugin>_<id>.json` in the agenticc home (marked with `"plugin": "<name>"`), making the connection visible in every profile of that home. Disabling, updating (if disabled or dropping the connection) or removing deletes that file once no other profile has the plugin enabled. The agent's login directory `acp/<plugin>_<id>/` stays until `agenticc plugin remove`.
+Keep the `id` in later versions: a profile that uses a connection you drop or rename stays readable, but its turns are refused.
+
+Enabling writes `acp/<plugin>_<id>.json` in the agenticc home (marked with `"plugin": "<name>"`), making the connection visible in every profile of that home. Disabling, updating (if the new version drops the connection) or removing deletes that file once no other profile has the plugin enabled. The agent's private folder `acp/<plugin>_<id>/` goes when no profile has the connection any more.

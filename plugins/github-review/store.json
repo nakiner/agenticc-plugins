@@ -1,1 +1,1 @@
-{"category": "Review", "author": "nakiner", "needs": "A clone of a repository at github.com and an access token", "changes": "Stops refetching on every update when a pull request has no comments, and handles unreadable GitHub responses."}
+{"category": "Review", "author": "nakiner", "needs": "A clone of a repository at github.com and an access token", "changes": "Moves to the plugin format of agenticc 0.9.7 and needs that version."}

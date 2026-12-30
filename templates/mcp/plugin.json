@@ -1,5 +1,6 @@
 {
   "api": 2,
+  "agenticc": "0.9.7",
   "name": "example-mcp",
   "version": "1.0.0",
   "title": "Example MCP",
@@ -9,6 +10,7 @@
       "name": "server",
       "command": "example-mcp",
       "args": ["serve"],
+      "pass_env": ["EXAMPLE_REGION"],
       "install": "Install example-mcp from its project page."
     }
   ],

@@ -1,64 +1,46 @@
-// Starter WASM tool plugin for agenticc.
-// Reads one JSON request on stdin and writes one JSON response to stdout:
-//
-//	in:  {"tool": "...", "args": {...}, "kv": {...}, "phase": {...}}
-//	out: {"result": "..."} | {"error": "..."} | {"need_http": {...}} | {"need_llm": {...}}
+// Starter Go module for agenticc: one tool for the model and one command for a person.
+// Package sdk reads the requests from stdin and writes the answers to stdout, with the
+// line {"do": "end"} that has to end every answer to an event.
 //
 // Build with:
 //
 //	GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w" -o plugin.wasm .
 //
 // Change:
-// - The tool names and argument structs to match `tools` in plugin.json.
-// - The tool logic in main().
+// - tool: the names and arguments of `tools` in plugin.json. Without tools, leave Tool out.
+// - event: the names and arguments of `actions`. Without `actions` and `ui`, or with a script beside it, leave Event out.
 package main
 
 import (
 	"encoding/json"
-	"io"
-	"os"
+
+	"github.com/nakiner/agenticc-plugins/sdk"
 )
 
-type request struct {
-	Tool  string          `json:"tool"`
-	Args  json.RawMessage `json:"args"`
-	KV    map[string]any  `json:"kv"`
-	Phase map[string]any  `json:"phase"`
-}
+var module = sdk.Module{Tool: tool, Event: event}
 
-type echoArgs struct {
-	Text string `json:"text"`
-}
+func main() { module.Main() }
 
-func main() {
-	raw, err := io.ReadAll(io.LimitReader(os.Stdin, 2<<20))
-	if err != nil {
-		reply(map[string]any{"error": "read request"})
-		return
-	}
-	var req request
-	if err := json.Unmarshal(raw, &req); err != nil {
-		reply(map[string]any{"error": "invalid request"})
-		return
-	}
-	switch req.Tool {
+func tool(call sdk.Call) sdk.Reply {
+	switch call.Tool {
 	case "echo":
-		var args echoArgs
-		if err := json.Unmarshal(req.Args, &args); err != nil {
-			reply(map[string]any{"error": "invalid args"})
-			return
+		var args struct {
+			Text string `json:"text"`
 		}
-		reply(map[string]any{"result": args.Text})
-	default:
-		reply(map[string]any{"error": "unknown tool: " + req.Tool})
+		if err := json.Unmarshal(call.Args, &args); err != nil {
+			return sdk.Reply{Error: "text must be a text"}
+		}
+		return sdk.Reply{Result: args.Text}
 	}
+	return sdk.Reply{Error: "unknown tool: " + call.Tool}
 }
 
-func reply(v any) {
-	raw, err := json.Marshal(v)
-	if err != nil {
-		_, _ = os.Stdout.WriteString(`{"error":"encode response"}`)
-		return
+// event answers one event. The module holds nothing between two of them.
+func event(e sdk.Event) []sdk.Action {
+	switch e.Event {
+	case "command":
+		text, _ := e.Args["text"].(string)
+		return []sdk.Action{{Do: "done", Text: text}}
 	}
-	_, _ = os.Stdout.Write(raw)
+	return nil
 }

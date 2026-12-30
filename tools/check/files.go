@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"image/png"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -20,6 +22,7 @@ const (
 	imageLimit = 256 << 10
 	iconSide   = 256
 	maxFiles   = 256
+	maxEntries = 1024 // with the folders
 	maxShots   = 4
 )
 
@@ -68,8 +71,8 @@ func checkDir(dir string) []string {
 		}
 	}
 	for _, system := range store.Platforms {
-		if system != "darwin" && system != "linux" && system != "windows" {
-			probs = append(probs, fmt.Sprintf("store.json: platforms: %q is not one of darwin, linux, windows", system))
+		if !slices.Contains(systems, system) {
+			probs = append(probs, fmt.Sprintf("store.json: platforms: %q is not one of %s", system, strings.Join(systems, ", ")))
 		}
 	}
 	if store.Build != "" && !filepath.IsLocal(store.Build) {
@@ -102,7 +105,8 @@ func checkDir(dir string) []string {
 		}
 	}
 
-	count := 0
+	var files []string
+	entries, folded := 0, map[string]string{}
 	_ = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			probs = append(probs, fmt.Sprintf("%s: %v", path, err))
@@ -115,23 +119,67 @@ func checkDir(dir string) []string {
 			return nil
 		case d.IsDir() && rel == "screenshots":
 			return fs.SkipDir
-		case d.IsDir() || rel == "store.json" || rel == "icon.png":
+		case d.IsDir():
+			entries++
+			return nil
+		case rel == "store.json" || rel == "icon.png":
 			return nil
 		case !d.Type().IsRegular() || strings.HasPrefix(d.Name(), "."):
 			probs = append(probs, rel+": only ordinary non-hidden files are allowed")
 			return nil
 		}
-		count++
 		if isTemplate && (strings.HasSuffix(rel, ".go") || rel == "jsconfig.json") {
 			return nil
 		}
+		entries++
+		files = append(files, rel)
 		if !allowedArchivePath(rel, m) {
 			probs = append(probs, rel+": not allowed in a plugin archive")
+		} else if !validRelPath(rel) {
+			probs = append(probs, rel+": hidden, or not a name Windows can have")
 		}
+		if other, twice := folded[strings.ToLower(rel)]; twice {
+			probs = append(probs, fmt.Sprintf("%s: differs from %s only in case", rel, other))
+		}
+		folded[strings.ToLower(rel)] = rel
 		return nil
 	})
-	if count > maxFiles {
-		probs = append(probs, fmt.Sprintf("archive: has %d files, limit is %d", count, maxFiles))
+	if len(files) > maxFiles || entries > maxEntries {
+		probs = append(probs, fmt.Sprintf("archive: has %d files and %d entries with the folders, the limits are %d and %d", len(files), entries, maxFiles, maxEntries))
+	}
+	return append(probs, m.missingFiles(files)...)
+}
+
+// ownFileRE finds the files of the plugin that a command names, not one whose name a
+// shell completes.
+var ownFileRE = regexp.MustCompile(`\$\{plugin\}["']?/([^\s"'` + "`" + `:,;&|<>()$*?\[{\\]+)([$*?\[{\\]?)`)
+
+// missingFiles names each field whose ${plugin}/… is not in the plugin; checkDir looks for
+// the code, the skills, the commands and the agents itself.
+func (m manifest) missingFiles(files []string) (probs []string) {
+	named := func(field, value string) { // a file or a folder
+		for _, use := range ownFileRE.FindAllStringSubmatch(value, -1) {
+			name := strings.TrimSuffix(use[1], "/")
+			inFolder := func(file string) bool { // or the name goes on after a space
+				return file == name || strings.HasPrefix(file, name+"/") || strings.HasPrefix(file, name+" ")
+			}
+			if use[2] == "" && !slices.ContainsFunc(files, inFolder) {
+				probs = append(probs, fmt.Sprintf("plugin.json: %s: the plugin has no file %s", field, name))
+			}
+		}
+	}
+	for i, h := range m.Hooks {
+		named(fmt.Sprintf("hooks[%d].command", i), h.Command)
+	}
+	for i, s := range m.MCP {
+		f := fmt.Sprintf("mcp[%d].", i)
+		named(f+"command", s.Command)
+		for j, a := range s.Args {
+			named(fmt.Sprintf("%sargs[%d]", f, j), a)
+		}
+		for _, k := range slices.Sorted(maps.Keys(s.Env)) {
+			named(f+"env."+k, s.Env[k])
+		}
 	}
 	return probs
 }

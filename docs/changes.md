@@ -30,7 +30,7 @@ A `place` describes where a comment belongs in a file:
 | `before`, `after` | Up to 3 surrounding context lines each, without line endings. |
 | `unique` | `true` when `lines` appeared only once in the file at comment time. |
 
-Keep the `place` object intact and send it back whole in `diff.threads`.
+Keep the `place` object intact and send it back whole in `changes.threads`.
 
 ## Receiving comments: `changes.comment`
 
@@ -48,13 +48,13 @@ Three forms:
 
 `text` is at most 64 KiB.
 
-## Showing threads: `diff.threads`
+## Showing threads: `changes.threads`
 
-Each `diff.threads` action replaces all threads previously shown by this plugin for that `view`:
+Each `changes.threads` action replaces all threads previously shown by this plugin for that `view`:
 
 ```json
 {
-  "do": "diff.threads",
+  "do": "changes.threads",
   "view": "workspace",
   "count": 1,
   "threads": [
@@ -87,7 +87,7 @@ Each thread:
 - `buttons`: up to **500** buttons (same fields as panel buttons; unique `id` per thread). Clicking one sends a `click` event with `thread` and `id`.
 - Do not send `away`: agenticc sets it when presenting threads whose code changed or lies outside the diff.
 
-Total action size limit: **4 MiB**.
+Total action size limit: **4 MiB**. The threads agenticc keeps for one plugin, of all chats and views, have **8 MiB** together: beyond that those given longest ago are forgotten, a line in agenticc's log says so, and `changes.updated` comes without them when their view is opened. Answer it with the threads.
 
 ## Line tracking and `changes.updated`
 
@@ -102,7 +102,7 @@ agenticc tracks threads by their line text so comments stay attached when lines 
 - `files[].status` is `added`, `changed` or `deleted`.
 - `threads` reports the current `place` of each shown thread and `"found": false` when its code changed.
 - `changes.updated` finishes before the next user event runs, so your plugin always sees up-to-date line numbers.
-- When a script loads fresh and emits its first `diff.threads`, `changes.updated` fires again immediately if any stored thread moved since it was saved.
+- When a script loads fresh and emits its first `changes.threads`, `changes.updated` fires again immediately if any stored thread moved since it was saved.
 
 ## Sending a review to the agent: `chat.send`
 
@@ -115,4 +115,5 @@ Requires `"chat.send"` in `permissions`:
 - Up to **256 KiB** of text.
 - Allowed **only once** per piece of work, and only when that work was started by a person's `click` or `command` in a chat (never in the shell, and never from the agent, a hook or a schedule).
 - If the agent is busy, the message waits in the chat queue where the user can inspect or remove it.
+- **Nothing answers `chat.send`.** The plugin knows that it handed the message to the chat, and no more: not whether the agent got it, and not whether it was removed. Say only that; `local-review` writes "Handed to the chat".
 - Resolving threads belongs to the user: change thread `state` in response to `click` or `command`, not from the agent.

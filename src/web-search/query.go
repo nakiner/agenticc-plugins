@@ -15,7 +15,6 @@ type Query struct {
 type Result struct {
 	Title   string `json:"title"`
 	URL     string `json:"url"`
-	Host    string `json:"host"`
 	Snippet string `json:"snippet"`
 }
 

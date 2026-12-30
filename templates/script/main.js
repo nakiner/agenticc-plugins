@@ -28,7 +28,7 @@ function loadSaved(e) {
 
 /** @param {string} path */
 function fetchStatus(path) {
-  emit({do: "panel", id: "main", title: "Example", body: [{kind: "progress", label: "Loading"}]});
+  emit({do: "panel", id: "main", title: "Example", elements: [{kind: "progress", label: "Loading"}]});
   emit({do: "http", url: BASE_URL + path, with: {step: "fetch"}});
 }
 
@@ -38,13 +38,13 @@ on("store.value", e => {
 });
 
 on("http.done", e => {
-  if (e.error || e.status !== 200) {
-    const error = "Request failed: " + (e.error || "status " + e.status);
+  if (e.error || e.status !== 200 || e.body === undefined) { // no body: the answer is bytes, in e.body_base64
+    const error = "Request failed: " + (e.error || (e.status !== 200 ? "status " + e.status : "the answer is not a text"));
     draw(error);
     emit({do: "done", error});
     return;
   }
-  const summary = (e.body || "").slice(0, 200);
+  const summary = e.body.slice(0, 200);
   emit({do: "store.set", values: {[keyOf(e)]: summary}});
   draw("Last response: " + summary);
 });
@@ -55,7 +55,7 @@ function draw(text) {
     do: "panel",
     id: "main",
     title: "Example",
-    body: [
+    elements: [
       {kind: "text", text},
       {kind: "button", id: "refresh", label: "Refresh", icon: "refresh", style: "main"}
     ]

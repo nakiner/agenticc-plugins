@@ -1,5 +1,6 @@
 {
   "api": 2,
+  "agenticc": "0.9.7",
   "name": "example-script",
   "version": "1.0.0",
   "title": "Example script",
