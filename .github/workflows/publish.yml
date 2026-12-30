@@ -1,0 +1,54 @@
+name: publish
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ github.ref }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: {go-version-file: go.mod, cache: false}
+      - run: go vet ./... && go test ./...
+      - run: go run ./tools/publish -repo "$GITHUB_REPOSITORY"
+
+  publish:
+    if: github.event_name == 'push'
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: main}
+      - uses: actions/setup-go@v5
+        with: {go-version-file: go.mod, cache: false}
+      - run: go run ./tools/publish -repo "$GITHUB_REPOSITORY"
+      # The archives go first: the list never names one that is not there.
+      - name: Publish the new versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          for file in dist/*.tar.gz; do
+            tag=$(basename "$file" .tar.gz)
+            if gh release view "$tag" >/dev/null 2>&1; then
+              gh release upload "$tag" "$file" --clobber
+            else
+              gh release create "$tag" "$file" --title "$tag" --notes "" --target "$GITHUB_SHA"
+            fi
+          done
+          git add index.json
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update index.json"
+          git push

@@ -1,0 +1,21 @@
+{
+  "api": 2,
+  "name": "weather",
+  "version": "1.0.0",
+  "title": "Weather",
+  "about": "The weather of a city, from open-meteo.com. Needs no key.",
+  "code": {"js": "main.js"},
+  "permissions": ["net:geocoding-api.open-meteo.com", "net:api.open-meteo.com"],
+  "settings": [
+    {"key": "city", "label": "City", "about": "Shown until you name another one.", "kind": "text", "default": "Berlin", "placeholder": "Name"},
+    {"key": "unit", "label": "Temperature", "kind": "choice", "options": ["°C", "°F"]}
+  ],
+  "actions": [
+    {"name": "show", "about": "Show the weather", "args": [{"name": "city", "kind": "text", "optional": true}]},
+    {"name": "insert", "about": "Put the weather into the message", "args": [{"name": "city", "kind": "text", "optional": true}]}
+  ],
+  "ui": [
+    {"place": "panel", "id": "today", "label": "Weather", "icon": "sun"},
+    {"place": "composer", "id": "insert", "label": "Weather", "icon": "sun", "action": "insert"}
+  ]
+}

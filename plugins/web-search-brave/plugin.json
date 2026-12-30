@@ -1,0 +1,12 @@
+{
+  "api": 2,
+  "name": "web-search-brave",
+  "version": "1.0.0",
+  "title": "Brave search",
+  "about": "Web search through the Brave API, with your own key.",
+  "code": {"wasm": "plugin.wasm"},
+  "permissions": ["net:api.search.brave.com"],
+  "tools": [
+    {"name": "search", "description": "Search provider; use the web_search host interface.", "readonly": false, "parameters": {"type": "object"}}
+  ]
+}

@@ -1,0 +1,1 @@
+{"category": "Search", "author": "nakiner", "build": "src/web-search", "needs": "A Brave API key", "changes": "First version in the store."}

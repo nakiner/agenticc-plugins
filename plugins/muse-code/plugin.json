@@ -1,0 +1,18 @@
+{
+  "api": 2,
+  "name": "muse-code",
+  "version": "1.0.0",
+  "title": "Muse Code",
+  "about": "Muse Code through ACP.",
+  "connections": [
+    {
+      "id": "muse",
+      "name": "Muse Code",
+      "command": "muse",
+      "args": ["acp"],
+      "env": {"MUSE_EXPERIMENTAL_ACP": "on"},
+      "pass_env": ["MUSE_REGION"],
+      "install": "Install Muse Code and run agenticc auth login muse-code_muse:acp."
+    }
+  ]
+}

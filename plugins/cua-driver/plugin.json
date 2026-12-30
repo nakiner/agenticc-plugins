@@ -1,0 +1,16 @@
+{
+  "api": 2,
+  "name": "cua-driver",
+  "version": "1.0.0",
+  "title": "Cua Driver",
+  "about": "Sees the screen and uses the mouse and keyboard.",
+  "mcp": [
+    {
+      "name": "driver",
+      "command": "cua-driver",
+      "args": ["mcp"],
+      "install": "Install Cua Driver from its project page, then allow it to record the screen and control the computer."
+    }
+  ],
+  "skills": ["computer-use"]
+}

@@ -1,0 +1,20 @@
+{
+  "api": 2,
+  "name": "local-review",
+  "version": "1.0.0",
+  "title": "Local review",
+  "about": "Comment on lines of the changes and send them to the agent as one review.",
+  "code": {"js": "main.js"},
+  "permissions": ["kv", "changes", "chat.send"],
+  "actions": [
+    {"name": "comment", "about": "Comment on lines of a file", "args": [
+      {"name": "place", "kind": "place", "about": "file:line or file:first-last"},
+      {"name": "text", "kind": "text"}]},
+    {"name": "list", "about": "Show the comments and their ids"},
+    {"name": "edit", "about": "Change the text of a comment", "args": [{"name": "id", "kind": "text"}, {"name": "text", "kind": "text"}]},
+    {"name": "resolve", "about": "Resolve a comment, or open it again", "args": [{"name": "id", "kind": "text"}]},
+    {"name": "delete", "about": "Delete a comment", "args": [{"name": "id", "kind": "text"}]},
+    {"name": "submit", "about": "Send the new comments to the agent"}
+  ],
+  "ui": [{"place": "changes", "id": "submit", "label": "Submit review", "icon": "check", "action": "submit"}]
+}
