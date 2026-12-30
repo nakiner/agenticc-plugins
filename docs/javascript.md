@@ -86,7 +86,7 @@ Microtasks queued during script load or during an event handler (for example `Pr
 | Limit | Value | What happens if exceeded |
 | --- | --- | --- |
 | Script file size | 1 MiB | Refused on load/install |
-| VM memory | 32 MiB | Work fails, VM is closed, next event starts a fresh VM |
+| VM memory | 64 MiB | Work fails, VM is closed, next event starts a fresh VM |
 | Time per load or per event | 0.5 s (including microtasks) | Work fails, VM is closed, next event starts a fresh VM |
 | Call stack depth | 512 slots | Throws `RangeError` |
 | Actions per event | 100 | Work fails |
@@ -98,6 +98,7 @@ To stop uninterruptible native loops, the runtime also throws `RangeError` if:
 - An `Array` or `TypedArray` operation sees `.length > 1,000,000`
 - `JSON.stringify` nesting depth exceeds `256`
 - A `String` search (`indexOf`, `lastIndexOf`, `includes`, `replace`, `replaceAll`, `split`) has `string.length * pattern.length > 50,000,000`
+- `normalize` or `localeCompare` is given a string longer than `8,192` characters
 - A `BigInt` exceeds `±2^65536` or is parsed from a string longer than `65,536` characters
 
 ## Unloading and state

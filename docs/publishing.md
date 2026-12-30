@@ -122,4 +122,4 @@ Each entry in `plugins`:
    - In the desktop app: **Plugins** → add source.
    - In the shell: `agenticc settings edit` and add the URL under `"plugin_indexes"`.
 
-Two configured indexes may not list the same plugin name; if they do, agenticc refuses to install that name until the conflict is removed.
+If the built-in store and one of your own sources list the same name, the store's entry is used. If two of your own sources list the same name, agenticc refuses to install it until one of them stops listing it.

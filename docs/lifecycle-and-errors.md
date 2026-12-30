@@ -27,7 +27,7 @@ If you edit a script (`code.js`) or `plugin.json` in place, agenticc detects the
 ## Errors
 
 - A plugin error never breaks the chat. The user sees the plugin's name and one sentence.
-- A script that throws an uncaught error, runs past 0.5 s, or exceeds 32 MiB is stopped along with its current piece of work. The next event starts a fresh VM.
+- A script that throws an uncaught error, runs past 0.5 s, or exceeds 64 MiB is stopped along with its current piece of work. The next event starts a fresh VM.
 - An invalid or forbidden action ends the current piece of work with an error naming the plugin, action and field, for example: `weather: http: the plugin has no permission for example.org`.
 - A plugin reports its own error with `{"do": "done", "error": "…"}` (or `{"error": "…"}` in a tool call). In the shell this prints to stderr and exits with code `1`.
 - **Shell streams and exit codes:**
