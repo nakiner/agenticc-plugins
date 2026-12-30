@@ -14,7 +14,7 @@ agenticc draws every button, panel and setting itself. One manifest works in the
 ├── skills/<skill>/SKILL.md   and the skill's own files
 ├── commands/<command>.md     ready prompts
 ├── agents/<agent>.md         custom agents
-├── bin/…                     programs that hooks run
+├── bin/…                     programs that hooks or MCP servers run
 ├── hooks/…                   hook scripts
 ├── data/…                    data files for MCP servers or hooks
 └── kv.json                   written by agenticc for the kv store

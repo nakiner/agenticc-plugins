@@ -16,8 +16,8 @@ This repository is the public plugin store for agenticc (`https://github.com/nak
 1. Pick the smallest plugin kind (data-only, JavaScript, or Go WASM) — see [CONTRIBUTING.md](CONTRIBUTING.md).
 2. Copy a starter from `templates/` into `plugins/<name>/` (and `src/<module>/` if Go WASM).
 3. Write `plugin.json`, code/data, `store.json`, `icon.png` (256×256 PNG, ≤ 256 KiB) and `README.md`.
-4. Add Go tests in `src/<module>/` if writing a WASM module.
-5. Test locally in agenticc (copy into a temporary `AGENTICC_HOME` profile and run `agenticc plugin run --profile <p> <name> ...`).
+4. Add Go tests in `src/<module>/` if writing a WASM module. Tests of a script stay outside `plugins/<name>/`.
+5. Try a script with `node tools/try.mjs plugins/<name> '<event>'` and a module with `echo '<request>' | go run ./src/<module>`. Then test locally in agenticc (copy into a temporary `AGENTICC_HOME` profile and run `agenticc plugin run --profile <p> <name> ...`).
 6. Run every check below, then remove generated files (`dist/`, `index.json`, built `plugin.wasm`).
 
 ## Commands to check
@@ -30,7 +30,7 @@ go test ./...
 go run ./tools/publish
 ```
 
-After `go run ./tools/publish`, delete `dist/` and revert/remove `index.json` (and any built `plugins/<name>/plugin.wasm` when `store.json` has `"build"`).
+Each time after `go run ./tools/publish`, delete `dist/` and revert/remove `index.json` (and any built `plugins/<name>/plugin.wasm` when `store.json` has `"build"`).
 
 ## Hard rules
 
@@ -46,6 +46,7 @@ After `go run ./tools/publish`, delete `dist/` and revert/remove `index.json` (a
 | Mistake | Fix |
 | --- | --- |
 | Calling `fetch`, `URL`, `setTimeout`, `atob`, `TextEncoder` or `console.error` in JS | None exist. Use `emit({do: "http", ...})`, `encodeURIComponent`, and `console.log` only ([docs/javascript.md](docs/javascript.md)). |
+| Declaring `tools` in a plugin with only `code.js` | Tools for the model need a module, `code.wasm`; a script can stand beside it for panels and commands ([docs/tools-and-wasm.md](docs/tools-and-wasm.md)). |
 | Keeping state in JS top-level variables between events | Scripts can unload after 1 minute or on reload. Pass continuation state in `with` and persist data with `store.set`/`store.get` ([docs/events-and-actions.md](docs/events-and-actions.md)). |
 | Putting `${secret.key}` in `http.url`, `mcp.command`, `hooks` or `connections` | Secrets are only allowed in `http` `headers`/`body` (`${secret.login}` in `headers` only) over `https://` to a `net:<host>` host, or in remote `mcp.headers` ([docs/settings-and-secrets.md](docs/settings-and-secrets.md)). |
 | Using `"http"` permission with `${secret.key}` | Secrets require an explicit `"net:<host>"` permission ([docs/permissions.md](docs/permissions.md)). |

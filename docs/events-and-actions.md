@@ -29,7 +29,7 @@ Rules:
 Every event carries these fields:
 
 ```json
-{"event": "click", "surface": "window", "locale": "en", "workspace": "w5f1c2a9b3d8e4f01", "chat": "main", "settings": {"city": "Berlin"}, "signed_in": true}
+{"event": "click", "surface": "window", "locale": "en", "workspace": "w5f1c2a9b3d8e4f01", "chat": "main", "settings": {"city": "Berlin"}, "signed_in": true, "panel": "today", "id": "show", "values": {}}
 ```
 
 | Field | Type | Presence and meaning |

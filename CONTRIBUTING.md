@@ -8,12 +8,14 @@ This guide walks from an idea to a merged plugin in this repository.
 | --- | --- | --- |
 | Skills, prompt commands, custom agents, hooks, MCP servers or ACP connections only | **No code** (`plugin.json` + data files) | [plugins/cua-driver](plugins/cua-driver/), [plugins/muse-code](plugins/muse-code/) |
 | Panels, buttons, shell/chat commands, HTTP calls, OAuth login, settings, `kv` store, or Changes comments | **JavaScript** (`code.js`, single file, no npm) | [plugins/weather](plugins/weather/), [plugins/local-review](plugins/local-review/) |
-| Tools for the language model, speech-to-text, or reading large downloaded `files` | **WebAssembly** (`code.wasm`, Go standard library in `src/`) | [plugins/web-search-brave](plugins/web-search-brave/) + [src/web-search](src/web-search/) |
+| Tools for the language model, speech-to-text, or reading large downloaded `files` | **WebAssembly** (`code.wasm`, Go standard library in `src/`); a script cannot do these | [plugins/web-search-brave](plugins/web-search-brave/) + [src/web-search](src/web-search/) |
 | Model tools **and** interactive panels/commands | **Both** (`code.js` + `code.wasm`) | `tools`/`speech` go to WASM, events go to JS |
 
 Pick the smallest kind that does the job. See [docs/README.md](docs/README.md) for the full contract.
 
 ## 2. Start from a template
+
+You need Git, the Go version named in `go.mod` (Go 1.21 or later fetches it by itself) and, for scripts, Node.js.
 
 Copy a starting point from `templates/` into `plugins/<name>/`, where `<name>` is lower-case letters, digits and hyphens (`a-z`, `0-9`, `-`).
 
@@ -27,16 +29,28 @@ Fill in:
 
 For JavaScript editors, `sdk/agenticc.d.ts` provides types for all events and actions.
 
-## 3. Try it locally in agenticc
+Keep tests out of `plugins/<name>/`: an archive may not hold them. Go tests stand beside the code in `src/<module>/`.
+
+## 3. Try it locally
+
+First without agenticc, from the repository root. Both print the answer to one event or tool call:
+
+```sh
+node tools/try.mjs plugins/<name> '{"event": "open", "panel": "main"}'
+echo '{"tool": "<tool>", "args": {}}' | go run ./src/<module>
+```
+
+Then in agenticc. `agenticc plugin --help` has to name `run` and `secret`; version 0.9.6 does not know them yet, so update first.
 
 Copy your plugin folder into a profile's plugins directory (or use a temporary profile with `AGENTICC_HOME` so you do not touch your main setup):
 
 ```sh
 # Copy into a profile (replace <profile> with your profile name, e.g. default):
-cp -r plugins/<name> ~/.agenticc/profiles/<profile>/plugins/<name>
+mkdir -p ~/.agenticc/profiles/<profile>/plugins/<name>
+cp -r plugins/<name>/. ~/.agenticc/profiles/<profile>/plugins/<name>/
 ```
 
-If your plugin uses Go WASM, build `plugin.wasm` into the copied folder first:
+If your plugin uses Go WASM, build `plugin.wasm` into the copied folder:
 
 ```sh
 GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w" \
@@ -69,15 +83,18 @@ go test ./...
 go run ./tools/publish
 ```
 
-`go run ./tools/publish` verifies packing and builds any Go WASM modules into `dist/` and updates `index.json`. **Remove `dist/` and revert `index.json` (and any generated `plugin.wasm` built from `src/`) before committing:**
+The first three print nothing when all is well. `go run ./tools/publish` verifies packing and builds any Go WASM modules into `dist/` and updates `index.json`. **Remove `dist/` and revert `index.json` (and any generated `plugin.wasm` built from `src/`) before committing:**
 
 ```sh
 rm -rf dist plugins/<name>/plugin.wasm
 git checkout -- index.json 2>/dev/null || rm -f index.json
 ```
 
+Do the same before you run `./tools/publish` again: it takes every version in `index.json` for a published one.
+
 ## 5. Open a pull request
 
+- Commit `plugins/<name>/` and, for a module, `src/<module>/` on a branch of your fork.
 - Keep each pull request focused on one plugin or one clear change.
 - When updating an already-published plugin, raise `"version"` in `plugin.json` and describe the change in `store.json`'s `"changes"`.
 - Do not commit `index.json` or `dist/`. CI publishes new releases and updates `index.json` automatically after merge.
