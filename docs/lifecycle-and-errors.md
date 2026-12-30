@@ -1,0 +1,38 @@
+# Life of a plugin, updates and errors
+
+## Lifecycle
+
+1. **Install.** agenticc downloads the `.tar.gz` archive (at most 40 MiB, within 3 minutes), checks its SHA-256 digest against the index, checks the archive layout and manifest, and unpacks it into `<profile>/plugins/<name>/`. Nothing runs. The plugin is **disabled** (`disabled_plugins`).
+   - An archive in Claude Code plugin format is converted into agenticc's format in memory during install or update; anything that could not be converted is listed before enabling.
+   - Installing a folder by hand (copying it into `<profile>/plugins/<name>/`) leaves it enabled immediately unless listed in `disabled_plugins`.
+2. **Enable.** The user sees everything the plugin asks for: permissions, hosts, login addresses and scopes, MCP programs or URLs, connections, hooks, `code.memory_mb` above 64, and `files` to download. After confirmation, declared `files` are downloaded and verified. If an `mcp` or `connections` command is missing from `PATH`, agenticc shows its `install` text and still enables the plugin.
+3. **First use.** Code is loaded only when the first event or tool call arrives. An enabled plugin that is not used holds no memory.
+   - Compiled WASM modules are cached under `<profile>/cache/plugins/<module sha256>/` so later calls start in ~0.1 s instead of ~2 s. The cache is pruned when new modules are added (unused for 30 days, then oldest above 400 MB) and unused entries are cleaned after `install`, `update` and `remove`.
+4. **Idle.**
+   - A JavaScript script is unloaded after **1 minute** without an event (it receives `stop` first).
+   - A compiled WASM module in memory is unloaded after **1 minute** without a call (or sooner when unused modules exceed 30 MB together).
+   - A `speech` WASM process is stopped after **5 minutes** without use.
+5. **Update.** `agenticc plugin update <name>`. The store (`kv.json`), settings and secrets are kept. If the new version asks for anything the old version did not (new permissions, hosts, login changes, programs, hooks, higher `memory_mb` above 64, or new files), the plugin is switched off until the user enables it again. A chat turn that is already running finishes with the old version.
+6. **Disable.** `agenticc plugin disable <name>`. Everything the plugin added disappears at once: buttons, tabs, settings section, tools, MCP servers, skills, commands, agents, hooks, and connections (if no other profile has the plugin enabled). Running work is stopped. Settings, secrets, login, `kv.json` and downloaded files stay.
+7. **Remove.** `agenticc plugin remove <name>`. The plugin folder, `kv.json`, settings, secrets, login, downloaded files, and connection login folders are deleted.
+
+Calling a disabled plugin returns a message telling the user how to enable it.
+
+In **plan** and **review** modes, plugin tools are not started.
+
+## Replacing files during development
+
+If you edit a script (`code.js`) or `plugin.json` in place, agenticc detects the change on the next event and reloads the script. If you replace a WASM module (`plugin.wasm`) while a chat already called it, start a new chat to load the new binary.
+
+## Errors
+
+- A plugin error never breaks the chat. The user sees the plugin's name and one sentence.
+- A script that throws an uncaught error, runs past 0.5 s, or exceeds 32 MiB is stopped along with its current piece of work. The next event starts a fresh VM.
+- An invalid or forbidden action ends the current piece of work with an error naming the plugin, action and field, for example: `weather: http: the plugin has no permission for example.org`.
+- A plugin reports its own error with `{"do": "done", "error": "…"}` (or `{"error": "…"}` in a tool call). In the shell this prints to stderr and exits with code `1`.
+- **Shell streams and exit codes:**
+  - `stdout`: only the final result (`done.text`, or `done.data` with `--json`, or rendered panel text).
+  - `stderr`: messages, progress and errors.
+  - Exit code: `0` on success, `1` on plugin error, `2` on CLI usage error.
+  - Without a terminal, nothing interactive is asked; actions that need a person fail and say so. `Ctrl+C` stops running work.
+- **No automatic retry of side effects:** if an HTTP request that may change remote state (anything other than `GET`, `HEAD`, `OPTIONS`) was sent and the plugin or connection fails afterwards, agenticc records the outcome as unknown and does not retry it.

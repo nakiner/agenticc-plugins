@@ -1,0 +1,81 @@
+# Browser sign-in (`auth`)
+
+A plugin with `code` and at least one `net:<host>` permission can declare `"auth"` in `plugin.json` to sign the user in with OAuth 2.0 (authorization code with PKCE, or device flow).
+
+```json
+{
+  "api": 2,
+  "name": "example-login",
+  "version": "1.0.0",
+  "code": {"js": "main.js"},
+  "permissions": ["net:api.example.org"],
+  "auth": {
+    "authorize": "https://example.org/oauth/authorize",
+    "token": "https://example.org/oauth/token",
+    "client_id": "abc",
+    "scopes": ["read"],
+    "port": 8976
+  }
+}
+```
+
+## Fields of `auth`
+
+| Field | Type | Required | Rules |
+| --- | --- | --- | --- |
+| `authorize` | string | one of `authorize` or `device` | `https://` authorization endpoint (PKCE is always used; callback is `http://localhost:<port>/auth/callback` on `127.0.0.1:<port>`). |
+| `device` | string | one of `authorize` or `device` | `https://` device authorization endpoint (user enters a short code on any browser). |
+| `token` | string | yes | `https://` token endpoint. |
+| `client_id` | string | yes | Public client identifier, 1–200 characters, one line. |
+| `scopes` | string[] | no | Up to 64 scopes; each is 1–200 characters without whitespace. |
+| `port` | integer | no | Redirect port for `authorize`, `1024`–`65535`. Default `0` picks any free port. Not allowed with `device`. |
+
+There is **no `client_secret` field**: plugins are public, so services that require a client secret cannot use `auth`.
+
+## How sign-in works
+
+1. Every event includes `"signed_in": true|false` when `auth` is declared. It reports whether a token is stored locally; only the remote service knows if it is still accepted.
+2. To start sign-in, emit `{"do": "login", "with": ...}` in response to a user's `click` or `command` (at most once per piece of work).
+3. With `authorize`, agenticc opens the browser on this computer. With `device`, agenticc shows the code and URL via `progress` (and opens the browser if available), so any browser on any device works.
+4. When sign-in finishes, agenticc keeps the token in the profile's secret store (one login per plugin per profile) and sends `login.done`:
+
+```json
+{"event": "login.done", "surface": "window", "locale": "en", "workspace": "w5f1c2a9b3d8e4f01", "chat": "main", "settings": {}, "signed_in": true, "with": {"then": "load"}}
+```
+
+If sign-in fails or is refused, `login.done` carries `"error": "..."`.
+
+## Using the token
+
+Write `${secret.login}` in an `http` action **header only** (never in `body` or `url`):
+
+```json
+{"do": "http", "url": "https://api.example.org/me", "headers": {"Authorization": "Bearer ${secret.login}"}, "with": {"step": "me"}}
+```
+
+- It is sent only over `https://` to hosts declared with `net:<host>`.
+- Plugin code never sees the token; agenticc redacts it if it appears in responses.
+- **Automatic renewal:** if the token has less than 1 minute left, agenticc refreshes it before sending. If a `GET` request gets `401 Unauthorized` (and was not already refreshed), agenticc refreshes once and retries the `GET` once. Non-`GET` requests are not retried. If renewal fails, the plugin receives `401` and should prompt the user to sign in again.
+
+## Consent, updates and signing out
+
+- Before enabling, the user sees the auth URLs and scopes.
+- If an update changes the auth URLs or scopes, the plugin is disabled until enabled again.
+- Disabling keeps the login; removing the plugin deletes it.
+- Signing out deletes the local token without notifying the remote service.
+
+## Example: GitHub Device Flow
+
+1. Register an OAuth App or GitHub App on GitHub and enable **Device Flow** in its settings (it is off by default). No client secret is needed.
+2. Use these endpoints:
+
+```json
+"auth": {
+  "device": "https://github.com/login/device/code",
+  "token": "https://github.com/login/oauth/access_token",
+  "client_id": "Ov23li...",
+  "scopes": ["repo"]
+}
+```
+
+An OAuth App uses `scopes`; a GitHub App configures permissions in its own settings instead, and its tokens expire after 8 hours and renew automatically.
