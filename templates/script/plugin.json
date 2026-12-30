@@ -1,0 +1,18 @@
+{
+  "api": 2,
+  "name": "example-script",
+  "version": "1.0.0",
+  "title": "Example script",
+  "about": "Starter script plugin with a panel, a command, a setting, HTTP, and the store.",
+  "code": {"js": "main.js"},
+  "permissions": ["kv", "net:api.example.com"],
+  "settings": [
+    {"key": "endpoint", "label": "Endpoint path", "kind": "text", "default": "/status", "placeholder": "/status"}
+  ],
+  "actions": [
+    {"name": "refresh", "about": "Fetch status and show it in the panel"}
+  ],
+  "ui": [
+    {"place": "panel", "id": "main", "label": "Example", "icon": "plug"}
+  ]
+}

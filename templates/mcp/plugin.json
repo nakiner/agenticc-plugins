@@ -1,0 +1,16 @@
+{
+  "api": 2,
+  "name": "example-mcp",
+  "version": "1.0.0",
+  "title": "Example MCP",
+  "about": "Starter plugin that registers an MCP server and a skill.",
+  "mcp": [
+    {
+      "name": "server",
+      "command": "example-mcp",
+      "args": ["serve"],
+      "install": "Install example-mcp from its project page."
+    }
+  ],
+  "skills": ["example"]
+}

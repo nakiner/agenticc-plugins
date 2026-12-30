@@ -1,0 +1,12 @@
+{
+  "json.schemas": [
+    {
+      "fileMatch": ["plugins/*/plugin.json", "templates/*/plugin.json"],
+      "url": "./schema/plugin.schema.json"
+    },
+    {
+      "fileMatch": ["plugins/*/store.json", "templates/*/store.json"],
+      "url": "./schema/store.schema.json"
+    }
+  ]
+}

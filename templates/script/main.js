@@ -1,0 +1,61 @@
+/// <reference path="../../sdk/agenticc.d.ts" />
+// Starter script plugin. Nothing is kept in memory between events;
+// store values in the KV store and pass context across async calls with `with`.
+//
+// Change:
+// - BASE_URL and the matching `net:<host>` permission in plugin.json.
+// - The panel layout in draw().
+
+const BASE_URL = "https://api.example.com";
+
+on("open", e => loadSaved(e));
+on("click", e => {
+  if (e.id === "refresh") fetchStatus(e.settings.endpoint);
+});
+on("command", e => {
+  if (e.action === "refresh") fetchStatus(e.settings.endpoint);
+});
+
+/** @param {BaseEvent} e */
+function keyOf(e) {
+  return e.workspace + "/last";
+}
+
+/** @param {BaseEvent} e */
+function loadSaved(e) {
+  emit({do: "store.get", keys: [keyOf(e)], with: {step: "open"}});
+}
+
+/** @param {string} path */
+function fetchStatus(path) {
+  emit({do: "panel", id: "main", title: "Example", body: [{kind: "progress", label: "Loading"}]});
+  emit({do: "http", url: BASE_URL + path, with: {step: "fetch"}});
+}
+
+on("store.value", e => {
+  const last = e.values[keyOf(e)];
+  draw(last ? "Last response: " + last : "No response saved yet.");
+});
+
+on("http.done", e => {
+  if (e.error || e.status !== 200) {
+    emit({do: "done", error: "Request failed: " + (e.error || "status " + e.status)});
+    return;
+  }
+  const summary = (e.body || "").slice(0, 200);
+  emit({do: "store.set", values: {[keyOf(e)]: summary}});
+  draw("Last response: " + summary);
+});
+
+/** @param {string} text */
+function draw(text) {
+  emit({
+    do: "panel",
+    id: "main",
+    title: "Example",
+    body: [
+      {kind: "text", text},
+      {kind: "button", id: "refresh", label: "Refresh", icon: "refresh", style: "main"}
+    ]
+  });
+}

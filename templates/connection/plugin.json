@@ -1,0 +1,16 @@
+{
+  "api": 2,
+  "name": "example-connection",
+  "version": "1.0.0",
+  "title": "Example connection",
+  "about": "Starter plugin that connects an external ACP agent.",
+  "connections": [
+    {
+      "id": "agent",
+      "name": "Example Agent",
+      "command": "example-agent",
+      "args": ["acp"],
+      "install": "Install example-agent from its project page."
+    }
+  ]
+}

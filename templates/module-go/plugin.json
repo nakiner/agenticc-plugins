@@ -1,0 +1,22 @@
+{
+  "api": 2,
+  "name": "example-module",
+  "version": "1.0.0",
+  "title": "Example module",
+  "about": "Starter Go WASM plugin that provides one read-only tool.",
+  "code": {"wasm": "plugin.wasm"},
+  "tools": [
+    {
+      "name": "echo",
+      "description": "Echo back the given text.",
+      "readonly": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "text": {"type": "string", "description": "Text to return."}
+        },
+        "required": ["text"]
+      }
+    }
+  ]
+}

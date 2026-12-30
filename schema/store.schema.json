@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/nakiner/agenticc-plugins/main/schema/store.schema.json",
+  "title": "agenticc store.json",
+  "description": "Store listing metadata for a plugin in this repository. This file is not included in the published plugin archive.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "category": {
+      "type": "string",
+      "description": "Store category label (for example, Search, Review, Agents, or Examples)."
+    },
+    "author": {
+      "type": "string",
+      "description": "Author name shown in the store."
+    },
+    "needs": {
+      "type": "string",
+      "description": "Short note on external software or API keys the plugin requires."
+    },
+    "changes": {
+      "type": "string",
+      "description": "Release notes for the current version."
+    },
+    "build": {
+      "type": "string",
+      "description": "Relative path to a Go package in this repository built into plugin.wasm with GOOS=wasip1 GOARCH=wasm."
+    },
+    "platforms": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Supported platforms, if limited (for example, linux, darwin, windows)."
+    }
+  }
+}
