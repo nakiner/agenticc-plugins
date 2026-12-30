@@ -39,9 +39,8 @@ on("store.value", e => {
 
 on("http.done", e => {
   if (e.error || e.status !== 200 || e.body === undefined) { // no body: the answer is bytes, in e.body_base64
-    const error = "Request failed: " + (e.error || (e.status !== 200 ? "status " + e.status : "the answer is not a text"));
-    draw(error);
-    emit({do: "done", error});
+    // agenticc shows the error, at the panel if it was asked for there. A panel drawn beside it would be dropped.
+    emit({do: "done", error: "Request failed: " + (e.error || (e.status !== 200 ? "status " + e.status : "the answer is not a text"))});
     return;
   }
   const summary = e.body.slice(0, 200);

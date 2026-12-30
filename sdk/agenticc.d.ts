@@ -357,6 +357,7 @@ interface DoneAction {
   do: "done";
   text?: string;
   data?: any;
+  /** agenticc shows it. A panel, notice, inserted text or message of the same answer is dropped. */
   error?: string;
 }
 

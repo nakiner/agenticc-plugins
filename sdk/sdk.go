@@ -140,7 +140,8 @@ func encode(value any) ([]byte, error) {
 	return line.Bytes(), err
 }
 
-// Fail ends the work with an error, which the person sees after the plugin's name.
+// Fail ends the work with an error, which the person sees after the plugin's name. It is a
+// whole answer: agenticc drops a panel, a notice or a message beside an error.
 func Fail(text string) []Action { return []Action{{Do: "done", Error: text}} }
 
 // Event is what agenticc tells a plugin. Only the fields of its kind are set.
@@ -275,7 +276,7 @@ type Action struct {
 	Count   int      `json:"count,omitempty"`
 
 	Data  any    `json:"data,omitempty"`  // done
-	Error string `json:"error,omitempty"` // done
+	Error string `json:"error,omitempty"` // done: what the same answer shows, inserts or sends is dropped
 }
 
 // Element is one part of a panel; Kind says which of the fields it has (docs/panels.md).

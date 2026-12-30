@@ -2,9 +2,9 @@
 // Package sdk reads the requests from stdin and writes the answers to stdout, with the
 // line {"do": "end"} that has to end every answer to an event.
 //
-// Build with:
+// Build from the repository root with:
 //
-//	GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w" -o plugin.wasm .
+//	GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w" -o plugins/<your-name>/plugin.wasm ./src/<your-name>
 //
 // Change:
 // - tool: the names and arguments of `tools` in plugin.json. Without tools, leave Tool out.
