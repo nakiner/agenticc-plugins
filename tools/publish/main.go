@@ -50,10 +50,30 @@ type entry struct {
 	Homepage    string   `json:"homepage,omitempty"`
 	Needs       string   `json:"needs,omitempty"`
 	Permissions []string `json:"permissions,omitempty"`
+	API         int      `json:"api"`
+	Parts       *parts   `json:"parts,omitempty"`
 	Icon        *image   `json:"icon,omitempty"`
 	Screenshots []image  `json:"screenshots,omitempty"`
 	release
 	Versions []release `json:"versions,omitempty"` // earlier ones, newest first
+}
+
+// parts is as much of plugin.json as tells where the plugin works: in the
+// window, in the terminal or for the model.
+type parts struct {
+	UI       []named   `json:"ui,omitempty"`
+	Actions  []named   `json:"actions,omitempty"`
+	Commands []string  `json:"commands,omitempty"`
+	Speech   *struct{} `json:"speech,omitempty"`
+	Tools    []named   `json:"tools,omitempty"`
+	MCP      []named   `json:"mcp,omitempty"`
+	Skills   []string  `json:"skills,omitempty"`
+}
+
+type named struct {
+	ID    string `json:"id,omitempty"`
+	Name  string `json:"name,omitempty"`
+	Place string `json:"place,omitempty"`
 }
 
 type index struct {
@@ -118,6 +138,7 @@ func plugin(dir string, before entry) (entry, error) {
 		API                                   int
 		Name, Version, Title, About, Homepage string
 		Permissions                           []string
+		parts
 	}
 	var store struct {
 		Category, Author, Needs, Changes, Build string
@@ -130,7 +151,7 @@ func plugin(dir string, before entry) (entry, error) {
 		return entry{}, errors.New(`plugin.json needs "api": 2, the folder's name and a version like 1.2.0`)
 	}
 	e := entry{Name: man.Name, Title: man.Title, Description: man.About, Author: store.Author, Category: store.Category,
-		Platforms: store.Platforms, Homepage: man.Homepage, Needs: store.Needs, Permissions: man.Permissions}
+		Platforms: store.Platforms, Homepage: man.Homepage, Needs: store.Needs, Permissions: man.Permissions, API: man.API, Parts: &man.parts}
 	if e.Homepage == "" {
 		e.Homepage = "https://github.com/" + *repo + "/tree/main/" + filepath.ToSlash(dir)
 	}

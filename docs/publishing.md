@@ -99,6 +99,8 @@ Each entry in `plugins`:
 | `homepage` | string | `homepage` from `plugin.json`, or default `https://github.com/<repo>/tree/main/plugins/<name>`. |
 | `needs` | string | From `store.json` (omitted if empty). |
 | `permissions` | string[] | `permissions` from `plugin.json` (up to 64). On install, agenticc refuses any archive whose manifest asks for a permission not listed here. |
+| `api` | integer | `api` from `plugin.json`. agenticc of another contract shows the plugin and does not install it. |
+| `parts` | object | The ids and names of `ui`, `actions`, `commands`, `speech`, `tools`, `mcp` and `skills` from `plugin.json`. From them the store marks where the plugin works: window, terminal, model. |
 | `icon` | object | `{"url": "https://raw.githubusercontent.com/...", "sha256": "<64 hex>"}`. |
 | `screenshots` | object[] | Up to 4 `{"url", "sha256"}` objects (omitted if none). |
 | `version` | string | Latest published version. |

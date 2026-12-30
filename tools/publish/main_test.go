@@ -1,6 +1,8 @@
 package main
 
 import (
+	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -66,5 +68,32 @@ func TestAPictureIsNamedAtItsCommit(t *testing.T) {
 	}
 	if other := icon("b", "c3", first); !strings.Contains(other.Icon.URL, "/c3/") {
 		t.Error(other.Icon.URL)
+	}
+}
+
+// The list tells where a plugin works, and carries no more of plugin.json.
+func TestTheListNamesTheParts(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "demo")
+	for file, text := range map[string]string{
+		"plugin.json": `{"api": 2, "name": "demo", "version": "1.0.0", "speech": {"label": "x"}, "skills": ["use"],
+			"ui": [{"place": "panel", "id": "p", "title": "x"}], "tools": [{"name": "t", "description": "x"}]}`,
+		"store.json": "{}", "icon.png": "x",
+	} {
+		if err := errors.Join(os.MkdirAll(dir, 0o755), os.WriteFile(filepath.Join(dir, file), []byte(text), 0o644)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	content, err := digest(dir, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, err := plugin(dir, entry{release: release{Version: "1.0.0", Content: content}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _ := json.Marshal(e.Parts)
+	want := `{"ui":[{"id":"p","place":"panel"}],"speech":{},"tools":[{"name":"t"}],"skills":["use"]}`
+	if string(got) != want || e.API != 2 {
+		t.Errorf("api %d, parts %s", e.API, got)
 	}
 }
