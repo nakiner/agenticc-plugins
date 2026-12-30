@@ -249,8 +249,8 @@ func (c *checker) https(field, val string, loopback bool) {
 }
 
 func (c *checker) plain(field, val string) {
-	if len(val) > 4096 || strings.ContainsRune(val, 0) {
-		c.fail(field, "must be at most 4096 bytes without a zero byte")
+	if len(val) > 4096 || strings.ContainsFunc(val, unicode.IsControl) {
+		c.fail(field, "must be one line of at most 4096 bytes without control characters")
 	}
 	if secretUseRE.MatchString(val) {
 		c.fail(field, "a secret goes to a host the plugin was granted, never to a program")
@@ -646,7 +646,7 @@ func (m manifest) checkSpeechAndAuth(c *checker) {
 		c.text("auth.client_id", a.ClientID, true, 200)
 		c.count("auth.scopes", len(a.Scopes), 64)
 		for i, sc := range a.Scopes {
-			if sc == "" || len(sc) > 200 || strings.ContainsFunc(sc, unicode.IsSpace) {
+			if sc == "" || len(sc) > 200 || strings.ContainsFunc(sc, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) {
 				c.fail(fmt.Sprintf("auth.scopes[%d]", i), "must be one word of at most 200 characters")
 			}
 		}

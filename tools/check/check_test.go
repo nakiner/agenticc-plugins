@@ -76,6 +76,8 @@ func TestManifestRules(t *testing.T) {
 		{"hook bad if condition", `{"api":2,"name":"demo","version":"1.0.0","hooks":[{"event":"PreToolUse","if":"not valid","command":"echo 1"}]}`, false},
 		{"hook secret in cmd", `{"api":2,"name":"demo","version":"1.0.0","hooks":[{"event":"SessionStart","command":"echo ${secret.k}"}]}`, false},
 		{"mcp secret in env", `{"api":2,"name":"demo","version":"1.0.0","settings":[{"key":"k","label":"K","kind":"secret"}],"mcp":[{"name":"s","command":"c","env":{"KEY":"${secret.k}"}}]}`, false},
+		{"mcp arg control char", "{\"api\":2,\"name\":\"demo\",\"version\":\"1.0.0\",\"mcp\":[{\"name\":\"s\",\"command\":\"c\",\"args\":[\"a\\nb\"]}]}", false},
+		{"auth scope control char", "{\"api\":2,\"name\":\"demo\",\"version\":\"1.0.0\",\"code\":{\"js\":\"main.js\"},\"permissions\":[\"net:a.example\"],\"auth\":{\"authorize\":\"https://a.example/a\",\"token\":\"https://a.example/t\",\"client_id\":\"id\",\"scopes\":[\"read\\u0001write\"]}}", false},
 		{"mcp header unknown secret", `{"api":2,"name":"demo","version":"1.0.0","mcp":[{"name":"s","url":"https://a.example","headers":{"X-K":"${secret.nope}"}}]}`, false},
 		{"connection digit name", `{"api":2,"name":"1app","version":"1.0.0","connections":[{"id":"a","name":"A","command":"c"}]}`, false},
 		{"connection credential env", `{"api":2,"name":"app","version":"1.0.0","connections":[{"id":"a","name":"A","command":"c","env":{"OPENAI_API_KEY":"x"}}]}`, false},
