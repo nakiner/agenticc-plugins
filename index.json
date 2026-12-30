@@ -1,0 +1,137 @@
+{
+  "plugins": [
+    {
+      "name": "cua-driver",
+      "title": "Cua Driver",
+      "description": "Sees the screen and uses the mouse and keyboard.",
+      "author": "nakiner",
+      "category": "Computer use",
+      "homepage": "https://github.com/nakiner/agenticc-plugins/tree/main/plugins/cua-driver",
+      "needs": "Cua Driver",
+      "icon": {
+        "url": "https://raw.githubusercontent.com/nakiner/agenticc-plugins/main/plugins/cua-driver/icon.png",
+        "sha256": "f235a53d5f686f6e2e25b892f23739321c72476aa9eb1e6eb62a976b99493b06"
+      },
+      "version": "1.0.0",
+      "source": "https://github.com/nakiner/agenticc-plugins/releases/download/cua-driver-v1.0.0/cua-driver-v1.0.0.tar.gz",
+      "sha256": "59f2a5af0754ea674335b282db55136367860dfbe61496d072c44291cb7ce1a4",
+      "size": 1031,
+      "date": "2026-12-30",
+      "changes": "First version in the store. Not tried with the live program yet.",
+      "content": "ab4a9888094316e79be38af034af710bbab33f631b8baa390f4b12d4939d9d9d"
+    },
+    {
+      "name": "local-review",
+      "title": "Local review",
+      "description": "Comment on lines of the changes and send them to the agent as one review.",
+      "author": "nakiner",
+      "category": "Review",
+      "homepage": "https://github.com/nakiner/agenticc-plugins/tree/main/plugins/local-review",
+      "permissions": [
+        "kv",
+        "changes",
+        "chat.send"
+      ],
+      "icon": {
+        "url": "https://raw.githubusercontent.com/nakiner/agenticc-plugins/main/plugins/local-review/icon.png",
+        "sha256": "332240aebf44e16b7fedd17bccaa602abbad3748bea800a00583ff0fd62a111e"
+      },
+      "version": "1.0.0",
+      "source": "https://github.com/nakiner/agenticc-plugins/releases/download/local-review-v1.0.0/local-review-v1.0.0.tar.gz",
+      "sha256": "7b9c540e4f8d3247766ff9232f3149c54021b3255cf420f91247dbac8090ba27",
+      "size": 2729,
+      "date": "2026-12-30",
+      "changes": "First version in the store.",
+      "content": "0abfb2f077ec5b2039174c634ce8f6141ba2cf9217a7da23c1c317b7d657b34f"
+    },
+    {
+      "name": "muse-code",
+      "title": "Muse Code",
+      "description": "Muse Code through ACP.",
+      "author": "nakiner",
+      "category": "Agents",
+      "homepage": "https://github.com/nakiner/agenticc-plugins/tree/main/plugins/muse-code",
+      "needs": "Muse Code",
+      "icon": {
+        "url": "https://raw.githubusercontent.com/nakiner/agenticc-plugins/main/plugins/muse-code/icon.png",
+        "sha256": "e7b6a472857444919129fac1732e04e32bec79d640a8e3c6b514c4f7ff63e5c7"
+      },
+      "version": "1.0.0",
+      "source": "https://github.com/nakiner/agenticc-plugins/releases/download/muse-code-v1.0.0/muse-code-v1.0.0.tar.gz",
+      "sha256": "fe853b8ac69bcb6646a4a4a6042a32e354566a8b87e5169339f0c9ed50c89b9c",
+      "size": 644,
+      "date": "2026-12-30",
+      "changes": "First version in the store. Not tried with the live program yet.",
+      "content": "076e738ab3d3a7f54e054c3eb2f187c1b089064f45e10eceeab3434a13612a2d"
+    },
+    {
+      "name": "weather",
+      "title": "Weather",
+      "description": "The weather of a city, from open-meteo.com. Needs no key.",
+      "author": "nakiner",
+      "category": "Examples",
+      "homepage": "https://github.com/nakiner/agenticc-plugins/tree/main/plugins/weather",
+      "permissions": [
+        "net:geocoding-api.open-meteo.com",
+        "net:api.open-meteo.com"
+      ],
+      "icon": {
+        "url": "https://raw.githubusercontent.com/nakiner/agenticc-plugins/main/plugins/weather/icon.png",
+        "sha256": "d210c2601c0e4108a723c672faeba570101b84a226a4479332896cb5f3258275"
+      },
+      "version": "1.0.0",
+      "source": "https://github.com/nakiner/agenticc-plugins/releases/download/weather-v1.0.0/weather-v1.0.0.tar.gz",
+      "sha256": "93870fece05dd3ab86a00a856c9986ae26a88a59972e509b78bd68cc2722c420",
+      "size": 1827,
+      "date": "2026-12-30",
+      "changes": "First version in the store.",
+      "content": "8a2fdccab3c738e36492a11efbbdd03e2f105d85f49a73f6d76353c5e5b4ecc7"
+    },
+    {
+      "name": "web-search-brave",
+      "title": "Brave search",
+      "description": "Web search through the Brave API, with your own key.",
+      "author": "nakiner",
+      "category": "Search",
+      "homepage": "https://github.com/nakiner/agenticc-plugins/tree/main/plugins/web-search-brave",
+      "needs": "A Brave API key",
+      "permissions": [
+        "net:api.search.brave.com"
+      ],
+      "icon": {
+        "url": "https://raw.githubusercontent.com/nakiner/agenticc-plugins/main/plugins/web-search-brave/icon.png",
+        "sha256": "871d5aafdb61d7bc3b53951fb2442ae3233da2d16440afd993da6179f5cc4434"
+      },
+      "version": "1.0.0",
+      "source": "https://github.com/nakiner/agenticc-plugins/releases/download/web-search-brave-v1.0.0/web-search-brave-v1.0.0.tar.gz",
+      "sha256": "6c4f32780488488465d6f00fe31a3c7e8c2be0fe59b0613d901fdbd1d00b04af",
+      "size": 1331712,
+      "date": "2026-12-30",
+      "changes": "First version in the store.",
+      "content": "a0b7fe3612832205bdc2c3bac387a97afb920d6aa068d31c236119e6a50b6da7"
+    },
+    {
+      "name": "web-search-exa",
+      "title": "Exa search",
+      "description": "Web search through the Exa API, with your own key.",
+      "author": "nakiner",
+      "category": "Search",
+      "homepage": "https://github.com/nakiner/agenticc-plugins/tree/main/plugins/web-search-exa",
+      "needs": "A Exa API key",
+      "permissions": [
+        "net:api.exa.ai"
+      ],
+      "icon": {
+        "url": "https://raw.githubusercontent.com/nakiner/agenticc-plugins/main/plugins/web-search-exa/icon.png",
+        "sha256": "465a4ed5b099cc8622c70bc9adbc5b0c4339a3a7d92df3173b165dbad4c3e69e"
+      },
+      "version": "1.0.0",
+      "source": "https://github.com/nakiner/agenticc-plugins/releases/download/web-search-exa-v1.0.0/web-search-exa-v1.0.0.tar.gz",
+      "sha256": "a703ad552cccb30ee905fb3f75c8e462cb434e7d833d4d8ce3efd6a6bae26a13",
+      "size": 1331700,
+      "date": "2026-12-30",
+      "changes": "First version in the store.",
+      "content": "63d64a24fc3946e68bc78f99e69f5a920196a20e29885aab06a0bbbbc24b72b3"
+    }
+  ]
+}
