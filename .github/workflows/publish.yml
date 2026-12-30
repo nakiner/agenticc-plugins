@@ -28,12 +28,13 @@ jobs:
     permissions:
       contents: write
     steps:
+      # The commit that was checked, with the list as the last run left it.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with: {ref: main}
+      - run: git fetch --depth 1 origin main && { git checkout FETCH_HEAD -- index.json || true; }
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with: {go-version-file: go.mod, cache: false}
       - run: go run ./tools/check
-      - run: go run ./tools/publish -repo "$GITHUB_REPOSITORY"
+      - run: go run ./tools/publish -repo "$GITHUB_REPOSITORY" -commit "$GITHUB_SHA"
       # The archives go first: the list never names one that is not there. A release that
       # exists came from a run that was cut; it is taken only if it holds the same bytes.
       - name: Publish the new versions
@@ -47,13 +48,15 @@ jobs:
               gh release download "$tag" --pattern "$tag.tar.gz" --dir published
               cmp "$file" "published/$tag.tar.gz" || { echo "$tag is released with other files: raise the version"; exit 1; }
             else
-              gh release create "$tag" "$file" --title "$tag" --notes "" --target "$(git rev-parse HEAD)"
+              gh release create "$tag" "$file" --title "$tag" --notes "" --target "$GITHUB_SHA"
             fi
           done
+          cp index.json "$RUNNER_TEMP/index.json"
+          git fetch --depth 1 origin main && git checkout --force -B main FETCH_HEAD
+          cp "$RUNNER_TEMP/index.json" index.json
           git add index.json
           git diff --cached --quiet && exit 0
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "Update index.json"
-          git pull --rebase --quiet
           git push

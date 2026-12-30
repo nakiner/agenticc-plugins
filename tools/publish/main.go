@@ -62,6 +62,7 @@ type index struct {
 
 var (
 	repo       = flag.String("repo", "nakiner/agenticc-plugins", "GitHub repository")
+	commit     = flag.String("commit", "main", "the commit whose files the list names")
 	nameRE     = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
 	versionRE  = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$`)
 	imageLimit = 256 << 10
@@ -133,7 +134,7 @@ func plugin(dir string, before entry) (entry, error) {
 	if e.Homepage == "" {
 		e.Homepage = "https://github.com/" + *repo + "/tree/main/" + filepath.ToSlash(dir)
 	}
-	if err := images(&e, dir); err != nil {
+	if err := images(&e, before, dir); err != nil {
 		return entry{}, err
 	}
 	content, err := digest(dir, store.Build)
@@ -209,7 +210,9 @@ func sum(raw []byte) string {
 }
 
 // images lists icon.png and screenshots/*.png, which only the store shows.
-func images(e *entry, dir string) error {
+// images names the pictures at the commit that brought them, so that a list read
+// yesterday still finds the bytes whose digest it holds.
+func images(e *entry, before entry, dir string) error {
 	shots, _ := filepath.Glob(filepath.Join(dir, "screenshots", "*.png"))
 	if len(shots) > 4 {
 		return errors.New("more than four screenshots")
@@ -222,7 +225,17 @@ func images(e *entry, dir string) error {
 		if len(raw) > imageLimit {
 			return fmt.Errorf("%s is larger than 256 KiB", file)
 		}
-		img := image{URL: "https://raw.githubusercontent.com/" + *repo + "/main/" + filepath.ToSlash(file), SHA256: sum(raw)}
+		img := image{URL: "https://raw.githubusercontent.com/" + *repo + "/" + *commit + "/" + filepath.ToSlash(file), SHA256: sum(raw)}
+		known := before.Screenshots
+		if before.Icon != nil {
+			known = append([]image{*before.Icon}, known...)
+		}
+		same := func(old image) bool {
+			return old.SHA256 == img.SHA256 && strings.HasSuffix(old.URL, filepath.ToSlash(file)) && !strings.Contains(old.URL, "/main/")
+		}
+		if i := slices.IndexFunc(known, same); i >= 0 {
+			img = known[i]
+		}
 		if i == 0 {
 			e.Icon = &img
 		} else {
@@ -260,11 +273,15 @@ func digest(dir, build string) (string, error) {
 	}
 	if build != "" {
 		list = slices.DeleteFunc(list, func(f string) bool { return filepath.Base(f) == "plugin.wasm" })
-		src, err := filepath.Glob(filepath.Join(build, "*.go"))
+		err := filepath.WalkDir(build, func(file string, d fs.DirEntry, err error) error {
+			if err == nil && d.Type().IsRegular() && !strings.HasSuffix(file, "_test.go") {
+				list = append(list, file)
+			}
+			return err
+		})
 		if err != nil {
 			return "", err
 		}
-		list = append(list, slices.DeleteFunc(src, func(f string) bool { return strings.HasSuffix(f, "_test.go") })...)
 	}
 	var lines strings.Builder
 	for _, file := range list {
