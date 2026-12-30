@@ -16,6 +16,8 @@ Any language that compiles to `wasip1` works. In Go (standard library only):
 GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w" -o plugins/<name>/plugin.wasm ./src/<module>
 ```
 
+The same code runs outside the sandbox too, which is the quickest way to try it: `echo '{"tool": "<tool>", "args": {}}' | go run ./src/<module>`.
+
 The module runs inside a WASI sandbox with:
 
 - `stdin`, `stdout`, `stderr` (stderr capped at 1 MiB)

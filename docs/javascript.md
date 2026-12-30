@@ -81,6 +81,17 @@ Build query strings with `encodeURIComponent` (see [plugins/weather/main.js](../
 
 Microtasks queued during script load or during an event handler (for example `Promise.resolve().then(...)`) are drained before the event finishes, sharing the same 0.5 s timeout. You cannot `await` an `http` or `store.get` response: those arrive as separate `http.done` and `store.value` events.
 
+## Trying a script without agenticc
+
+`tools/try.mjs` gives the script the events you name, with the defaults of its settings, and prints every action. The answer to `http` or `store.get` is one more event:
+
+```sh
+node tools/try.mjs plugins/weather '{"event": "open", "panel": "today"}' \
+  '{"event": "http.done", "error": "no network", "with": {"step": "place", "city": "Berlin", "action": "show"}}'
+```
+
+It checks neither permissions nor the fields of an action.
+
 ## Limits
 
 | Limit | Value | What happens if exceeded |
