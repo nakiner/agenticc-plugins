@@ -43,10 +43,10 @@
       "not": { "pattern": "\\$\\{secret\\." }
     },
     "mcpValue": {
-      "allOf": [{ "$ref": "#/$defs/plainArg" }, { "not": { "pattern": "\\$\\{(?!plugin\\})[^}]*\\}" } }]
+      "allOf": [{ "$ref": "#/$defs/plainArg" }, { "not": { "pattern": "\\$\\{(?!plugin\\})" } }]
     },
     "connValue": {
-      "allOf": [{ "$ref": "#/$defs/plainArg" }, { "not": { "pattern": "\\$\\{[^}]*\\}" } }]
+      "allOf": [{ "$ref": "#/$defs/plainArg" }, { "not": { "pattern": "\\$\\{" } }]
     },
     "platforms": {
       "type": "array",
@@ -82,6 +82,426 @@
         { "not": { "pattern": "^([Hh][Oo][Mm][Ee]|[Uu][Ss][Ee][Rr][Pp][Rr][Oo][Ff][Ii][Ll][Ee]|([Ll][Oo][Cc][Aa][Ll])?[Aa][Pp][Pp][Dd][Aa][Tt][Aa]|[Tt][Mm][Pp][Dd][Ii][Rr]|[Tt][Ee][Mm][Pp]|[Tt][Mm][Pp]|[Bb][Rr][Oo][Ww][Ss][Ee][Rr])$" } }
       ]
     },
+    "httpsOrLocalUrl": {
+      "type": "string",
+      "format": "uri",
+      "maxLength": 2048,
+      "pattern": "^(https://([A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?|\\[[0-9A-Fa-f:.]+\\])(:[1-9][0-9]{0,4})?|http://([Ll][Oo][Cc][Aa][Ll][Hh][Oo][Ss][Tt]|127\\.[0-9.]+|\\[::1\\])(:[1-9][0-9]{0,4})?)([/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u0600-\\u0605\\u061c\\u06dd\\u070f\\u0890\\u0891\\u08e2\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180f\\u200b-\\u200f\\u2028-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\ufeff\\uffa0\\ufff0-\\ufffb\ud804\udcbd\ud804\udccd\ud80d\udc30-\ud80d\udc3f\ud82f\udca0-\ud82f\udca3\ud834\udd73-\ud834\udd7a\udb40\udc00-\udb43\udfff]*)?$"
+    },
+    "setEnvName": {
+      "allOf": [{ "$ref": "#/$defs/connEnvName" }, { "not": { "pattern": "^[Pp][Aa][Tt][Hh]$" } }]
+    },
+    "below": {
+      "allOf": [{ "$ref": "#/$defs/exactLine" }, { "maxLength": 255, "pattern": "^(?!/)(?!~/)(?!.*(?:^|/)\\.\\.)(?!.*(?:^|/)\\.?(?:/|$))(?!.*[\\\\:*?\"<>|])(?!.*[. ](?:/|$))(?!.*\\$(?!\\{(?:session|name|work)\\}))(?!.*(?:^|/)\\.?(?:[Cc][Oo][Nn]|[Pp][Rr][Nn]|[Aa][Uu][Xx]|[Nn][Uu][Ll]|[Cc][Oo][Mm][1-9\\u00b9\\u00b2\\u00b3]|[Ll][Pp][Tt][1-9\\u00b9\\u00b2\\u00b3]|[Cc][Oo][Nn](?:[Ii][Nn]|[Oo][Uu][Tt])\\$) *(?:\\.|/|$))" }],
+      "description": "A path with / below the person's home folder, or in the program's own folder. Its parts may begin with a dot."
+    },
+    "ownFolder": {
+      "allOf": [{ "$ref": "#/$defs/below" }, { "pattern": "^(?:\\.(?!(?:[Cc][Oo][Nn][Ff][Ii][Gg]|[Cc][Aa][Cc][Hh][Ee]|[Ll][Oo][Cc][Aa][Ll](?:/(?:[Ss][Hh][Aa][Rr][Ee]|[Ss][Tt][Aa][Tt][Ee]))?)$)|(?:[Ll][Ii][Bb][Rr][Aa][Rr][Yy]/[Aa][Pp][Pp][Ll][Ii][Cc][Aa][Tt][Ii][Oo][Nn] [Ss][Uu][Pp][Pp][Oo][Rr][Tt]|[Aa][Pp][Pp][Dd][Aa][Tt][Aa]/[Rr][Oo][Aa][Mm][Ii][Nn][Gg]|[Aa][Pp][Pp][Dd][Aa][Tt][Aa]/[Ll][Oo][Cc][Aa][Ll])/.)" }, { "not": { "pattern": "~" } }],
+      "description": "A folder below the home folder that only this program has, such as .tool or .config/tool. A folder with sign-ins of other programs is refused too (tools/check)."
+    },
+    "find": {
+      "type": "array",
+      "maxItems": 16,
+      "items": { "$ref": "#/$defs/below" },
+      "description": "Folders below the home folder where an installer may put the program, looked at after PATH. Without it .local/bin, .npm-global/bin and .bun/bin."
+    },
+    "versionArgs": {
+      "type": "array",
+      "maxItems": 8,
+      "items": { "$ref": "#/$defs/plainArg" },
+      "description": "Arguments that make the program print its version. Without them it is only looked for."
+    },
+    "resultBytes": {
+      "type": "integer",
+      "anyOf": [{ "const": 0 }, { "minimum": 1000, "maximum": 10000000 }],
+      "description": "How much of one tool result the program shows its model. Without it, all."
+    },
+    "bareName": {
+      "allOf": [{ "$ref": "#/$defs/reqLine" }, { "$ref": "#/$defs/connValue" }, { "maxLength": 1000, "pattern": "^[^/\\\\]*$" }]
+    },
+    "shortLines": {
+      "type": "array",
+      "maxItems": 8,
+      "items": { "$ref": "#/$defs/reqLine", "maxLength": 200 }
+    },
+    "pointer": {
+      "allOf": [{ "$ref": "#/$defs/exactLine" }, { "maxLength": 500, "pattern": "^(?:/(?:[^~/]|~[01])*)+$" }],
+      "description": "A place in JSON (RFC 6901), such as /tokens/access_token."
+    },
+    "match": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["at", "values"],
+      "description": "Fits an entry of the list of models that has one of values at this place, as a text or in a list.",
+      "properties": {
+        "at": { "$ref": "#/$defs/pointer" },
+        "values": { "type": "array", "minItems": 1, "maxItems": 100, "items": { "type": "string" } }
+      }
+    },
+    "homeFile": {
+      "allOf": [
+        { "$ref": "#/$defs/exactLine" },
+        { "maxLength": 257, "pattern": "^~/(?:(?:\\.[Cc][Oo][Nn][Ff][Ii][Gg]|\\.[Cc][Aa][Cc][Hh][Ee]|\\.[Ll][Oo][Cc][Aa][Ll]/[Ss][Hh][Aa][Rr][Ee]|\\.[Ll][Oo][Cc][Aa][Ll]/[Ss][Tt][Aa][Tt][Ee]|[Ll][Ii][Bb][Rr][Aa][Rr][Yy]/[Aa][Pp][Pp][Ll][Ii][Cc][Aa][Tt][Ii][Oo][Nn] [Ss][Uu][Pp][Pp][Oo][Rr][Tt]|[Aa][Pp][Pp][Dd][Aa][Tt][Aa]/[Rr][Oo][Aa][Mm][Ii][Nn][Gg]|[Aa][Pp][Pp][Dd][Aa][Tt][Aa]/[Ll][Oo][Cc][Aa][Ll])/[^/]+|(?!(?:\\.[Cc][Oo][Nn][Ff][Ii][Gg]|\\.[Cc][Aa][Cc][Hh][Ee]|\\.[Ll][Oo][Cc][Aa][Ll]/[Ss][Hh][Aa][Rr][Ee]|\\.[Ll][Oo][Cc][Aa][Ll]/[Ss][Tt][Aa][Tt][Ee]|[Ll][Ii][Bb][Rr][Aa][Rr][Yy]/[Aa][Pp][Pp][Ll][Ii][Cc][Aa][Tt][Ii][Oo][Nn] [Ss][Uu][Pp][Pp][Oo][Rr][Tt]|[Aa][Pp][Pp][Dd][Aa][Tt][Aa]/[Rr][Oo][Aa][Mm][Ii][Nn][Gg]|[Aa][Pp][Pp][Dd][Aa][Tt][Aa]/[Ll][Oo][Cc][Aa][Ll])/)\\.[Ll][Oo][Cc][Aa][Ll]/[^/]+|(?!(?:\\.[Cc][Oo][Nn][Ff][Ii][Gg]|\\.[Cc][Aa][Cc][Hh][Ee]|\\.[Ll][Oo][Cc][Aa][Ll])/)\\.[^/]+)/(?:[^/]+/)*[^/]*\\.json$" },
+        { "not": { "pattern": "(?:^|/)\\.{1,2}(?:/|$)|//|[\\\\:*?\"<>|]" } },
+        { "not": { "pattern": "^~/(?:(?:\\.[Cc][Oo][Nn][Ff][Ii][Gg]|\\.[Cc][Aa][Cc][Hh][Ee]|\\.[Ll][Oo][Cc][Aa][Ll]/[Ss][Hh][Aa][Rr][Ee]|\\.[Ll][Oo][Cc][Aa][Ll]/[Ss][Tt][Aa][Tt][Ee]|[Ll][Ii][Bb][Rr][Aa][Rr][Yy]/[Aa][Pp][Pp][Ll][Ii][Cc][Aa][Tt][Ii][Oo][Nn] [Ss][Uu][Pp][Pp][Oo][Rr][Tt]|[Aa][Pp][Pp][Dd][Aa][Tt][Aa]/[Rr][Oo][Aa][Mm][Ii][Nn][Gg]|[Aa][Pp][Pp][Dd][Aa][Tt][Aa]/[Ll][Oo][Cc][Aa][Ll])/|\\.[Ll][Oo][Cc][Aa][Ll]/)?\\.?(?:[Aa][Gg][Ee][Nn][Tt][Ii][Cc][Cc]|[Cc][Ll][Aa][Uu][Dd][Ee])/" } }
+      ],
+      "description": "A .json file in the folder of its own program, such as ~/.tool/auth.json or ~/.config/tool/auth.json."
+    },
+    "serviceHeaders": {
+      "type": "object",
+      "maxProperties": 32,
+      "propertyNames": {
+        "pattern": "^[A-Za-z0-9-]{1,128}$",
+        "not": { "pattern": "^(?:[Aa][Uu][Tt][Hh][Oo][Rr][Ii][Zz][Aa][Tt][Ii][Oo][Nn]|[Pp][Rr][Oo][Xx][Yy]-[Aa][Uu][Tt][Hh][Oo][Rr][Ii][Zz][Aa][Tt][Ii][Oo][Nn]|[Cc][Oo][Oo][Kk][Ii][Ee]|[Hh][Oo][Ss][Tt]|[Cc][Oo][Nn][Nn][Ee][Cc][Tt][Ii][Oo][Nn]|[Uu][Pp][Gg][Rr][Aa][Dd][Ee]|[Cc][Oo][Nn][Tt][Ee][Nn][Tt]-[Tt][Yy][Pp][Ee]|[Cc][Oo][Nn][Tt][Ee][Nn][Tt]-[Ll][Ee][Nn][Gg][Tt][Hh]|[Tt][Rr][Aa][Nn][Ss][Ff][Ee][Rr]-[Ee][Nn][Cc][Oo][Dd][Ii][Nn][Gg]|[Aa][Cc][Cc][Ee][Pp][Tt]|[Aa][Cc][Cc][Ee][Pp][Tt]-[Ee][Nn][Cc][Oo][Dd][Ii][Nn][Gg]|[Oo][Pp][Ee][Nn][Aa][Ii]-[Bb][Ee][Tt][Aa]|[Xx]-[Cc][Oo][Dd][Ee][Xx]-[Tt][Uu][Rr][Nn]-[Ss][Tt][Aa][Tt][Ee])$" }
+      },
+      "additionalProperties": { "$ref": "#/$defs/exactLine", "maxLength": 4096, "not": { "pattern": "\\$\\{(?!(?:version|account|os|arch)\\})" } },
+      "description": "More headers. A value may hold ${version}, ${account}, ${os} and ${arch}. agenticc writes Authorization itself."
+    },
+    "agentConnection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "command"],
+      "description": "A program that speaks ACP. Its name is <plugin>_<id>:acp, with host_tools :sdk.",
+      "dependentRequired": { "home": ["sign_in"], "history": ["home"], "check": ["args"] },
+      "allOf": [
+        {
+          "if": { "required": ["home"] },
+          "then": { "properties": { "sign_in": { "required": ["hint"], "properties": { "hint": { "$ref": "#/$defs/reqLine" } } } } }
+        },
+        {
+          "if": { "required": ["check"] },
+          "then": { "properties": { "args": { "contains": { "pattern": "\\$\\{log\\}" } } } }
+        }
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/slug" },
+        "title": { "$ref": "#/$defs/reqLine", "maxLength": 100 },
+        "command": {
+          "allOf": [
+            { "$ref": "#/$defs/reqLine" },
+            { "$ref": "#/$defs/connValue" },
+            { "maxLength": 1000, "pattern": "^(?:/.*|[A-Za-z]:[/\\\\].*|[^/\\\\]*)$" }
+          ],
+          "description": "The program's name, or a whole path."
+        },
+        "args": {
+          "type": "array",
+          "maxItems": 64,
+          "items": { "allOf": [{ "$ref": "#/$defs/plainArg" }, { "not": { "pattern": "\\$\\{(?!(?:(?:files(?:/[^}:]*)?|name|log)(?::json)?)\\})" } }] },
+          "description": "May hold ${files}, ${files/<path>}, ${name} and ${log}."
+        },
+        "env": {
+          "type": "object",
+          "maxProperties": 64,
+          "propertyNames": { "$ref": "#/$defs/setEnvName" },
+          "additionalProperties": { "$ref": "#/$defs/connValue" }
+        },
+        "pass_env": {
+          "type": "array",
+          "maxItems": 64,
+          "items": { "$ref": "#/$defs/connEnvName" },
+          "description": "Names of variables of the person's environment that the program gets too, if they are set. None may be in env as well."
+        },
+        "install": { "$ref": "#/$defs/line", "maxLength": 500 },
+        "platforms": { "$ref": "#/$defs/platforms" },
+        "find": { "$ref": "#/$defs/find" },
+        "version_args": { "$ref": "#/$defs/versionArgs" },
+        "home": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["folders"],
+          "description": "The program runs with the person's own home folder and sign-in, and reads and writes these folders of its own.",
+          "properties": {
+            "folders": { "type": "array", "minItems": 1, "maxItems": 4, "items": { "$ref": "#/$defs/ownFolder" } },
+            "keychain_without": { "$ref": "#/$defs/below", "description": "The macOS keychain is open while this file in one of the folders is missing or empty." }
+          }
+        },
+        "sign_in": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "hint": { "$ref": "#/$defs/line", "maxLength": 300, "description": "What the person does to sign in. Required with home." },
+            "link_after": { "$ref": "#/$defs/line", "maxLength": 200 },
+            "log_missing": { "$ref": "#/$defs/line", "maxLength": 200 },
+            "log_done": { "$ref": "#/$defs/shortLines" },
+            "log_show": { "$ref": "#/$defs/shortLines" }
+          }
+        },
+        "files": {
+          "type": "array",
+          "maxItems": 16,
+          "description": "Texts written before each start into a folder the program can read and not write.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "text"],
+            "properties": {
+              "path": { "$ref": "#/$defs/below" },
+              "text": { "type": "string", "maxLength": 32768, "not": { "pattern": "\\$\\{(?!(?:(?:files(?:/[^}:]*)?|name|relay|relay_arg)(?::json)?)\\})" } }
+            }
+          }
+        },
+        "host_tools": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["prefix", "conversation_key"],
+          "description": "The program is only the model: agenticc's own loop runs, and its tools are given over MCP.",
+          "properties": {
+            "prefix": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" },
+            "conversation_key": { "$ref": "#/$defs/reqLine", "maxLength": 200 },
+            "result_bytes": { "$ref": "#/$defs/resultBytes" },
+            "call_seconds": { "type": "integer", "anyOf": [{ "const": 0 }, { "minimum": 10, "maximum": 3600 }] },
+            "list_meta": { "type": "object" },
+            "extra_args": { "type": "array", "maxItems": 16, "items": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" } }
+          }
+        },
+        "session": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "mode": { "$ref": "#/$defs/line", "maxLength": 64 },
+            "meta": { "type": "object" },
+            "titles": { "type": "boolean" },
+            "commands": { "type": "array", "maxItems": 100, "items": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" } }
+          }
+        },
+        "check": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["each_session"],
+          "description": "What the program's log has to say once for each session, and what never. Needs ${log} in args.",
+          "properties": {
+            "each_session": { "$ref": "#/$defs/reqLine", "maxLength": 200 },
+            "never": { "$ref": "#/$defs/shortLines" }
+          }
+        },
+        "history": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["file", "delete"],
+          "description": "How agenticc deletes the conversations it opened. Needs home.",
+          "properties": {
+            "file": { "allOf": [{ "$ref": "#/$defs/below" }, { "pattern": "\\$\\{session\\}[^/]*$" }] },
+            "delete": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "$ref": "#/$defs/plainArg" } },
+            "rest": { "allOf": [{ "$ref": "#/$defs/below" }, { "pattern": "\\$\\{session\\}[^/]*$" }] }
+          }
+        }
+      }
+    },
+    "addressConnection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "url", "format"],
+      "description": "An address that agenticc talks to itself. Its name is <plugin>_<id>:oauth with the login of auth, :borrowed with login_file, :key with another secret.",
+      "oneOf": [{ "required": ["secret"] }, { "required": ["login_file"] }],
+      "allOf": [
+        {
+          "if": {
+            "anyOf": [
+              { "required": ["login_file"] },
+              { "required": ["secret"], "properties": { "secret": { "const": "login" } } },
+              { "required": ["chatgpt"], "properties": { "chatgpt": { "const": true } } }
+            ]
+          },
+          "then": { "properties": { "format": { "const": "responses" } } }
+        },
+        {
+          "if": { "properties": { "format": { "const": "openai" } } },
+          "then": { "properties": { "additions": { "items": { "not": { "anyOf": [{ "required": ["applied"] }, { "required": ["refused"] }] } } } } }
+        }
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/slug" },
+        "title": { "$ref": "#/$defs/reqLine", "maxLength": 100 },
+        "url": {
+          "allOf": [{ "$ref": "#/$defs/httpsOrLocalUrl" }, { "pattern": "^[^?#]*$" }],
+          "description": "Where /responses or /chat/completions follows."
+        },
+        "format": { "enum": ["openai", "responses"], "description": "openai (chat completions) or responses. A login needs responses." },
+        "chatgpt": { "type": "boolean", "description": "responses as the ChatGPT backend takes them." },
+        "secret": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$", "description": "\"login\" for the login of auth, or the key of a setting of kind secret." },
+        "login_file": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["program", "path", "access_token", "refresh_token", "token", "client_id"],
+          "description": "The login that another program keeps. It is renewed and written back.",
+          "properties": {
+            "program": { "$ref": "#/$defs/reqLine", "maxLength": 40 },
+            "path": { "$ref": "#/$defs/homeFile" },
+            "access_token": { "$ref": "#/$defs/pointer" },
+            "refresh_token": { "$ref": "#/$defs/pointer" },
+            "id_token": { "$ref": "#/$defs/pointer" },
+            "account": { "$ref": "#/$defs/pointer" },
+            "token": { "$ref": "#/$defs/httpsUrl" },
+            "client_id": { "$ref": "#/$defs/exactLine", "maxLength": 200 }
+          }
+        },
+        "headers": { "$ref": "#/$defs/serviceHeaders" },
+        "account": { "$ref": "#/$defs/pointer", "description": "Where the claims of the login's token hold what ${account} stands for." },
+        "version": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["min"],
+          "dependentRequired": { "file": ["at"], "at": ["file"] },
+          "description": "What ${version} stands for: min, or a later one that another program noted in file.",
+          "properties": {
+            "min": { "type": "string", "pattern": "^[0-9]{1,9}\\.[0-9]{1,9}\\.[0-9]{1,9}$" },
+            "file": { "$ref": "#/$defs/homeFile" },
+            "at": { "$ref": "#/$defs/pointer" }
+          }
+        },
+        "models": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["url", "list", "id"],
+          "dependentRequired": { "window_percent": ["window"] },
+          "description": "Where the models are listed. Without it, <url>/models in OpenAI's form.",
+          "properties": {
+            "url": { "allOf": [{ "$ref": "#/$defs/httpsOrLocalUrl" }, { "not": { "pattern": "\\$\\{(?!(?:version|os|arch)\\})" } }] },
+            "headers": { "$ref": "#/$defs/serviceHeaders" },
+            "list": { "$ref": "#/$defs/pointer" },
+            "id": { "$ref": "#/$defs/pointer" },
+            "window": { "$ref": "#/$defs/pointer" },
+            "window_percent": { "type": "integer", "minimum": 0, "maximum": 100 },
+            "hidden": { "$ref": "#/$defs/match" }
+          }
+        },
+        "additions": {
+          "type": "array",
+          "maxItems": 16,
+          "description": "Fields a request gets besides those agenticc writes.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["body"],
+            "properties": {
+              "when": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["key", "values"],
+                "description": "Only while this setting of kind bool or choice has one of values.",
+                "properties": {
+                  "key": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" },
+                  "values": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+                }
+              },
+              "body": {
+                "type": "object",
+                "minProperties": 1,
+                "propertyNames": {
+                  "pattern": "\\S",
+                  "not": {
+                    "enum": ["model", "messages", "input", "instructions", "system", "tools", "stream", "contents", "systemInstruction", "system_instruction", "generationConfig", "generation_config", "store", "include", "stream_options", "tool_choice", "parallel_tool_calls", "functions", "function_call", "prompt", "prompt_cache_key", "prompt_cache_retention", "prompt_cache_options", "previous_response_id", "conversation", "context_management", "truncation", "reasoning", "reasoning_effort", "service_tier", "background", "type", "n", "max_tokens", "max_completion_tokens", "max_output_tokens"]
+                  }
+                }
+              },
+              "offered": { "$ref": "#/$defs/match" },
+              "applied": { "$ref": "#/$defs/pointer", "description": "Where the response says what the service did; body has a text there." },
+              "refused": { "type": "array", "maxItems": 32, "items": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" } }
+            }
+          }
+        }
+      }
+    },
+    "programValue": {
+      "allOf": [{ "$ref": "#/$defs/plainArg" }, { "not": { "pattern": "\\$\\{(?!(?:system_file|model|tools|session|resume|effort|thinking_off|max_output|short_cache|alone|touch|touch_at|list)\\})" } }]
+    },
+    "programWhen": {
+      "type": "string",
+      "pattern": "^!?(?:system_file|model|tools|session|resume|effort|thinking_off|max_output|short_cache|alone|touch|touch_at|list)$",
+      "description": "The value that has to be there, or with ! before it must not."
+    },
+    "program": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "command", "says"],
+      "description": "A program that the plugin's script speaks to in lines of JSON. Its name is <plugin>_<id>:sdk.",
+      "properties": {
+        "id": { "$ref": "#/$defs/slug" },
+        "title": { "$ref": "#/$defs/reqLine", "maxLength": 100 },
+        "label": { "$ref": "#/$defs/line", "maxLength": 100, "description": "Begins its errors. Without it the title." },
+        "provider": { "$ref": "#/$defs/slug", "description": "Whose models it runs. Without it its own name." },
+        "command": { "$ref": "#/$defs/bareName", "description": "A name, never a path." },
+        "find": { "$ref": "#/$defs/find" },
+        "install": { "$ref": "#/$defs/line", "maxLength": 500 },
+        "platforms": { "$ref": "#/$defs/platforms" },
+        "version_args": { "$ref": "#/$defs/versionArgs" },
+        "versions": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "The range the plugin was tested with. An older or broken one is refused.",
+          "properties": {
+            "min": { "type": "string", "pattern": "^[0-9]{1,9}(?:\\.[0-9]{1,9})*$" },
+            "tested": { "type": "string", "pattern": "^[0-9]{1,9}(?:\\.[0-9]{1,9})*$" },
+            "broken": { "type": "array", "items": { "$ref": "#/$defs/plainArg" } }
+          }
+        },
+        "args": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["args"],
+            "properties": {
+              "when": { "$ref": "#/$defs/programWhen" },
+              "args": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/programValue" } }
+            }
+          }
+        },
+        "env": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "value"],
+            "properties": {
+              "when": { "$ref": "#/$defs/programWhen" },
+              "name": { "$ref": "#/$defs/setEnvName" },
+              "value": { "$ref": "#/$defs/programValue" }
+            }
+          }
+        },
+        "pass_env": {
+          "type": "array",
+          "maxItems": 64,
+          "items": { "allOf": [{ "$ref": "#/$defs/connEnvName" }, { "not": { "$ref": "#/$defs/secretWord" } }] }
+        },
+        "opening": { "type": "array", "maxItems": 16, "items": { "type": "object" }, "description": "The lines the program is sent first, whole." },
+        "says": {
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 16,
+          "not": { "propertyNames": { "pattern": "\\." } },
+          "propertyNames": { "$ref": "#/$defs/exactLine", "maxLength": 200 },
+          "additionalProperties": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/exactLine", "maxLength": 200 } },
+          "description": "What the script may write: for each member of a line, a path with dots, its texts. One without a dot has to be in every line."
+        },
+        "home": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["folders"],
+          "dependentRequired": { "transcripts": ["suffix"] },
+          "properties": {
+            "folders": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 1,
+              "items": { "$ref": "#/$defs/ownFolder" }
+            },
+            "env": { "allOf": [{ "$ref": "#/$defs/envName" }, { "not": { "$ref": "#/$defs/secretWord" } }], "description": "The variable that puts another folder in its place." },
+            "transcripts": { "allOf": [{ "$ref": "#/$defs/below" }, { "pattern": "(?:^|/)\\$\\{work\\}(?:/|$)" }] },
+            "suffix": { "type": "string", "pattern": "^\\.[A-Za-z0-9.]{1,20}$" },
+            "leftovers": { "$ref": "#/$defs/below" }
+          }
+        },
+        "shared_system": { "type": "boolean" },
+        "result_bytes": { "$ref": "#/$defs/resultBytes" },
+        "efforts": { "type": "array", "items": { "$ref": "#/$defs/slug" }, "description": "The levels it takes, the least first." }
+      }
+    },
+    "secretWord": { "pattern": "[Tt][Oo][Kk][Ee][Nn]|[Ss][Ee][Cc][Rr][Ee][Tt]|[Pp][Aa][Ss][Ss][Ww][Oo][Rr][Dd]|[Aa][Pp][Ii]_?[Kk][Ee][Yy]|[Cc][Rr][Ee][Dd][Ee][Nn][Tt][Ii][Aa][Ll]" },
     "hasCode": {
       "required": ["code"],
       "properties": {
@@ -92,6 +512,10 @@
           ]
         }
       }
+    },
+    "hasLoginConnection": {
+      "required": ["connections"],
+      "properties": { "connections": { "contains": { "required": ["url", "secret"], "properties": { "secret": { "const": "login" } } } } }
     },
     "hasWasm": {
       "required": ["code"],
@@ -117,7 +541,8 @@
     { "required": ["commands"], "properties": { "commands": { "minItems": 1 } } },
     { "required": ["agents"], "properties": { "agents": { "minItems": 1 } } },
     { "required": ["hooks"], "properties": { "hooks": { "minItems": 1 } } },
-    { "required": ["connections"], "properties": { "connections": { "minItems": 1 } } }
+    { "required": ["connections"], "properties": { "connections": { "minItems": 1 } } },
+    { "required": ["programs"], "properties": { "programs": { "minItems": 1 } } }
   ],
   "allOf": [
     {
@@ -158,7 +583,11 @@
       "then": { "$ref": "#/$defs/hasWasm" }
     },
     {
-      "if": { "required": ["auth"], "properties": { "auth": { "type": "object" } } },
+      "if": {
+        "required": ["auth"],
+        "properties": { "auth": { "type": "object" } },
+        "not": { "$ref": "#/$defs/hasLoginConnection" }
+      },
       "then": {
         "allOf": [
           { "$ref": "#/$defs/hasCode" },
@@ -167,8 +596,27 @@
       }
     },
     {
-      "if": { "required": ["connections"], "properties": { "connections": { "minItems": 1 } } },
-      "then": { "properties": { "name": { "pattern": "^[a-z]" } } }
+      "if": {
+        "anyOf": [
+          { "required": ["connections"], "properties": { "connections": { "minItems": 1 } } },
+          { "required": ["programs"], "properties": { "programs": { "minItems": 1 } } }
+        ]
+      },
+      "then": { "properties": { "name": { "pattern": "^[a-z]", "not": { "const": "custom" } } } }
+    },
+    {
+      "if": { "$ref": "#/$defs/hasLoginConnection" },
+      "then": { "required": ["auth"] }
+    },
+    {
+      "if": { "required": ["programs"], "properties": { "programs": { "minItems": 1 } } },
+      "then": {
+        "required": ["code"],
+        "properties": {
+          "code": { "required": ["js"], "properties": { "js": { "minLength": 1 } } },
+          "permissions": { "items": { "not": { "pattern": "^(?:http$|net:)" } } }
+        }
+      }
     }
   ],
   "properties": {
@@ -484,7 +932,7 @@
         { "required": ["authorize"], "not": { "required": ["device"] } },
         { "required": ["device"], "not": { "required": ["authorize"] } }
       ],
-      "description": "Browser OAuth login configuration. Requires code, either 'authorize' or 'device', and at least one net:<host> permission.",
+      "description": "Browser OAuth login configuration. Requires either 'authorize' or 'device', and code with at least one net:<host> permission, or a connection with \"secret\": \"login\".",
       "properties": {
         "authorize": { "$ref": "#/$defs/httpsUrl" },
         "device": { "$ref": "#/$defs/httpsUrl" },
@@ -575,12 +1023,7 @@
           },
           "install": { "$ref": "#/$defs/line", "maxLength": 500 },
           "platforms": { "$ref": "#/$defs/platforms" },
-          "url": {
-            "type": "string",
-            "format": "uri",
-            "maxLength": 2048,
-            "pattern": "^(https://([A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?|\\[[0-9A-Fa-f:.]+\\])(:[1-9][0-9]{0,4})?|http://([Ll][Oo][Cc][Aa][Ll][Hh][Oo][Ss][Tt]|127\\.[0-9.]+|\\[::1\\])(:[1-9][0-9]{0,4})?)([/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u0600-\\u0605\\u061c\\u06dd\\u070f\\u0890\\u0891\\u08e2\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180f\\u200b-\\u200f\\u2028-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe00-\\ufe0f\\ufeff\\uffa0\\ufff0-\\ufffb\ud804\udcbd\ud804\udccd\ud80d\udc30-\ud80d\udc3f\ud82f\udca0-\ud82f\udca3\ud834\udd73-\ud834\udd7a\udb40\udc00-\udb43\udfff]*)?$"
-          },
+          "url": { "$ref": "#/$defs/httpsOrLocalUrl" },
           "type": { "enum": ["http", "sse"] },
           "headers": {
             "type": "object",
@@ -645,34 +1088,19 @@
     "connections": {
       "type": "array",
       "maxItems": 16,
-      "description": "Agents speaking ACP. Plugin name must begin with a letter, and <plugin>_<id> must be at most 64 characters.",
+      "description": "Connections to a model: a program that speaks ACP (command) or an address (url). See docs/connections.md. The plugin's name begins with a letter, and the full name before its colon has at most 64 characters.",
       "items": {
         "type": "object",
-        "additionalProperties": false,
-        "required": ["id", "title", "command"],
-        "properties": {
-          "id": { "$ref": "#/$defs/slug" },
-          "title": { "$ref": "#/$defs/reqLine", "maxLength": 100 },
-          "command": {
-            "allOf": [{ "$ref": "#/$defs/reqLine" }, { "$ref": "#/$defs/connValue" }, { "maxLength": 1000 }]
-          },
-          "args": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/connValue" } },
-          "env": {
-            "type": "object",
-            "maxProperties": 64,
-            "propertyNames": { "$ref": "#/$defs/connEnvName" },
-            "additionalProperties": { "$ref": "#/$defs/connValue" }
-          },
-          "pass_env": {
-            "type": "array",
-            "maxItems": 64,
-            "items": { "$ref": "#/$defs/connEnvName" },
-            "description": "Names of variables of the person's environment that the program gets too, if they are set. None may be in env as well."
-          },
-          "install": { "$ref": "#/$defs/line", "maxLength": 500 },
-          "platforms": { "$ref": "#/$defs/platforms" }
-        }
+        "if": { "required": ["url"] },
+        "then": { "$ref": "#/$defs/addressConnection" },
+        "else": { "$ref": "#/$defs/agentConnection" }
       }
+    },
+    "programs": {
+      "type": "array",
+      "maxItems": 16,
+      "description": "Connections to an installed program that the plugin's script speaks to. Requires code.js, and no http or net:<host> permission. See docs/connections.md.",
+      "items": { "$ref": "#/$defs/program" }
     }
   }
 }

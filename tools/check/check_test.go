@@ -202,19 +202,20 @@ func TestCheckDirNamesTheFault(t *testing.T) {
 	}
 }
 
+var docBlock = regexp.MustCompile("(?ms)^```(json|markdown)\n(.*?)^```$")
+
 // The manifests, skills and agents shown in docs/ pass the checks themselves.
 func TestDocExamples(t *testing.T) {
 	pages, err := filepath.Glob("../../docs/*.md")
 	if err != nil || len(pages) == 0 {
 		t.Fatalf("no pages: %v", err)
 	}
-	block := regexp.MustCompile("(?ms)^```(json|markdown)\n(.*?)^```$")
 	for _, page := range pages {
 		raw, err := os.ReadFile(page)
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, found := range block.FindAllStringSubmatch(string(raw), -1) {
+		for _, found := range docBlock.FindAllStringSubmatch(string(raw), -1) {
 			var probs []string
 			if found[1] == "markdown" {
 				fields, bad := header(found[2])

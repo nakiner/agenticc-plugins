@@ -36,7 +36,7 @@ var (
 	headerNameRE = regexp.MustCompile(`^[A-Za-z0-9-]{1,128}$`)
 	hostNameRE   = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$`)
 	leastRE      = regexp.MustCompile(`^\d{1,9}\.\d{1,9}\.\d{1,9}$`)
-	filledRE     = regexp.MustCompile(`\$\{[^}]*\}`)
+	filledRE     = regexp.MustCompile(`\$\{[^}]*\}?`) // closed or not
 	deviceRE     = regexp.MustCompile(`(?i)^(con|prn|aux|nul|conin\$|conout\$|(com|lpt)[1-9¹²³])$`)
 	fileNameRE   = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
 	digestRE     = regexp.MustCompile(`^[0-9a-f]{64}$`)
@@ -159,16 +159,8 @@ type manifest struct {
 		Async          bool   `json:"async"`
 		KeepBackground bool   `json:"keep_background"`
 	} `json:"hooks"`
-	Connections []struct {
-		ID        string            `json:"id"`
-		Title     string            `json:"title"`
-		Command   string            `json:"command"`
-		Args      []string          `json:"args"`
-		Env       map[string]string `json:"env"`
-		PassEnv   []string          `json:"pass_env"`
-		Install   string            `json:"install"`
-		Platforms []string          `json:"platforms"`
-	} `json:"connections"`
+	Connections []connection       `json:"connections"`
+	Programs    []installedProgram `json:"programs"`
 }
 
 type setting struct {
@@ -183,10 +175,7 @@ type setting struct {
 	Unit        string         `json:"unit"`
 	Multiline   bool           `json:"multiline"`
 	Placeholder string         `json:"placeholder"`
-	VisibleWhen *struct {
-		Key    string   `json:"key"`
-		Values []string `json:"values"`
-	} `json:"visible_when"`
+	VisibleWhen *condition     `json:"visible_when"`
 }
 
 type checker struct{ probs []string }
@@ -292,21 +281,29 @@ func (c *checker) plain(field, val string) {
 	}
 }
 
-// process checks a program; filled is the ${…} that agenticc fills in there, "" for none.
-func (c *checker) process(field, filled, cmd string, args []string, env map[string]string, passEnv []string, install string) {
+// program is what an MCP server and a connection have in common; filled are the ${…} that
+// agenticc fills in there.
+type program struct {
+	command, install string
+	args             []string
+	env              map[string]string
+	passEnv, filled  []string
+}
+
+func (c *checker) process(field string, p program) {
 	value := func(at, val string) {
-		c.plain(at, val)
-		if use := filledRE.FindString(strings.ReplaceAll(val, filled, "")); use != "" && !secretUseRE.MatchString(val) {
-			c.fail(at, "%s is nothing agenticc fills in here", use)
+		if c.plain(at, val); !secretUseRE.MatchString(val) {
+			c.uses(at, val, p.filled...)
 		}
 	}
-	c.text(field+".command", cmd, true, 1000)
-	value(field+".command", cmd)
-	c.text(field+".install", install, false, 500)
-	c.count(field+".args", len(args), 64)
+	env, passEnv := p.env, p.passEnv
+	c.text(field+".command", p.command, true, 1000)
+	value(field+".command", p.command)
+	c.text(field+".install", p.install, false, 500)
+	c.count(field+".args", len(p.args), 64)
 	c.count(field+".env", len(env), 64)
 	c.count(field+".pass_env", len(passEnv), 64)
-	for i, a := range args {
+	for i, a := range p.args {
 		value(fmt.Sprintf("%s.args[%d]", field, i), a)
 	}
 	written := map[string]string{} // as it was first, by its name on Windows
@@ -457,7 +454,7 @@ func (m manifest) validate() []string {
 		{"actions", len(m.Actions) > 0, false},
 		{"ui", len(m.UI) > 0, false},
 		{"speech", m.Speech != nil, true},
-		{"auth", m.Auth != nil, false},
+		{"auth", m.Auth != nil && !m.signsIn(), false},
 		{"files", len(m.Files) > 0, true},
 	} {
 		if req.used && req.wasm && m.Code.WASM == "" {
@@ -473,7 +470,7 @@ func (m manifest) validate() []string {
 		{"permissions", len(m.Permissions), 64}, {"tools", len(m.Tools), 64},
 		{"settings", len(m.Settings), 64}, {"actions", len(m.Actions), 64},
 		{"ui", len(m.UI), 16}, {"files", len(m.Files), 16},
-		{"mcp", len(m.MCP), 16}, {"connections", len(m.Connections), 16},
+		{"mcp", len(m.MCP), 16}, {"connections", len(m.Connections), 16}, {"programs", len(m.Programs), 16},
 		{"hooks", len(m.Hooks), 64},
 	} {
 		c.count(lim.field, lim.n, lim.max)
@@ -484,7 +481,8 @@ func (m manifest) validate() []string {
 	m.checkSettings(c)
 	m.checkActionsAndUI(c)
 	m.checkSpeechAndAuth(c)
-	m.checkMCPAndConnections(c)
+	m.checkMCP(c)
+	m.checkGives(c)
 	for _, list := range []struct {
 		field string
 		names []string
@@ -511,7 +509,7 @@ func (m manifest) checkCodeAndPerms(c *checker) {
 	if m.Code.MemoryMB != 0 && m.Code.WASM == "" {
 		c.fail("code.memory_mb", "requires code.wasm")
 	}
-	if !m.hasCode() && len(m.Skills)+len(m.Commands)+len(m.Agents)+len(m.Hooks)+len(m.MCP)+len(m.Connections)+
+	if !m.hasCode() && len(m.Skills)+len(m.Commands)+len(m.Agents)+len(m.Hooks)+len(m.MCP)+len(m.Connections)+len(m.Programs)+
 		len(m.Tools)+len(m.Settings)+len(m.Actions)+len(m.UI)+len(m.Files) == 0 && m.Speech == nil && m.Auth == nil {
 		c.fail("code", "is missing, and there is no other part: the plugin does nothing")
 	}
@@ -778,13 +776,13 @@ func (m manifest) checkSpeechAndAuth(c *checker) {
 				c.fail("auth.params."+k, "is written by agenticc: remove it")
 			}
 		}
-		if !slices.ContainsFunc(m.Permissions, func(p string) bool { return strings.HasPrefix(p, "net:") }) {
-			c.fail("auth", "needs a net:<host> permission")
+		if !m.signsIn() && !slices.ContainsFunc(m.Permissions, func(p string) bool { return strings.HasPrefix(p, "net:") }) {
+			c.fail("auth", "needs a net:<host> permission, or a connection with url and \"secret\": \"login\": the login is sent nowhere else")
 		}
 	}
 }
 
-func (m manifest) checkMCPAndConnections(c *checker) {
+func (m manifest) checkMCP(c *checker) {
 	seenMCP := map[string]bool{}
 	for i, s := range m.MCP {
 		f := fmt.Sprintf("mcp[%d]", i)
@@ -794,7 +792,7 @@ func (m manifest) checkMCPAndConnections(c *checker) {
 			c.fail(f, "needs either command or url")
 		}
 		if s.Command != "" {
-			c.process(f, "${plugin}", s.Command, s.Args, s.Env, s.PassEnv, s.Install)
+			c.process(f, program{command: s.Command, args: s.Args, env: s.Env, passEnv: s.PassEnv, install: s.Install, filled: []string{"plugin"}})
 			if s.Type != "" || len(s.Headers) > 0 {
 				c.fail(f, "type and headers go with url")
 			}
@@ -817,33 +815,6 @@ func (m manifest) checkMCPAndConnections(c *checker) {
 				if !slices.ContainsFunc(m.Settings, func(st setting) bool { return st.Kind == "secret" && st.Key == use[1] }) {
 					c.fail(f+".headers."+k, "%s names no setting of kind secret", use[0])
 				}
-			}
-		}
-	}
-	if len(m.Connections) > 0 && m.Name != "" && m.Name[0] <= '9' {
-		c.fail("name", "%q must begin with a letter: a connection is named after it", m.Name)
-	}
-	seenConn := map[string]bool{}
-	for i, cn := range m.Connections {
-		f := fmt.Sprintf("connections[%d]", i)
-		c.slug(f+".id", cn.ID, seenConn)
-		if m.Name != "" && cn.ID != "" && len(m.Name)+1+len(cn.ID) > 64 {
-			c.fail(f+".id", "full name %s_%s is longer than 64 characters", m.Name, cn.ID)
-		}
-		c.text(f+".title", cn.Title, true, 100)
-		c.platforms(f, cn.Platforms)
-		c.process(f, "", cn.Command, cn.Args, cn.Env, cn.PassEnv, cn.Install)
-		for _, k := range slices.Sorted(maps.Keys(cn.Env)) {
-			if isWithheldEnv(k) {
-				c.fail(f+".env."+k, "is a credential variable")
-			}
-			if isSetForAgent(k) {
-				c.fail(f+".env."+k, "is set by agenticc: remove it")
-			}
-		}
-		for j, k := range cn.PassEnv {
-			if isSetForAgent(k) {
-				c.fail(fmt.Sprintf("%s.pass_env[%d]", f, j), "%q is set by agenticc: remove it", k)
 			}
 		}
 	}
