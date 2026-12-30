@@ -36,19 +36,23 @@ on("http.done", e => {
       fail(asked, "open-meteo.com knows no city " + asked.city);
       return;
     }
-    const {name, latitude, longitude} = answer.results[0];
+    const {name, latitude, longitude} = answer.results[0] ?? {};
+    if (typeof latitude !== "number" || typeof longitude !== "number") {
+      fail(asked, "open-meteo.com gave an unreadable answer");
+      return;
+    }
     const unit = e.settings.unit === "°F" ? "&temperature_unit=fahrenheit" : "";
-    emit({do: "http", url: forecast + "&latitude=" + latitude + "&longitude=" + longitude + unit, with: {step: "forecast", city: name, action: asked.action}});
+    emit({do: "http", url: forecast + "&latitude=" + latitude + "&longitude=" + longitude + unit, with: {step: "forecast", city: name || asked.city, action: asked.action}});
     return;
   }
   const days = answer?.daily ?? {};
-  if (answer?.current?.temperature_2m == null ||
+  if (typeof answer?.current?.temperature_2m !== "number" ||
       ![days.time, days.temperature_2m_min, days.temperature_2m_max, days.precipitation_probability_max].every(Array.isArray)) {
     fail(asked, "open-meteo.com gave an unreadable answer");
     return;
   }
-  const degrees = n => Math.round(n) + " " + e.settings.unit;
-  const now = degrees(answer.current.temperature_2m);
+  const amount = (n, unit) => typeof n === "number" ? Math.round(n) + " " + unit : "—"; // a day may lack one
+  const now = amount(answer.current.temperature_2m, e.settings.unit);
   if (asked.action === "insert") {
     emit({do: "composer.insert", text: "It is " + now + " in " + asked.city + "."});
     return;
@@ -56,7 +60,7 @@ on("http.done", e => {
   draw(asked.city, [
     {kind: "text", text: "**" + now + "** now. From [open-meteo.com](https://open-meteo.com/)."},
     {kind: "table", columns: ["Day", "Low", "High", "Rain"], rows: days.time.map((day, i) =>
-      [day, degrees(days.temperature_2m_min[i]), degrees(days.temperature_2m_max[i]), days.precipitation_probability_max[i] == null ? "—" : days.precipitation_probability_max[i] + " %"])},
+      [day, amount(days.temperature_2m_min[i], e.settings.unit), amount(days.temperature_2m_max[i], e.settings.unit), amount(days.precipitation_probability_max[i], "%")])},
   ]);
 });
 

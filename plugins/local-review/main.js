@@ -5,7 +5,8 @@
 // comment says that it was handed to the chat, at `sent`, and never that the agent has it.
 const prefixOf = e => e.workspace + "/" + (e.chat ? e.chat + "/" : ""); // a shell has no chat: it sees those of all
 const load = (e, then) => emit({do: "store.get", prefix: prefixOf(e), with: then});
-const quoted = 20; // lines of the code in the message
+const quoted = 20, wide = 500; // lines of the code in the message, and characters of one
+const maxMessage = 87000;      // characters of up to 3 bytes: chat.send takes 256 KiB, and one comment always fits
 const long = {do: "done", error: "a comment holds up to 64 KiB of text; shorten it"};
 
 // agenticc shows no longer one, and none beside it: such a text must not get into the store.
@@ -72,25 +73,29 @@ on("store.value", e => {
       keep(n);
     }
   }
+  let handed = [];
   if (ask.then === "list") return emit({do: "done", text: notes.map(n => n.id + (n.state === "open" ? n.sent ? " (handed to the chat)" : "" : " (resolved)") + " " + written(n)).join("\n\n") || "There are no comments."});
   if (ask.then === "submit") {
     if (!fresh.length) return emit({do: "done", text: "There is no new comment."});
-    emit({do: "chat.send", text: "Review of the current changes:\n\n" + fresh.map(written).join("\n\n")});
-    for (const n of fresh) {
+    let left = maxMessage;
+    handed = fresh.filter(n => (left -= written(n).length + 2) > 0); // the oldest; the others stay new
+    emit({do: "chat.send", text: "Review of the current changes:\n\n" + handed.map(written).join("\n\n")});
+    for (const n of handed) {
       n.sent = new Date().toISOString();
       keep(n);
     }
   }
   if (Object.keys(changed).length) emit({do: "store.set", values: changed});
   show(notes, branch);
-  if (ask.then === "submit") emit({do: "done", text: (fresh.length === 1 ? "1 comment" : fresh.length + " comments") + " handed to the chat"});
+  const more = fresh.length - handed.length;
+  if (ask.then === "submit") emit({do: "done", text: (handed.length === 1 ? "1 comment" : handed.length + " comments") + " handed to the chat" + (more ? "; " + more + " more did not fit into one message, so submit again" : "")});
 });
 
 // path:12-14, the lines, the comment.
 function written(n) {
   const {file, side, start, end, lines} = n.place;
   const about = (side === "old" ? " (before the change)" : "") + (n.lost ? " (this code has changed since)" : "");
-  const code = lines.slice(0, quoted).map(line => "    " + line);
+  const code = lines.slice(0, quoted).map(line => "    " + (line.length > wide ? line.slice(0, wide).replace(/[\uD800-\uDBFF]$/, "") + "…" : line));
   if (lines.length > quoted) code.push("    … " + (lines.length - quoted) + " more lines");
   return file + ":" + start + (end > start ? "-" + end : "") + about + "\n" + code.join("\n") + "\n" + n.text;
 }

@@ -1,1 +1,1 @@
-{"category": "Examples", "author": "nakiner", "changes": "Moves to the plugin format of agenticc 0.9.7 and needs that version. An answer of open-meteo.com without a forecast is an error with a sentence."}
+{"category": "Examples", "author": "nakiner", "changes": "An answer of open-meteo.com with a part missing is an error with a sentence, or shows a dash for the missing number.\n1.1.0: Moves to the plugin format of agenticc 0.9.7 and needs that version. An answer of open-meteo.com without a forecast is an error with a sentence."}

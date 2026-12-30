@@ -5,8 +5,13 @@ const api = "https://api.github.com/repos/";
 const maxPages = 10, maxThreads = 500, maxNotes = 100; // the newest are shown
 const maxNote = 21000, maxAll = 1300000;               // characters of up to 3 bytes: agenticc takes 64 KiB and 4 MiB
 const pages = {};         // the comments of a reading that is under way, by its id
-const looked = new Set(); // what was read since the script was loaded, so that it is not read at each change:
-                          // only after a failure that may pass, a login or another token
+// The chats read since the script was loaded, the last one last, with how many threads on lines
+// each was shown: changes.updated names all of those in the view branch, and none without a line.
+// A chat is not read at each change: only after a failure that may pass, a login or another token,
+// or when agenticc forgot its threads. When GitHub takes no more requests it is not asked again by
+// itself either: a person does that with refresh.
+const looked = new Map();
+const maxLooked = 10;     // agenticc remembers 32 views of a plugin, up to 3 for a chat
 
 on("command", e => {
   if (e.action === "login") emit({do: "login"});
@@ -21,7 +26,8 @@ on("changes.comment", e => e.thread ? answer(e.thread, e.text, e)
   : emit({do: "done", error: "this plugin answers comments that are on GitHub already; begin a new one on the pull request's page"}));
 // After a restart the comments come back by themselves, if they were read before.
 on("changes.updated", e => {
-  if (!looked.has(chatOf(e))) look(e, {quiet: true});
+  const shown = looked.get(chatOf(e));
+  if (shown === undefined || shown && e.view === "branch" && !e.threads.length) look(e, {quiet: true});
 });
 
 const chatOf = e => [e.workspace, e.chat, e.repo?.branch].join(" ");
@@ -47,7 +53,9 @@ function look(e, ask) {
     return stop(ask, "there is no repository of github.com here; open a full clone of one, whose remote origin is at github.com");
   }
   if (!branch) return stop(ask, "no branch is checked out; switch to the branch of the pull request");
-  looked.add(chatOf(e));
+  looked.delete(chatOf(e));
+  looked.set(chatOf(e), 0);
+  if (looked.size > maxLooked) looked.delete(looked.keys().next().value);
   emit({do: "store.get", keys: [keyOf(e)], with: ask});
 }
 
@@ -63,6 +71,13 @@ on("store.value", e => {
 const find = (e, ask, repo) => request(e, repo + "/pulls?state=open&per_page=100&head=" + encodeURIComponent(headOf(e)), {...ask, repo, step: "pulls"});
 const read = (e, ask) => request(e, `${ask.repo}/pulls/${ask.number}/comments?sort=created&direction=desc&per_page=100&page=${ask.page}`, {...ask, step: "comments"});
 
+// Whether an answer is what was asked for: another one must not pass for "no pull request".
+const readable = {
+  pulls: all => Array.isArray(all) && all.every(p => p?.number && p.base?.ref),
+  fork: repo => typeof repo?.fork === "boolean",
+  comments: found => Array.isArray(found) && found.every(c => c?.id),
+};
+
 on("http.done", e => {
   const ask = e.with;
   if (e.error || e.status >= 500) looked.delete(chatOf(e));
@@ -73,7 +88,7 @@ on("http.done", e => {
   else {
     let data;
     try { data = JSON.parse(e.body); } catch { /* it is none */ }
-    if (ask.step === "fork" ? !data : !Array.isArray(data)) {
+    if (!readable[ask.step](data)) {
       looked.delete(chatOf(e));
       return stop(ask, "GitHub sent an unreadable answer; try again later");
     }
@@ -162,6 +177,7 @@ function show(e, ask, list, more) {
   }
   emit({do: "store.set", values: {[keyOf(e)]: {branch: e.repo.branch, number: ask.number, login: e.signed_in}}});
   emit({do: "changes.threads", view: "branch", base: ask.base, count: threads.length, threads});
+  if (looked.has(chatOf(e))) looked.set(chatOf(e), threads.filter(t => t.place).length);
   const count = threads.reduce((sum, t) => sum + t.notes.length, 0);
   let text = `${ask.said ? ask.said + " " : ""}${count} ${count === 1 ? "comment" : "comments"} of pull request ${ask.number}${more ? ", the newest; there are more on its page" : ""}`;
   // Only a window has Changes to show them in.
