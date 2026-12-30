@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -146,10 +147,13 @@ func plugin(dir string, before entry) (entry, error) {
 		e.release, e.Versions = before.release, before.Versions
 		return e, nil
 	}
-	if slices.ContainsFunc(before.Versions, func(r release) bool { return r.Version == man.Version }) {
-		return entry{}, fmt.Errorf("version %s is an earlier one: raise the version", man.Version)
+	if before.Version != "" && !newer(man.Version, before.Version) {
+		return entry{}, fmt.Errorf("version %s is not above the published %s: raise the version", man.Version, before.Version)
 	}
 	if store.Build != "" {
+		if !filepath.IsLocal(store.Build) {
+			return entry{}, errors.New("store.json: build has to be a folder of this repository")
+		}
 		cmd := exec.Command("go", "build", "-trimpath", "-buildvcs=false", "-ldflags=-s -w", "-o", filepath.Join(dir, "plugin.wasm"), "./"+store.Build)
 		cmd.Env = append(os.Environ(), "GOOS=wasip1", "GOARCH=wasm", "CGO_ENABLED=0")
 		if out, err := cmd.CombinedOutput(); err != nil {
@@ -171,6 +175,21 @@ func plugin(dir string, before entry) (entry, error) {
 	}
 	fmt.Println("new:", man.Name, man.Version)
 	return e, nil
+}
+
+// newer compares two versions of the form versionRE allows; 1.0.0-beta is before 1.0.0.
+func newer(a, b string) bool {
+	numbers, tagA, _ := strings.Cut(a, "-")
+	others, tagB, _ := strings.Cut(b, "-")
+	other := strings.Split(others, ".")
+	for i, text := range strings.Split(numbers, ".") {
+		x, _ := strconv.Atoi(text)
+		y, _ := strconv.Atoi(other[i])
+		if x != y {
+			return x > y
+		}
+	}
+	return tagB != "" && (tagA == "" || tagA > tagB)
 }
 
 func read(file string, to any) error {

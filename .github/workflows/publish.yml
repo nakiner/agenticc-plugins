@@ -14,10 +14,11 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with: {go-version-file: go.mod, cache: false}
       - run: go vet ./... && go test ./...
+      - run: go run ./tools/check
       - run: go run ./tools/publish -repo "$GITHUB_REPOSITORY"
 
   publish:
@@ -27,12 +28,14 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: {ref: main}
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with: {go-version-file: go.mod, cache: false}
+      - run: go run ./tools/check
       - run: go run ./tools/publish -repo "$GITHUB_REPOSITORY"
-      # The archives go first: the list never names one that is not there.
+      # The archives go first: the list never names one that is not there. A release that
+      # exists came from a run that was cut; it is taken only if it holds the same bytes.
       - name: Publish the new versions
         env:
           GH_TOKEN: ${{ github.token }}
@@ -41,9 +44,10 @@ jobs:
           for file in dist/*.tar.gz; do
             tag=$(basename "$file" .tar.gz)
             if gh release view "$tag" >/dev/null 2>&1; then
-              gh release upload "$tag" "$file" --clobber
+              gh release download "$tag" --pattern "$tag.tar.gz" --dir published
+              cmp "$file" "published/$tag.tar.gz" || { echo "$tag is released with other files: raise the version"; exit 1; }
             else
-              gh release create "$tag" "$file" --title "$tag" --notes "" --target "$GITHUB_SHA"
+              gh release create "$tag" "$file" --title "$tag" --notes "" --target "$(git rev-parse HEAD)"
             fi
           done
           git add index.json
@@ -51,4 +55,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "Update index.json"
+          git pull --rebase --quiet
           git push
