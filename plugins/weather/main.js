@@ -13,42 +13,41 @@ function ask(city, action) {
   emit({do: "http", url: places + encodeURIComponent(city), with: {step: "place", city, action}});
 }
 
-function fail(asked, error) {
-  if (asked.action === "show") draw(asked.city, [{kind: "text", text: error}]);
-  emit({do: "done", error});
-}
+// agenticc shows the error, at the panel if it was asked for there. A panel drawn beside it would be dropped.
+const fail = error => emit({do: "done", error});
 
 on("http.done", e => {
   const asked = e.with;
   if (e.error || e.status !== 200) {
-    fail(asked, "open-meteo.com gave no weather: " + (e.error || "status " + e.status));
+    fail("open-meteo.com gave no weather: " + (e.error || "status " + e.status));
     return;
   }
   let answer;
   try {
     answer = JSON.parse(e.body);
   } catch {
-    fail(asked, "open-meteo.com gave an unreadable answer");
+    fail("open-meteo.com gave an unreadable answer");
     return;
   }
   if (asked.step === "place") {
     if (!answer?.results?.length) {
-      fail(asked, "open-meteo.com knows no city " + asked.city);
+      fail("open-meteo.com knows no city " + asked.city);
       return;
     }
     const {name, latitude, longitude} = answer.results[0] ?? {};
     if (typeof latitude !== "number" || typeof longitude !== "number") {
-      fail(asked, "open-meteo.com gave an unreadable answer");
+      fail("open-meteo.com gave an unreadable answer");
       return;
     }
     const unit = e.settings.unit === "°F" ? "&temperature_unit=fahrenheit" : "";
-    emit({do: "http", url: forecast + "&latitude=" + latitude + "&longitude=" + longitude + unit, with: {step: "forecast", city: name || asked.city, action: asked.action}});
+    emit({do: "http", url: forecast + "&latitude=" + latitude + "&longitude=" + longitude + unit, with: {step: "forecast", city: name && typeof name === "string" ? name : asked.city, action: asked.action}});
     return;
   }
   const days = answer?.daily ?? {};
   if (typeof answer?.current?.temperature_2m !== "number" ||
-      ![days.time, days.temperature_2m_min, days.temperature_2m_max, days.precipitation_probability_max].every(Array.isArray)) {
-    fail(asked, "open-meteo.com gave an unreadable answer");
+      ![days.time, days.temperature_2m_min, days.temperature_2m_max, days.precipitation_probability_max].every(Array.isArray) ||
+      !days.time.every(day => typeof day === "string")) {
+    fail("open-meteo.com gave an unreadable answer");
     return;
   }
   const amount = (n, unit) => typeof n === "number" ? Math.round(n) + " " + unit : "—"; // a day may lack one

@@ -45,7 +45,7 @@ on("store.value", e => {
   for (const [key, value] of Object.entries(e.values)) {
     if (!key.endsWith("/text")) notes.push({key, id: key.slice(prefix.length), text: e.values[key + "/text"], ...value});
   }
-  notes.sort((a, b) => a.at < b.at ? -1 : 1);
+  notes.sort((a, b) => a.at + a.id < b.at + b.id ? -1 : 1); // the store has no order, and two may be of one moment
   const branch = notes.some(n => n.view === "branch"); // also if its last one goes now
   const fresh = notes.filter(n => n.state === "open" && !n.sent);
   const keep = n => { const {key, id, text, ...entry} = n; changed[key] = entry; };
@@ -79,6 +79,7 @@ on("store.value", e => {
     if (!fresh.length) return emit({do: "done", text: "There is no new comment."});
     let left = maxMessage;
     handed = fresh.filter(n => (left -= written(n).length + 2) > 0); // the oldest; the others stay new
+    if (!handed.length) return emit({do: "done", error: "comment " + fresh[0].id + " is too long for one message; shorten or delete it"});
     emit({do: "chat.send", text: "Review of the current changes:\n\n" + handed.map(written).join("\n\n")});
     for (const n of handed) {
       n.sent = new Date().toISOString();

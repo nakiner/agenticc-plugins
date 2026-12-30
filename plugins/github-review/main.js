@@ -71,11 +71,15 @@ on("store.value", e => {
 const find = (e, ask, repo) => request(e, repo + "/pulls?state=open&per_page=100&head=" + encodeURIComponent(headOf(e)), {...ask, repo, step: "pulls"});
 const read = (e, ask) => request(e, `${ask.repo}/pulls/${ask.number}/comments?sort=created&direction=desc&per_page=100&page=${ask.page}`, {...ask, step: "comments"});
 
-// Whether an answer is what was asked for: another one must not pass for "no pull request".
+// Whether an answer is what was asked for: another one must not pass for "no pull request", and
+// agenticc refuses a thread with a number where a text belongs. GitHub sends null for what is not there.
+const every = (kind, ...values) => values.every(v => v == null || typeof v === kind);
 const readable = {
-  pulls: all => Array.isArray(all) && all.every(p => p?.number && p.base?.ref),
-  fork: repo => typeof repo?.fork === "boolean",
-  comments: found => Array.isArray(found) && found.every(c => c?.id),
+  pulls: all => Array.isArray(all) && all.every(p => typeof p?.number === "number" && p.base?.ref && typeof p.base.ref === "string"),
+  fork: repo => typeof repo?.fork === "boolean" && (!repo.fork || !repo.parent || typeof repo.parent.full_name === "string"),
+  comments: found => Array.isArray(found) && found.every(c => typeof c?.id === "number" && typeof c.path === "string"
+    && every("string", c.body, c.diff_hunk, c.created_at, c.user?.login)
+    && every("number", c.in_reply_to_id, c.line, c.start_line, c.original_line, c.original_start_line)),
 };
 
 on("http.done", e => {
