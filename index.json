@@ -68,13 +68,24 @@
         "url": "https://raw.githubusercontent.com/nakiner/agenticc-plugins/d85e00f51ef3c9f6b3cde56567decb4d5b3fdfdd/plugins/github-review/icon.png",
         "sha256": "1b205d4665938c9bbf65c313ce853f2feaff7f3ea5c0f19bf5deaa82ab3a63ec"
       },
-      "version": "1.0.0",
-      "source": "https://github.com/nakiner/agenticc-plugins/releases/download/github-review-v1.0.0/github-review-v1.0.0.tar.gz",
-      "sha256": "217d3cbb04657a33d645c87dadbdbd2b6ec55655f3c702f20136cb4ede7d1fb4",
-      "size": 5656,
+      "version": "1.0.1",
+      "source": "https://github.com/nakiner/agenticc-plugins/releases/download/github-review-v1.0.1/github-review-v1.0.1.tar.gz",
+      "sha256": "f1373189650db1989d434eb8e8e06a15d557725898c85846c24589245a4524a7",
+      "size": 5688,
       "date": "2026-12-30",
-      "changes": "First version in the store.",
-      "content": "8b3f84ee8949fc99e3f517ed2cca45302a989c6eb8370b0d399672b5ac6840f4"
+      "changes": "Stops refetching on every update when a pull request has no comments, and handles unreadable GitHub responses.",
+      "content": "d33e039eb4d07c908099d9e7b3bb3b97c5197cd24c358a4d611faefeb5d68743",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "source": "https://github.com/nakiner/agenticc-plugins/releases/download/github-review-v1.0.0/github-review-v1.0.0.tar.gz",
+          "sha256": "217d3cbb04657a33d645c87dadbdbd2b6ec55655f3c702f20136cb4ede7d1fb4",
+          "size": 5656,
+          "date": "2026-12-30",
+          "changes": "First version in the store.",
+          "content": "8b3f84ee8949fc99e3f517ed2cca45302a989c6eb8370b0d399672b5ac6840f4"
+        }
+      ]
     },
     {
       "name": "local-review",
@@ -121,14 +132,23 @@
         "url": "https://raw.githubusercontent.com/nakiner/agenticc-plugins/b1b2b9f2ab3e2c683614b119d0d3cb7565cacb4c/plugins/local-review/icon.png",
         "sha256": "332240aebf44e16b7fedd17bccaa602abbad3748bea800a00583ff0fd62a111e"
       },
-      "version": "1.1.0",
-      "source": "https://github.com/nakiner/agenticc-plugins/releases/download/local-review-v1.1.0/local-review-v1.1.0.tar.gz",
-      "sha256": "762b39ee226d044a12894ca4c1f8b8be3d7b9d76f7a797c0c90e876fee1812cd",
-      "size": 2854,
+      "version": "1.1.1",
+      "source": "https://github.com/nakiner/agenticc-plugins/releases/download/local-review-v1.1.1/local-review-v1.1.1.tar.gz",
+      "sha256": "5fa26aab7a92b0e6d43d55516acabacf69a2f09fb906dd468ce22962ca55caf0",
+      "size": 2881,
       "date": "2026-12-30",
-      "changes": "Works in the view Branch too: comments on what the whole branch changed.",
-      "content": "292fe19f2ac84ba74034f5fba284b2d25548c7c605298e9661446f71b2a146b1",
+      "changes": "Comments made in Branch stay in Branch instead of also appearing in workspace and chat views.",
+      "content": "99e4819593e9dda21c98b99703987061b1ba9ec249091646c296532e576ed563",
       "versions": [
+        {
+          "version": "1.1.0",
+          "source": "https://github.com/nakiner/agenticc-plugins/releases/download/local-review-v1.1.0/local-review-v1.1.0.tar.gz",
+          "sha256": "762b39ee226d044a12894ca4c1f8b8be3d7b9d76f7a797c0c90e876fee1812cd",
+          "size": 2854,
+          "date": "2026-12-30",
+          "changes": "Works in the view Branch too: comments on what the whole branch changed.",
+          "content": "292fe19f2ac84ba74034f5fba284b2d25548c7c605298e9661446f71b2a146b1"
+        },
         {
           "version": "1.0.0",
           "source": "https://github.com/nakiner/agenticc-plugins/releases/download/local-review-v1.0.0/local-review-v1.0.0.tar.gz",
@@ -198,14 +218,23 @@
         "url": "https://raw.githubusercontent.com/nakiner/agenticc-plugins/b1b2b9f2ab3e2c683614b119d0d3cb7565cacb4c/plugins/weather/icon.png",
         "sha256": "d210c2601c0e4108a723c672faeba570101b84a226a4479332896cb5f3258275"
       },
-      "version": "1.0.1",
-      "source": "https://github.com/nakiner/agenticc-plugins/releases/download/weather-v1.0.1/weather-v1.0.1.tar.gz",
-      "sha256": "036d203d938711eb077d6d57c168095b24d6e21c412a7bce511ce1ff2b9256f0",
-      "size": 1782,
+      "version": "1.0.2",
+      "source": "https://github.com/nakiner/agenticc-plugins/releases/download/weather-v1.0.2/weather-v1.0.2.tar.gz",
+      "sha256": "037bf6cc9d81801d07f0e2c70f8dd7c57f481a3d58c0b7570337ea5b8520e61d",
+      "size": 1873,
       "date": "2026-12-30",
-      "changes": "The README names the present pages of the settings.",
-      "content": "82cdfcb3745e96a18874f8fb322fdb0b9886ccc54382c7fe317d3db4745f3428",
+      "changes": "Handles empty results, unreadable responses, errors during lookup, and missing precipitation values.",
+      "content": "dd18fc5e53e4ded581dd4ac2e8bc21464f915fd185bb7557bae4578c3841b28f",
       "versions": [
+        {
+          "version": "1.0.1",
+          "source": "https://github.com/nakiner/agenticc-plugins/releases/download/weather-v1.0.1/weather-v1.0.1.tar.gz",
+          "sha256": "036d203d938711eb077d6d57c168095b24d6e21c412a7bce511ce1ff2b9256f0",
+          "size": 1782,
+          "date": "2026-12-30",
+          "changes": "The README names the present pages of the settings.",
+          "content": "82cdfcb3745e96a18874f8fb322fdb0b9886ccc54382c7fe317d3db4745f3428"
+        },
         {
           "version": "1.0.0",
           "source": "https://github.com/nakiner/agenticc-plugins/releases/download/weather-v1.0.0/weather-v1.0.0.tar.gz",
