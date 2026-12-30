@@ -34,8 +34,8 @@ Up to **16** MCP servers. Each entry is either a local program (`command`) or a 
 | --- | --- | --- |
 | `name` | both | Part name, unique in `mcp`. Exposed as `<plugin>_<name>`; its tools appear as `mcp__<plugin>_<name>__<tool>`. |
 | `command` | local | Required for local servers, 1–1,000 characters, one line, no `${secret.*}`. `${plugin}` expands to the plugin folder. |
-| `args` | local | Up to 64 strings, ≤ 4,096 bytes each, no null bytes or `${secret.*}`. `${plugin}` expands to the plugin folder. |
-| `env` | local | Up to 64 entries. Keys match `^[A-Za-z_][A-Za-z0-9_]{0,127}$`; values ≤ 4,096 bytes, no null bytes or `${secret.*}`. `${plugin}` expands to the plugin folder. |
+| `args` | local | Up to 64 strings, ≤ 4,096 bytes each, no control characters or `${secret.*}`. `${plugin}` expands to the plugin folder. |
+| `env` | local | Up to 64 entries. Keys match `^[A-Za-z_][A-Za-z0-9_]{0,127}$`; values ≤ 4,096 bytes, no control characters or `${secret.*}`. `${plugin}` expands to the plugin folder. |
 | `install` | local | Up to 500 characters, one line. Shown when `command` is missing from `PATH`. |
 | `url` | remote | `https://` address (or `http://` to `localhost` or a loopback IP), ≤ 2,048 bytes, no credentials. |
 | `type` | remote | `http` (default) or `sse`. |
@@ -125,7 +125,7 @@ Up to **64** command hooks. A hook runs a shell command when a session event occ
 | `event` | Required. One of: `SessionStart`, `SessionEnd`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `PermissionRequest`, `PreCompact`, `PostCompact`, `Stop`, `SubagentStart`, `SubagentStop`, `Notification`. |
 | `matcher` | For tool events: a tool name, `\|`-separated names (`write_file\|edit_file`), `*` or empty for all tools, or a full-name regular expression (`mcp__.*`). Must match at least one known tool. |
 | `type` | Absent or `"command"`. |
-| `command` | Required, up to 4,096 bytes, no null bytes, no `${secret.*}`. Run with `sh -c <command>` (on Windows, requires `sh` on `PATH`, such as Git Bash or MSYS2). |
+| `command` | Required, up to 4,096 bytes, no control characters, no `${secret.*}`. Run with `sh -c <command>` (on Windows, requires `sh` on `PATH`, such as Git Bash or MSYS2). |
 | `if` | Optional condition over `tool`, `event`, `prompt`, `args.<name>` using `==`, `!=`, `contains`, `matches` (regex), `&&` (tighter) and `\|\|` (no parentheses). |
 | `timeout_ms` | Optional non-negative integer (default 10 minutes; `SessionEnd` defaults to 1.5 s and is capped at 3 s). |
 | `async` | Optional boolean; `true` runs in the background (at most 8 at once) and never blocks. |

@@ -232,7 +232,8 @@ interface ClickEvent extends BaseEvent {
   panel?: string;
   item?: string;
   thread?: string;
-  values: Record<string, any>;
+  /** Panel field values by id; omitted on Changes thread button clicks. */
+  values?: Record<string, any>;
 }
 
 interface CommandEvent extends BaseEvent {

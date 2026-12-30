@@ -27,7 +27,7 @@ A plugin with `code` and at least one `net:<host>` permission can declare `"auth
 | `device` | string | one of `authorize` or `device` | `https://` device authorization endpoint (user enters a short code on any browser). |
 | `token` | string | yes | `https://` token endpoint. |
 | `client_id` | string | yes | Public client identifier, 1–200 characters, one line. |
-| `scopes` | string[] | no | Up to 64 scopes; each is 1–200 characters without whitespace. |
+| `scopes` | string[] | no | Up to 64 scopes; each is 1–200 characters without whitespace or control characters. |
 | `port` | integer | no | Redirect port for `authorize`, `1024`–`65535`. Default `0` picks any free port. Not allowed with `device`. |
 
 There is **no `client_secret` field**: plugins are public, so services that require a client secret cannot use `auth`.

@@ -24,7 +24,7 @@
       "type": "string",
       "format": "uri",
       "maxLength": 2048,
-      "pattern": "^https://[^@\\s\\u0000-\\u001f\\u007f-\\u009f]+$"
+      "pattern": "^https://[^/@?#\\s\\u0000-\\u001f\\u007f-\\u009f]+([/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f]*)?$"
     },
     "relPath": {
       "type": "string",
@@ -35,7 +35,7 @@
     "plainArg": {
       "type": "string",
       "maxLength": 4096,
-      "pattern": "^[^\\u0000]*$",
+      "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$",
       "not": { "pattern": "\\$\\{secret\\." }
     },
     "envName": {
@@ -186,7 +186,8 @@
     "code": {
       "type": "object",
       "additionalProperties": false,
-      "dependentRequired": { "memory_mb": ["wasm"] },
+      "if": { "properties": { "memory_mb": { "exclusiveMinimum": 0 } }, "required": ["memory_mb"] },
+      "then": { "required": ["wasm"] },
       "description": "Plugin program files, relative to the plugin folder.",
       "properties": {
         "wasm": {
@@ -227,7 +228,7 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["name", "description"],
+        "required": ["name"],
         "properties": {
           "name": {
             "type": "string",
@@ -445,7 +446,8 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["token", "client_id"],
-      "dependentRequired": { "port": ["authorize"] },
+      "if": { "properties": { "port": { "exclusiveMinimum": 0 } }, "required": ["port"] },
+      "then": { "required": ["authorize"] },
       "oneOf": [
         { "required": ["authorize"], "not": { "required": ["device"] } },
         { "required": ["device"], "not": { "required": ["authorize"] } }
@@ -459,7 +461,7 @@
         "scopes": {
           "type": "array",
           "maxItems": 64,
-          "items": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "^[^\\s]+$" }
+          "items": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "^[^\\s\\u0000-\\u001f\\u007f-\\u009f]+$" }
         },
         "port": {
           "type": "integer",
@@ -526,7 +528,7 @@
             "type": "string",
             "format": "uri",
             "maxLength": 2048,
-            "pattern": "^(https://|http://(localhost|127\\.[0-9.]+|\\[::1\\])(:[0-9]+)?(/|$))[^@\\s\\u0000-\\u001f\\u007f-\\u009f]*$"
+            "pattern": "^(https://[^/@?#\\s\\u0000-\\u001f\\u007f-\\u009f]+([/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f]*)?|http://(localhost|127\\.[0-9.]+|\\[::1\\])(:[0-9]+)?([/?#][^\\s\\u0000-\\u001f\\u007f-\\u009f]*)?)$"
           },
           "type": { "enum": ["http", "sse"] },
           "headers": {

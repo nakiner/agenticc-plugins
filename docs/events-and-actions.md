@@ -20,7 +20,7 @@ Rules:
 - Actions belong to the work of the event that emitted them and go to the window, terminal or shell that started it. For `settings` and `changes.updated` (which no window started), panels and threads update wherever they are shown.
 - Async actions (`http`, `login`, `store.get`) accept an optional `"with"` field containing any JSON up to **64 KiB**. The answering event returns it unchanged. Use `with` instead of in-memory variables.
 - Work ends when the plugin has handled its last event and no async answer is pending, or when it emits `{"do": "done", ...}`.
-- The user can cancel work at any time. agenticc also stops work after **10 minutes** or after **64 `http` actions**.
+- The user can cancel work at any time. agenticc also stops work after **10 minutes**, **64 `http` actions**, or **256 events**.
 - Only one event of a plugin runs at a time. Events from another piece of work may run between two events of the first.
 - One event may emit at most **100 actions** and **4 MiB** of JSON in total.
 

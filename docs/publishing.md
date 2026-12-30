@@ -64,7 +64,7 @@ Symlinks, hidden files, invalid paths, and names differing only in case are refu
 ## Versions and immutability
 
 - `plugin.json` must have `"api": 2`, `"name"` matching the folder (`^[a-z0-9][a-z0-9-]{0,63}$`), and `"version"` matching `^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$` (for example `1.0.0` or `1.2.0-beta.1`).
-- **Published versions never change.** `tools/publish` computes a `content` SHA-256 digest of all packable plugin files (plus non-test `*.go` files in `store.json`'s `build` directory, excluding `plugin.wasm`).
+- **Published versions never change.** `tools/publish` computes a `content` SHA-256 digest of all packable plugin files (plus all regular non-`*_test.go` files in `store.json`'s `build` directory, excluding `plugin.wasm`).
 - If `version` matches the current published version in `index.json` and `content` changed, `tools/publish` fails and asks you to raise `version`.
 - Reusing any earlier version from `versions` is also refused.
 
@@ -73,10 +73,12 @@ Symlinks, hidden files, invalid paths, and names differing only in case are refu
 `.github/workflows/publish.yml` runs two jobs:
 
 1. **`check`** (on every pull request and push to `main`):
+   - On pull requests, fails if `index.json` differs from the base branch.
    - `go vet ./... && go test ./...`
+   - `go run ./tools/check`
    - `go run ./tools/publish -repo "$GITHUB_REPOSITORY"`
 2. **`publish`** (on push to `main` after `check` passes):
-   - Runs `go run ./tools/publish -repo "$GITHUB_REPOSITORY"` to build new archives into `dist/` and update `index.json`.
+   - Runs `go run ./tools/check` and `go run ./tools/publish -repo "$GITHUB_REPOSITORY" -commit "$GITHUB_SHA"` to build new archives into `dist/` and update `index.json`.
    - Uploads every `dist/<name>-v<version>.tar.gz` to a GitHub release tagged `<name>-v<version>` **first** (so `index.json` never references a missing archive).
    - Commits and pushes the updated `index.json`.
 

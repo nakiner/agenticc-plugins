@@ -8,18 +8,22 @@
   "properties": {
     "category": {
       "type": "string",
+      "maxLength": 64,
       "description": "Store category label (for example, Search, Review, Agents, or Examples)."
     },
     "author": {
       "type": "string",
+      "maxLength": 120,
       "description": "Author name shown in the store."
     },
     "needs": {
       "type": "string",
+      "maxLength": 200,
       "description": "Short note on external software or API keys the plugin requires."
     },
     "changes": {
       "type": "string",
+      "maxLength": 1000,
       "description": "Release notes for the current version."
     },
     "build": {
@@ -28,7 +32,8 @@
     },
     "platforms": {
       "type": "array",
-      "items": { "type": "string" },
+      "maxItems": 8,
+      "items": { "type": "string", "enum": ["darwin", "linux", "windows"] },
       "description": "Supported platforms, if limited (for example, linux, darwin, windows)."
     }
   }
