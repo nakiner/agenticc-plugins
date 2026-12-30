@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -24,6 +25,10 @@ func TestManifestRules(t *testing.T) {
 		{"valid mcp url with secret", `{"api":2,"name":"demo","version":"1.0.0","settings":[{"key":"k","label":"K","kind":"secret"}],"mcp":[{"name":"s","url":"http://127.0.0.1:8080/mcp","type":"sse","headers":{"X-Key":"${secret.k}"}}]}`, true},
 		{"valid hook with matcher and if", `{"api":2,"name":"demo","version":"1.0.0","hooks":[{"event":"PreToolUse","matcher":"shell|read_file","if":"tool == \"shell\" && args.command contains \"rm\"","command":"echo 1"}]}`, true},
 		{"valid visible_when", `{"api":2,"name":"demo","version":"1.0.0","code":{"js":"main.js"},"settings":[{"key":"mode","label":"Mode","kind":"choice","options":["a","b"],"default":"a"},{"key":"sub","label":"Sub","kind":"text","visible_when":{"key":"mode","values":["b"]}}]}`, true},
+
+		{"env twice on Windows, one value", `{"api":2,"name":"demo","version":"1.0.0","mcp":[{"name":"s","command":"x","env":{"Mode":"a","MODE":"a"}}]}`, true},
+		{"env twice on Windows, two values", `{"api":2,"name":"demo","version":"1.0.0","mcp":[{"name":"s","command":"x","env":{"Mode":"a","MODE":"b"}}]}`, false},
+		{"connection passes a folder agenticc sets", `{"api":2,"name":"demo","version":"1.0.0","connections":[{"id":"a","title":"A","command":"x","pass_env":["LocalAppData"]}]}`, false},
 
 		// API, JSON structure, unknown fields, duplicates, case sensitivity
 		{"missing api", `{"name":"demo","version":"1.0.0","code":{"js":"main.js"}}`, false},
@@ -153,6 +158,11 @@ func TestCheckDirNamesTheFault(t *testing.T) {
 		{"platform named twice", "store.json", `{"category":"Examples","author":"A","changes":"First version.","platforms":["linux","linux"]}`, "is there twice"},
 		{"folders that differ in case", "Skills/other.md", "x", "only in case"},
 		{"agent with a comment", "agents/helper.md", strings.Replace(agent, "---\nHelp", "# why: so\ntools: [inspect, \"edit\"]\nmax_turns: 5\neffort: of-tomorrow\n---\nHelp", 1), ""},
+		{"agent with a comment after a number", "agents/helper.md", strings.Replace(agent, "---\nHelp", "max_turns: 5 # few\n---\nHelp", 1), "max_turns must be a whole number"},
+		{"agent with a quote in quotes", "agents/helper.md", strings.Replace(agent, "helper", "'''helper'''", 1), `name "'helper'" must be`},
+		{"agent with too many tools", "agents/helper.md", strings.Replace(agent, "---\nHelp", "tools: [a"+strings.Repeat(", a", 128)+"]\n---\nHelp", 1), "tools must be a list"},
+		{"agent with too long a tool", "agents/helper.md", strings.Replace(agent, "---\nHelp", "tools: ["+strings.Repeat("a", 257)+"]\n---\nHelp", 1), "tools must be a list"},
+		{"skill with a zero byte", "skills/write/SKILL.md", "---\nname: write\n---\n\x00", "UTF-8"},
 		{"agent with turns below 0", "agents/helper.md", strings.Replace(agent, "---\nHelp", "max_turns: -5\n---\nHelp", 1), "max_turns must be"},
 		{"agent with a tool in no list", "agents/helper.md", strings.Replace(agent, "---\nHelp", "tools: inspect\n---\nHelp", 1), "tools must be a list"},
 		{"agent with a header that is not closed", "agents/helper.md", strings.Replace(agent, "---\nHelp", "---extra\nHelp", 1), "must begin with a header"},
@@ -244,10 +254,12 @@ func TestTryRefusesWhatAgenticcRefuses(t *testing.T) {
 		`on("open", () => emit({do: "http", url: "https://a.example/"}))`:                            `no permission for a.example`,
 		`on("open", async () => { await null; throw new Error("late"); })`:                           `late`,
 		`on("open", () => { for (let i = 0; i < 101; i++) emit({do: "progress"}); })`:                `more than 100 actions`,
+		`on("open", () => emit({do: "changes.threads", view: "chat", base: "main"}))`:                `base: is for the view branch`,
+		`on("open", () => { emit({do: "progress"}); emit({do: "nope"}); })`:                          `nothing of this answer is shown or sent: progress, nope`,
 		`on("open", () => { console.error("a"); emit({do: "progress", share: 0.5, text: "Half"}) })`: ``,
 	} {
 		dir := t.TempDir()
-		mustWrite(t, filepath.Join(dir, "plugin.json"), `{"api":2,"name":"demo","version":"1.0.0","code":{"js":"main.js"},"ui":[{"place":"panel","id":"p","label":"P"}]}`)
+		mustWrite(t, filepath.Join(dir, "plugin.json"), `{"api":2,"name":"demo","version":"1.0.0","code":{"js":"main.js"},"permissions":["changes"],"ui":[{"place":"panel","id":"p","label":"P"}]}`)
 		mustWrite(t, filepath.Join(dir, "main.js"), script)
 		out, err := exec.Command(node, "../try.mjs", dir, `{"event":"open","panel":"p"}`).CombinedOutput()
 		if (err == nil) != (want == "") || !strings.Contains(string(out), want) {
@@ -272,6 +284,11 @@ func TestTryKnowsSecretsAndBase64(t *testing.T) {
 		`{url: "http://a.example/", body: "${secret.tok}"}`:                                 `only over https`,
 		`{url: "https://a.example/", body: "${secret.other}"}`:                              `names no setting of kind secret`,
 		`{url: "https://a.example/", headers: {A: "${secret.login}"}}`:                      `needs auth`,
+		`{url: "https://a.example/", headers: {A: 1}}`:                                      `headers.A: must be a text`,
+		`{url: "https://a.example/", body: "", body_base64: "YQ=="}`:                        `body_base64: is in place of body`,
+		`{url: "https://a.example/" + Uint8Array.fromBase64("a")}`:                          `SyntaxError`,
+		`{url: "https://a.example/" + Uint8Array.fromBase64("YQ=")}`:                        `SyntaxError`,
+		`{url: "https://a.example/" + Uint8Array.fromBase64("", {alphabet: "x"})}`:          `TypeError`,
 		`{url: "https://b.example/" + Uint8Array.fromBase64("iVBO").toBase64()}`:            ``,
 	} {
 		mustWrite(t, filepath.Join(dir, "main.js"), `on("open", () => emit({do: "http", ...`+action+`}))`)
@@ -279,6 +296,80 @@ func TestTryKnowsSecretsAndBase64(t *testing.T) {
 		if (err == nil) != (want == "") || !strings.Contains(string(out), want) {
 			t.Errorf("%s: %v\n%s", action, err, out)
 		}
+	}
+}
+
+// A promise that is rejected in a later event ends nothing.
+func TestTryTellsOfALateRejection(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("needs node")
+	}
+	dir := t.TempDir()
+	mustWrite(t, filepath.Join(dir, "plugin.json"), `{"api":2,"name":"demo","version":"1.0.0","code":{"js":"main.js"}}`)
+	mustWrite(t, filepath.Join(dir, "main.js"), `let fail; on("open", () => new Promise((_, no) => { fail = no; })); on("click", () => { fail(new Error("late")); emit({do: "done"}); });`)
+	out, err := exec.Command(node, "../try.mjs", dir, `{"event":"open"}`, `{"event":"click"}`).CombinedOutput()
+	if err != nil || !strings.Contains(string(out), "lost: ") || !strings.Contains(string(out), `{"do":"done"}`) {
+		t.Errorf("%v\n%s", err, out)
+	}
+}
+
+// A review too long for one chat.send goes in parts. The texts grow in the script, for no
+// argument of a program may be that long.
+func TestAReviewGoesInParts(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("needs node")
+	}
+	dir := t.TempDir()
+	for _, file := range []string{"plugin.json", "main.js"} {
+		raw, err := os.ReadFile("../../plugins/local-review/" + file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if file == "main.js" {
+			raw = append([]byte(`on("store.value", e => { for (const key in e.values) if (key.endsWith("/text")) e.values[key] = "x".repeat(60000); });`), raw...)
+		}
+		mustWrite(t, filepath.Join(dir, file), string(raw))
+	}
+	const note = `{"state":"open","at":"2026-01-01T00:00:00Z","view":"chat","place":{"file":"a.go","side":"new","start":1,"end":1,"lines":["a"]}}`
+	out, err := exec.Command(node, "../try.mjs", dir, `{"event":"store.value","workspace":"w","chat":"c","with":{"then":"submit"},"values":{"w/c/a":`+note+`,"w/c/a/text":"","w/c/b":`+note+`,"w/c/b/text":""}}`).CombinedOutput()
+	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
+	if err != nil || len(lines[0]) > 256<<10 || strings.Count(lines[1], `"sent"`) != 1 || lines[len(lines)-1] != `{"do":"done","text":"1 comment handed to the chat; 1 more did not fit into one message, so submit again"}` {
+		t.Errorf("%v\n%.300s\n%s", err, out, lines[len(lines)-1])
+	}
+}
+
+// The patterns of the schema refuse each character that the check calls invisible.
+func TestTheSchemaKnowsWhatCannotBeSeen(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("needs node")
+	}
+	var hidden []rune
+	for r := range rune(0x110000) {
+		if invisible(r) {
+			hidden = append(hidden, r)
+		}
+	}
+	raw, err := json.Marshal(hidden)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(node, "-e", `
+const fs = require("fs"), hidden = new Set(JSON.parse(fs.readFileSync(0)));
+const defs = JSON.parse(fs.readFileSync("../../schema/plugin.schema.json")).$defs;
+for (const [name, before] of [["exactLine", "a"], ["plainArg", "a"], ["relPath", "a"], ["httpsUrl", "https://a.example/"]]) {
+  const pattern = new RegExp(defs[name].pattern, "u");
+  if (!pattern.test(before + "b")) console.log(name, "takes nothing");
+  for (let c = 0; c < 0x110000; c++) {
+    const taken = pattern.test(before + String.fromCodePoint(c) + "b");
+    if (taken && hidden.has(c) || !taken && !hidden.has(c) && ["exactLine", "plainArg"].includes(name)) console.log(name, c.toString(16), taken);
+  }
+}`)
+	cmd.Stdin = strings.NewReader(string(raw))
+	if out, err := cmd.CombinedOutput(); err != nil || len(out) > 0 {
+		t.Errorf("%v\n%.1000s", err, out)
 	}
 }
 
@@ -290,6 +381,9 @@ func TestPluginsOfTheStoreGoOn(t *testing.T) {
 	}
 	const repo = `"repo":{"host":"github.com","path":"a/b","branch":"x"}`
 	const updated = `{"event":"changes.updated","view":"branch","files":[],"threads":[],` + repo + `}`
+	answer := func(step, body string) string {
+		return `{"event":"http.done","status":200,"headers":{},"body":` + strconv.Quote(body) + `,"with":{"kept":1,"id":"q","repo":"a/b","number":1,"base":"main","page":1,"step":"` + step + `"},` + repo + `}`
+	}
 	long := strings.Repeat("Ж", 33<<10)
 	for _, tc := range []struct {
 		plugin, last string
@@ -299,6 +393,18 @@ func TestPluginsOfTheStoreGoOn(t *testing.T) {
 			`{"event":"http.done","status":200,"headers":{},"body":"{\"error\":true}","with":{"step":"forecast","city":"Berlin","action":"show"}}`}},
 		{"weather", `{"do":"done","error":"open-meteo.com knows no city Berlin"}`, []string{
 			`{"event":"http.done","status":200,"headers":{},"body":"null","with":{"step":"place","city":"Berlin","action":"show"}}`}},
+		{"weather", `{"do":"done","error":"open-meteo.com gave an unreadable answer"}`, []string{
+			`{"event":"http.done","status":200,"headers":{},"body":"{\"results\":[null]}","with":{"step":"place","city":"Berlin","action":"show"}}`}},
+		{"weather", `{"do":"done","error":"open-meteo.com gave an unreadable answer"}`, []string{
+			`{"event":"http.done","status":200,"headers":{},"body":"{\"current\":{\"temperature_2m\":\"bad\"},\"daily\":{\"time\":[],\"temperature_2m_min\":[],\"temperature_2m_max\":[],\"precipitation_probability_max\":[]}}","with":{"step":"forecast","city":"Berlin","action":"show"}}`}},
+		{"github-review", `{"do":"done","error":"GitHub sent an unreadable answer; try again later"}`, []string{answer("fork", `[]`)}},
+		{"github-review", `{"do":"done","error":"GitHub sent an unreadable answer; try again later"}`, []string{answer("pulls", `[null]`)}},
+		// A comment on a whole file is never in changes.updated, so its absence says nothing.
+		{"github-review", `{"do":"done","text":"1 comment of pull request 1"}`, []string{updated,
+			answer("pulls", `[{"number":1,"base":{"ref":"main"}}]`), answer("comments", `[{"id":5,"path":"a.go","subject_type":"file"}]`), updated}},
+		// Threads that agenticc forgot are read again.
+		{"github-review", `{"do":"store.get","keys":["w5f1c2a9b3d8e4f01/pull"],"with":{"quiet":true}}`, []string{updated,
+			answer("pulls", `[{"number":1,"base":{"ref":"main"}}]`), answer("comments", `[{"id":5,"path":"a.go","line":1,"side":"RIGHT","diff_hunk":"@@\n+a"}]`), updated}},
 		{"github-review", `{"do":"store.get","keys":["w5f1c2a9b3d8e4f01/pull"],"with":{"quiet":true}}`, []string{updated,
 			`{"event":"http.done","error":"offline","with":{"quiet":true,"kept":1,"id":"q","repo":"a/b","step":"pulls"},` + repo + `}`, updated}},
 		// GitHub is not asked at each change for what it refuses, but again after another token.

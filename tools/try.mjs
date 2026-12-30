@@ -4,7 +4,8 @@
 //
 // Several events may follow each other. Nothing carries the actions out: an answer
 // such as http.done or store.value is one more event you pass. An action that agenticc
-// would refuse for its fields or for a missing permission ends the run with the reason.
+// would refuse for its fields or for a missing permission ends the run with the reason, and
+// none of that answer is printed: agenticc shows and sends nothing of it.
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
@@ -58,7 +59,7 @@ const buttons = (one, at) => each(one.buttons, at + "buttons", "button");
 
 function check({do: name, ...rest}) {
   if (name === "end") throw new Error("is for a module; the answer of a script ends when its handlers have returned");
-  if (name === "text") throw new Error("is for a module with speech");
+  if (name === "text") throw new Error("is only the answer of a module with speech to a recording");
   if (!Object.hasOwn(actions, name)) throw new Error("there is no such action");
   only(rest, actions[name], name);
   const granted = manifest.permissions ?? [];
@@ -78,8 +79,13 @@ function check({do: name, ...rest}) {
     each(one.notes, at + "notes", "note");
     buttons(one, at);
   });
+  if (rest.base && rest.view !== "branch") throw new Error("base: is for the view branch");
   if (name === "http") {
-    if (rest.body && rest.body_base64) throw new Error("body_base64: is in place of body; give one of them");
+    if (rest.headers && (typeof rest.headers !== "object" || Array.isArray(rest.headers))) throw new Error("headers: must be an object");
+    for (const [header, value] of Object.entries(rest.headers ?? {})) {
+      if (typeof value !== "string") throw new Error(`headers.${header}: must be a text`);
+    }
+    if ("body" in rest && "body_base64" in rest) throw new Error("body_base64: is in place of body; give one of them");
     const secrets = text => [...String(text ?? "").matchAll(/\$\{secret\.([^}]*)\}/g)].map(use => use[1]);
     if (secrets(rest.url).length) throw new Error("url: a secret goes into a header or the body, never into the address");
     if (secrets(rest.body).includes("login")) throw new Error("body: the login goes into a header, never into the body");
@@ -110,7 +116,6 @@ const world = vm.createContext({
     const text = JSON.stringify(action);
     if (text === undefined) throw new TypeError("emit value is not JSON-serializable");
     if (answer.push(JSON.parse(text)) > 100) throw new RangeError("more than 100 actions for one event");
-    console.log(text);
   },
   console: {log, debug: log, info: log, warn: log, error: log},
 });
@@ -119,11 +124,14 @@ vm.runInContext("delete globalThis.Intl; delete globalThis.WebAssembly", world);
 // A script has these; Node.js has them from version 25 on. It runs in the script's world.
 function base64(decode, encode) {
   if (Uint8Array.fromBase64) return;
-  const letters = {base64: /^[A-Za-z0-9+/\s]*(=\s*){0,2}$/, base64url: /^[\w\s-]*(=\s*){0,2}$/};
+  const letters = {base64: /^[A-Za-z0-9+/]*={0,2}$/, base64url: /^[\w-]*={0,2}$/};
   const add = (object, name, value) => Object.defineProperty(object, name, {value, writable: true, configurable: true});
   add(Uint8Array, "fromBase64", (text, {alphabet = "base64"} = {}) => {
     if (typeof text !== "string") throw new TypeError("fromBase64: expected a string");
-    if (!letters[alphabet].test(text)) throw new SyntaxError("fromBase64: not " + alphabet);
+    if (!Object.hasOwn(letters, alphabet)) throw new TypeError("fromBase64: alphabet must be base64 or base64url");
+    const bare = text.replace(/[\t\n\f\r ]/g, ""), padded = bare.endsWith("=");
+    // Four letters are three bytes. = fills up the last four, or is left out; one letter alone is no byte.
+    if (!letters[alphabet].test(bare) || bare.replace(/=+$/, "").length % 4 === 1 || padded && bare.length % 4) throw new SyntaxError("fromBase64: not " + alphabet);
     return new Uint8Array(decode(text));
   });
   add(Uint8Array.prototype, "toBase64", function ({alphabet = "base64", omitPadding = false} = {}) {
@@ -132,10 +140,12 @@ function base64(decode, encode) {
   });
 }
 vm.runInContext(`(${base64})`, world)(text => Buffer.from(text, "base64"), bytes => Buffer.from(bytes).toString("base64"));
-process.on("unhandledRejection", error => console.error("lost: a promise nobody waits for failed, and agenticc does not tell of it:", error));
+const lost = error => console.error("lost: agenticc does not tell of a promise that nobody waits for, or that fails only in a later event:", error);
+process.on("unhandledRejection", lost);
 
 function stop(error) {
   console.error("agenticc would stop here:", error?.stack ?? error);
+  if (answer.length) console.error("nothing of this answer is shown or sent:", answer.map(action => action?.do).join(", "));
   process.exit(1);
 }
 
@@ -152,12 +162,15 @@ for (const line of lines) {
   const named = handlers.filter(h => h.type === event.event);
   const always = handlers.filter(h => !h.type);
   answer = [];
+  let over = false;
   try {
-    const promises = named.concat(always).map(h => h.run(event));
+    const promises = named.concat(always).map(h => Promise.resolve(h.run(event)));
+    for (const promise of promises) promise.catch(error => over && lost(error));
     await Promise.race([Promise.all(promises), new Promise(setImmediate)]); // the script's own promises have finished by then
   } catch (error) {
     stop(error);
   }
+  over = true;
   for (const action of answer) {
     try {
       check(action);
@@ -165,4 +178,5 @@ for (const line of lines) {
       stop(`${action?.do}: ${error.message}`);
     }
   }
+  for (const action of answer) console.log(JSON.stringify(action));
 }

@@ -12,7 +12,11 @@ import (
 	"unicode/utf8"
 )
 
-const textLimit = 64 << 10
+const (
+	textLimit = 64 << 10
+	maxNames  = 128 // in a list of tools
+	maxName   = 256
+)
 
 var (
 	agentKeys     = []string{"name", "description", "tools", "disallowed_tools", "model", "effort", "permission_mode", "max_turns"}
@@ -40,7 +44,7 @@ func checkText(dir, kind, name string) []string {
 	if kind != "skill" && len(raw) > textLimit {
 		probs = append(probs, fmt.Sprintf("larger than %d bytes (%d)", textLimit, len(raw)))
 	}
-	if kind != "skill" && (!utf8.Valid(raw) || bytes.ContainsRune(raw, 0)) {
+	if !utf8.Valid(raw) || bytes.ContainsRune(raw, 0) {
 		probs = append(probs, "must be a text in UTF-8")
 	}
 	for i := range probs {
@@ -95,14 +99,14 @@ func agentHeader(text, name string) []string {
 			probs = append(probs, fmt.Sprintf("header: %s is not one of %s", key, strings.Join(agentKeys, ", ")))
 		case key == "tools" || key == "disallowed_tools":
 			if !literalList(value) {
-				probs = append(probs, fmt.Sprintf("header: %s must be a list of whole names, such as [inspect, edit]", key))
+				probs = append(probs, fmt.Sprintf("header: %s must be a list of whole names, such as [inspect, edit]: at most %d, each of up to %d bytes", key, maxNames, maxName))
+			}
+		case key == "max_turns":
+			if n, err := strconv.ParseUint(value, 10, 31); err != nil || strconv.FormatUint(n, 10) != value || n == 0 {
+				probs = append(probs, "header: max_turns must be a whole number above 0, with nothing after it")
 			}
 		case !ok:
 			probs = append(probs, fmt.Sprintf("header: %s must be a plain text, or in quotes if it has one of []{}&*!|> or #", key))
-		case key == "max_turns":
-			if n, err := strconv.ParseUint(value, 10, 31); err != nil || strconv.FormatUint(n, 10) != value || n == 0 {
-				probs = append(probs, "header: max_turns must be a whole number above 0")
-			}
 		case key == "model" && (len(plain) > 256 || strings.ContainsAny(plain, " \t\r\n")):
 			probs = append(probs, "header: model must be one word of at most 256 bytes")
 		}
@@ -129,9 +133,12 @@ func literal(value string) (text string, ok bool) {
 	case strings.HasPrefix(value, `"`):
 		return text, json.Unmarshal([]byte(value), &text) == nil
 	case strings.HasPrefix(value, "'"):
-		return strings.ReplaceAll(strings.Trim(value, "'"), "''", "'"), len(value) > 1 && strings.HasSuffix(value, "'")
+		if len(value) < 2 || !strings.HasSuffix(value, "'") {
+			return "", false
+		}
+		return strings.ReplaceAll(value[1:len(value)-1], "''", "'"), true
 	}
-	return value, !strings.ContainsAny(value, "\t[]{}&*!|>") && !strings.Contains(value, " #")
+	return value, !strings.ContainsAny(value, "\r\t[]{}&*!|>") && !strings.Contains(value, " #")
 }
 
 func literalList(value string) bool {
@@ -140,10 +147,11 @@ func literalList(value string) bool {
 	if strings.TrimSpace(inside) == "" {
 		return open && closed
 	}
-	for item := range strings.SplitSeq(inside, ",") {
-		if name, ok := literal(strings.TrimSpace(item)); !ok || name == "" || strings.ContainsAny(name, " /\\\r\n\t*") {
+	items := strings.Split(inside, ",")
+	for _, item := range items {
+		if name, ok := literal(strings.TrimSpace(item)); !ok || name == "" || len(name) > maxName || strings.ContainsAny(name, " /\\\r\n\t*") {
 			return false
 		}
 	}
-	return open && closed
+	return open && closed && len(items) <= maxNames
 }

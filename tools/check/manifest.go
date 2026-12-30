@@ -59,7 +59,7 @@ var (
 		"PostToolUseFailure", "PermissionRequest", "PreCompact", "PostCompact",
 		"Stop", "SubagentStart", "SubagentStop", "Notification",
 	}
-	setForAgent      = []string{"HOME", "USERPROFILE", "TMPDIR", "TEMP", "TMP", "BROWSER"}
+	setForAgent      = []string{"HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "TMPDIR", "TEMP", "TMP", "BROWSER"}
 	withheldEnvExact = []string{
 		"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY",
 		"AWS_BEARER_TOKEN_BEDROCK", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN",
@@ -305,8 +305,14 @@ func (c *checker) process(field, filled, cmd string, args []string, env map[stri
 	for i, a := range args {
 		value(fmt.Sprintf("%s.args[%d]", field, i), a)
 	}
+	written := map[string]string{} // as it was first, by its name on Windows
 	for _, k := range slices.Sorted(maps.Keys(env)) {
 		c.name(field+".env", k, envNameRE, "the name of an environment variable")
+		if first, twice := written[strings.ToUpper(k)]; !twice {
+			written[strings.ToUpper(k)] = k
+		} else if env[first] != env[k] {
+			c.fail(field+".env."+k, "is the same variable as %s on Windows, with another value", first)
+		}
 		value(field+".env."+k, env[k])
 		if slices.ContainsFunc(passEnv, func(passed string) bool { return strings.EqualFold(passed, k) }) {
 			c.fail(field+".env."+k, "is in pass_env too: keep it in pass_env to pass the person's own value, or in env to give one")
