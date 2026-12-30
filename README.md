@@ -14,6 +14,7 @@ Plugins in this repository use `"api": 2` in `plugin.json`.
 | Plugin | What it does |
 | --- | --- |
 | [local-review](plugins/local-review/) | Comments on lines of the changes, sent to the agent as one review |
+| [github-review](plugins/github-review/) | The comments of a GitHub pull request at their lines, and your answers back |
 | [web-search-brave](plugins/web-search-brave/), [web-search-exa](plugins/web-search-exa/) | Web search with your own key |
 | [cua-driver](plugins/cua-driver/) | Sees the screen and uses the mouse and keyboard |
 | [muse-code](plugins/muse-code/) | Muse Code as a connection |

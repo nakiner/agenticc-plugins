@@ -72,7 +72,7 @@ Each `diff.threads` action replaces all threads previously shown by this plugin 
 
 | Field | Rules and limits |
 | --- | --- |
-| `view` | `workspace` (working tree), `chat` (what this chat changed), or `branch` (branch against another). Today the desktop app draws `workspace` and `chat`; `branch` is not shown yet. |
+| `view` | `workspace` (working tree), `chat` (what this chat changed), or `branch` (branch against another). `branch` is offered once a plugin showed threads there; its new side is the committed lines. `github-review` opens it. |
 | `base` | Optional base branch name (for example `"main"`). Allowed only when `view` is `branch`. |
 | `count` | Optional non-negative badge number shown on the plugin's first button in `changes`. Omitted or `0` shows no badge. |
 | `threads` | Up to **500** threads. |

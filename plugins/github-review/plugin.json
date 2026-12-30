@@ -1,0 +1,27 @@
+{
+  "api": 2,
+  "name": "github-review",
+  "version": "1.0.0",
+  "title": "GitHub review",
+  "about": "Shows the comments of a pull request on its lines and sends your answers back.",
+  "code": {"js": "main.js"},
+  "permissions": ["kv", "changes", "net:api.github.com"],
+  "auth": {
+    "device": "https://github.com/login/device/code",
+    "token": "https://github.com/login/oauth/access_token",
+    "client_id": "<PLACEHOLDER: the client ID of a registered GitHub app, see README.md>",
+    "scopes": ["repo"]
+  },
+  "settings": [
+    {"key": "token", "label": "Access token", "kind": "secret",
+     "about": "Works instead of signing in. Make one at github.com: Settings, Developer settings, Fine-grained tokens, with \"Pull requests: Read and write\" for the repository. It is used while you are not signed in."}
+  ],
+  "actions": [
+    {"name": "refresh", "about": "Read the comments of this branch's pull request", "args": [
+      {"name": "number", "kind": "integer", "optional": true}]},
+    {"name": "reply", "about": "Answer a comment; refresh lists their ids in a terminal", "args": [
+      {"name": "comment", "kind": "text"}, {"name": "text", "kind": "text"}]},
+    {"name": "login", "about": "Sign in to GitHub"}
+  ],
+  "ui": [{"place": "changes", "id": "refresh", "label": "Read from GitHub", "icon": "refresh", "action": "refresh"}]
+}

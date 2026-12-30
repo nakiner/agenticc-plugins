@@ -33,6 +33,7 @@ on("store.value", e => {
     if (!key.endsWith("/text")) notes.push({key, id: key.slice(prefix.length), text: e.values[key + "/text"], ...value});
   }
   notes.sort((a, b) => a.at < b.at ? -1 : 1);
+  const branch = notes.some(n => n.view === "branch"); // also if its last one goes now
   const fresh = notes.filter(n => n.state === "open" && !n.sent);
   const keep = n => { const {key, id, text, ...entry} = n; changed[key] = entry; };
 
@@ -69,7 +70,7 @@ on("store.value", e => {
     }
   }
   if (Object.keys(changed).length) emit({do: "store.set", values: changed});
-  show(notes);
+  show(notes, branch);
   if (ask.then === "submit") emit({do: "done", text: fresh.length === 1 ? "1 comment sent" : fresh.length + " comments sent"});
 });
 
@@ -82,11 +83,12 @@ function written(n) {
   return file + ":" + start + (end > start ? "-" + end : "") + about + "\n" + code.join("\n") + "\n" + n.text;
 }
 
-// A line of the new side is the same in both views; an old side belongs to its view.
-function show(notes) {
+// A line of the new side is the same in the folder and the chat; an old side belongs to its
+// view, and so does a line of the branch, whose commits may be older than the folder.
+function show(notes, branch) {
   const count = notes.filter(n => n.state === "open" && !n.sent).length;
-  for (const view of ["workspace", "chat"]) {
-    emit({do: "diff.threads", view, count, threads: notes.filter(n => n.place.side === "new" || n.view === view).slice(-500).map(n => ({
+  for (const view of ["workspace", "chat", ...(branch ? ["branch"] : [])]) {
+    emit({do: "diff.threads", view, count, threads: notes.filter(n => n.view === view || n.place.side === "new" && view !== "branch").slice(-500).map(n => ({
       id: n.id, state: n.state, place: n.place,
       notes: [{id: "text", author: "You", text: n.text, at: n.at}, ...(n.sent ? [{author: "Local review", text: "Sent to the agent", at: n.sent}] : [])],
       buttons: [{id: "resolve", label: n.state === "open" ? "Resolve" : "Open again"}, {id: "delete", label: "Delete"}]}))});
