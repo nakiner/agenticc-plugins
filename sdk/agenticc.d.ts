@@ -146,7 +146,7 @@ interface ProgressElement {
   share?: number;
 }
 
-/** Base64-encoded PNG, JPEG, or WebP image (up to 1 MiB). The body_base64 of http.done fits as it is. */
+/** PNG, JPEG, or WebP image in base64: up to 1 MiB of bytes, before base64. The body_base64 of http.done fits as it is. */
 interface ImageElement {
   kind: "image";
   data: string;
@@ -312,16 +312,16 @@ interface ProgressAction {
   share?: number;
 }
 
-interface HttpAction {
+type HttpAction = {
   do: "http";
   url: string;
   method?: string;
   headers?: Record<string, string>;
-  body?: string;
-  /** Bytes in place of body. A secret is not put into them. */
-  body_base64?: string;
   with?: any;
-}
+} & (
+  | { body?: string; body_base64?: undefined }
+  | { body?: undefined; /** Bytes in place of body, never beside it. A secret is not put into them. */ body_base64: string }
+);
 
 interface LoginAction {
   do: "login";
@@ -341,6 +341,7 @@ interface StoreSetAction {
 interface ChangesThreadsAction {
   do: "changes.threads";
   view: DiffView;
+  /** For the view "branch" only. */
   base?: string;
   threads?: Thread[];
   count?: number;

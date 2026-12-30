@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"reflect"
 	"runtime/debug"
 )
 
@@ -116,6 +117,9 @@ func lines(actions []Action) []byte {
 	var out bytes.Buffer
 	for _, action := range actions {
 		if action.Do == "end" { // agenticc takes one, and only as the last line
+			if !reflect.DeepEqual(action, Action{Do: "end"}) {
+				return lines(Fail("end: has no fields; a text or an error goes into done"))
+			}
 			continue
 		}
 		line, err := encode(action)
@@ -253,7 +257,7 @@ type Action struct {
 	ID       string    `json:"id,omitempty"`       // panel
 	Title    string    `json:"title,omitempty"`    // panel
 	Elements []Element `json:"elements,omitempty"` // panel
-	Text     string    `json:"text,omitempty"`     // composer.insert, notify, progress, text, chat.send, done
+	Text     string    `json:"text,omitempty"`     // composer.insert, notify, progress, chat.send, done, and text, which only answers audio
 	Level    string    `json:"level,omitempty"`    // notify: info or error
 	Share    *float64  `json:"share,omitempty"`    // progress: from 0 to 1, such as new(0.4)
 
@@ -261,12 +265,12 @@ type Action struct {
 	URL      string            `json:"url,omitempty"`
 	Headers  map[string]string `json:"headers,omitempty"`
 	Body     string            `json:"body,omitempty"`
-	BodyData []byte            `json:"body_base64,omitempty"` // in place of Body
+	BodyData []byte            `json:"body_base64,omitempty"` // in place of Body, never beside it
 	With     any               `json:"with,omitempty"`        // http, login: comes back with the answer
 	Values   map[string]any    `json:"values,omitempty"`      // store.set: nil deletes a key
 
 	View    string   `json:"view,omitempty"` // changes.threads, and so are the next three
-	Base    string   `json:"base,omitempty"`
+	Base    string   `json:"base,omitempty"` // for the view branch only
 	Threads []Thread `json:"threads,omitempty"`
 	Count   int      `json:"count,omitempty"`
 
@@ -291,7 +295,7 @@ type Element struct {
 	Options     []string `json:"options,omitempty"`     // choice
 
 	Share *float64 `json:"share,omitempty"` // progress: from 0 to 1
-	Data  []byte   `json:"data,omitempty"`  // image: a PNG, JPEG or WebP
+	Data  []byte   `json:"data,omitempty"`  // image: a PNG, JPEG or WebP of up to 1 MiB
 	Alt   string   `json:"alt,omitempty"`   // image: required
 
 	Icon  string `json:"icon,omitempty"`  // button

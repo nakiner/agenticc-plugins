@@ -51,23 +51,26 @@ func TestWhatGoesWrongIsAnswered(t *testing.T) {
 			if e.Event == "open" {
 				panic("no panel")
 			}
+			if e.Event == "click" {
+				return []Action{{Do: "end", Error: "lost"}}
+			}
 			return []Action{{Do: "end"}, {Do: "done", Text: "ok"}, {Do: "end"}}
 		},
 		Tool: func(Call) Reply { panic("no tool") },
 	}
-	const in = `{"event": "command"} {"event": "open"} {"event": "http.done", "status": "bad"} {"tool": "t"} {"tool": "t", "kv": 1} {"event": "command"}`
+	const in = `{"event": "command"} {"event": "open"} {"event": "http.done", "status": "bad"} {"tool": "t"} {"tool": "t", "kv": 1} {"event": "click"} {"event": "command"}`
 	const ok = `{"do":"done","text":"ok"}` + "\n" + `{"do":"end"}` + "\n"
 	var out strings.Builder
 	if err := m.Serve(strings.NewReader(in), &out); err != nil {
 		t.Fatal(err)
 	}
 	got := out.String()
-	for _, want := range []string{`{"do":"done","error":"panic: no panel"}`, `"error":"the event cannot be read: `, `"error":"panic: no tool"`, `"error":"the call cannot be read: `} {
+	for _, want := range []string{`{"do":"done","error":"panic: no panel"}`, `"error":"end: has no fields; `, `"error":"the event cannot be read: `, `"error":"panic: no tool"`, `"error":"the call cannot be read: `} {
 		if !strings.Contains(got, want) {
 			t.Errorf("no %s", want)
 		}
 	}
-	if !strings.HasPrefix(got, ok) || !strings.HasSuffix(got, ok) || strings.Count(got, `{"do":"end"}`) != 4 {
+	if !strings.HasPrefix(got, ok) || !strings.HasSuffix(got, ok) || strings.Count(got, `{"do":"end"}`) != 5 {
 		t.Errorf("got %s", got)
 	}
 }
