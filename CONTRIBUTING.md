@@ -59,7 +59,7 @@ GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflag
 
 Then test on every surface your plugin supports:
 
-- **Desktop app:** open **Settings → Tools → Library → Import plugin folder…** (or restart/reopen after copying), switch the plugin on, check its settings, panels, buttons and Changes threads.
+- **Desktop app:** open **Settings → Plugins → Plugins**, choose the folder with **Folder…** at the end of the page (or copy it as above), switch the plugin on, check its settings, panels, buttons and Changes threads.
 - **Terminal chat:** run `/plugins` to verify it is listed and enabled, `/<name>` to open its panel, `/<name> <action>` for commands, and `/config` for settings.
 - **Shell:**
   ```sh

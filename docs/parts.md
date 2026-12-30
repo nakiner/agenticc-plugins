@@ -123,7 +123,7 @@ Up to **64** command hooks. A hook runs a shell command when a session event occ
 | Field | Rules |
 | --- | --- |
 | `event` | Required. One of: `SessionStart`, `SessionEnd`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `PermissionRequest`, `PreCompact`, `PostCompact`, `Stop`, `SubagentStart`, `SubagentStop`, `Notification`. |
-| `matcher` | For tool events: a tool name, `\|`-separated names (`write_file\|edit_file`), `*` or empty for all tools, or a full-name regular expression (`mcp__.*`). Must match at least one known tool. |
+| `matcher` | For tool events: a tool name, `\|`-separated names (`write_file\|edit_file`), `*` or empty for all tools, or a full-name regular expression (`mcp__.*`). Must match at least one known tool. The model reads with `inspect` and writes with `edit`; hooks see the steps these take, such as `read_file`, `write_file` and `edit_file`. |
 | `type` | Absent or `"command"`. |
 | `command` | Required, up to 4,096 bytes, no control characters, no `${secret.*}`. Run with `sh -c <command>` (on Windows, requires `sh` on `PATH`, such as Git Bash or MSYS2). |
 | `if` | Optional condition over `tool`, `event`, `prompt`, `args.<name>` using `==`, `!=`, `contains`, `matches` (regex), `&&` (tighter) and `\|\|` (no parentheses). |
