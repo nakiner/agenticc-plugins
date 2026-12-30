@@ -68,7 +68,6 @@ Format of `SKILL.md`:
 name: release-notes
 description: Write release notes from commits since the last tag.
 tags: [release, changelog]
-pinned: false
 ---
 
 1. List commits since the last tag.
@@ -77,7 +76,7 @@ pinned: false
 
 - The header starts and ends with `---` and uses simple `key: value` lines (plain or quoted strings, `[a, b]` lists, `true`/`false`); nested YAML is not supported.
 - `name` (required) and `description` (shown up front in the model's catalog; body is loaded on demand).
-- Optional `tags` (`[a, b]`) and `pinned` (`true` keeps the skill in the catalog for every task).
+- Optional `tags` (`[a, b]`). `pinned` has no effect: agenticc pins no skill of a plugin.
 
 ## `commands`
 
@@ -102,17 +101,18 @@ max_turns: 15
 Review the changes carefully. Report only concrete bugs and missing tests.
 ```
 
-Header rules (strict: one `key: value` per line, no indentation, no duplicate or unknown keys, lists as `[a, b]`):
+Header rules (strict: closed by a line that is only `---`; one `key: value` per line, no indentation, no duplicate or unknown keys; lists as `[a, b]`; a text with one of `[]{}&*!|>` or ` #` in quotes; a line that begins with `#` is a comment):
 
 | Field | Rules |
 | --- | --- |
 | `name` | Required. Lower-case letters, digits, `-`, `_`, ≤ 64 characters; must match the file name. Built-in names (`reader`, `verifier`, `worker`, `sidekick`, `reviewer`, `pair-sidekick`, `pair-reviewer`) are reserved. |
-| `description` | Required, up to 1,024 characters. Read by the model to decide when to delegate. |
+| `description` | Required, up to 1,024 bytes. Read by the model to decide when to delegate. |
 | `tools` | Optional allow-list (for example `[inspect, edit, exec]`). |
 | `disallowed_tools` | Optional deny-list. |
-| `model`, `effort` | Optional model and effort override. |
+| `model` | Optional model override, one word. |
+| `effort` | Optional effort override. agenticc 0.9.7 knows `auto`, `instant`, `low`, `medium`, `high`, `xhigh` and `max`. |
 | `permission_mode` | `inherit` (default), `plan` or `review` (can only narrow permissions). |
-| `max_turns` | Optional maximum model rounds. |
+| `max_turns` | Optional maximum model rounds, a whole number above 0. |
 
 Plugin agents **cannot** use `memory`.
 
@@ -137,10 +137,10 @@ Up to **64** command hooks. A hook runs a shell command when a session event occ
 | Field | Rules |
 | --- | --- |
 | `event` | Required. One of: `SessionStart`, `SessionEnd`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `PermissionRequest`, `PreCompact`, `PostCompact`, `Stop`, `SubagentStart`, `SubagentStop`, `Notification`. |
-| `matcher` | For tool events: a tool name, `\|`-separated names (`write_file\|edit_file`), `*` or empty for all tools, or a full-name regular expression (`mcp__.*`). Must match at least one known tool. The model reads with `inspect` and writes with `edit`; hooks see the steps these take, such as `read_file`, `write_file` and `edit_file`. |
+| `matcher` | For tool events: a tool name, `\|`-separated names (`write_file\|edit_file`), `*` or empty for all tools, or a full-name regular expression (`mcp__.*`). Must match at least one tool agenticc has, or one of `mcp__…` or `plugin__…`. The model reads with `inspect` and writes with `edit`; hooks see the steps these take, such as `read_file`, `write_file` and `edit_file`. |
 | `type` | Absent or `"command"`. |
 | `command` | Required, up to 4,096 bytes, no control characters, no `${secret.*}`. Run with `sh -c <command>` (on Windows, requires `sh` on `PATH`, such as Git Bash or MSYS2). |
-| `if` | Optional condition over `tool`, `event`, `prompt`, `args.<name>` using `==`, `!=`, `contains`, `matches` (regex), `&&` (tighter) and `\|\|` (no parentheses). |
+| `if` | Optional condition over `tool`, `event`, `prompt`, `args.<name>` using `==`, `!=`, `contains`, `matches` (regex), `&&` (tighter) and `\|\|` (no parentheses). Spaces stand around an operator: `tool == "shell"`. |
 | `timeout_ms` | Optional non-negative integer (default 10 minutes; `SessionEnd` defaults to 1.5 s and is capped at 3 s). |
 | `async` | Optional boolean; `true` runs in the background (at most 8 at once) and never blocks. |
 

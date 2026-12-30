@@ -6,6 +6,14 @@
 const prefixOf = e => e.workspace + "/" + (e.chat ? e.chat + "/" : ""); // a shell has no chat: it sees those of all
 const load = (e, then) => emit({do: "store.get", prefix: prefixOf(e), with: then});
 const quoted = 20; // lines of the code in the message
+const long = {do: "done", error: "a comment holds up to 64 KiB of text; shorten it"};
+
+// agenticc shows no longer one, and none beside it: such a text must not get into the store.
+function tooLong(text) {
+  let bytes = 0; // in UTF-8; a pair of surrogates has 4
+  if (text.length <= 65536) for (const c of text) bytes += c < "\x80" ? 1 : c < "\u0800" ? 2 : c.length + 2;
+  return text.length > 65536 || bytes > 65536;
+}
 
 on("changes.updated", e => load(e, {then: "move", to: Object.fromEntries(e.threads.map(t => [t.id, [t.place.start, t.place.end, t.found]]))}));
 on("changes.comment", e => e.thread ? edit(e, e.thread, e.text) : add(e, e.place, e.text));
@@ -18,6 +26,7 @@ on("command", e => {
 
 function add(e, place, text) {
   if (!e.chat) return emit({do: "done", error: "a comment belongs to a chat; write it there"});
+  if (tooLong(text)) return emit(long);
   const at = new Date().toISOString(), id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
   emit({do: "store.set", values: {[prefixOf(e) + id]: {state: "open", at, view: e.view || "workspace", place}, [prefixOf(e) + id + "/text"]: text}});
   load(e, {then: "show"});
@@ -25,6 +34,7 @@ function add(e, place, text) {
 
 // The text is written at once; store.value takes it back if there is no such comment.
 function edit(e, id, text) {
+  if (tooLong(text)) return emit(long);
   emit({do: "store.set", values: {[prefixOf(e) + id + "/text"]: text}});
   load(e, {then: "edited", id});
 }

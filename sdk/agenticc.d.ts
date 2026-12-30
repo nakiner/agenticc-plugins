@@ -7,34 +7,9 @@
 type Surface = "window" | "web" | "terminal" | "shell";
 
 type Icon =
-  | "activity"
-  | "archive"
-  | "branch"
-  | "chat"
-  | "check"
-  | "clock"
-  | "code"
-  | "copy"
-  | "diff"
-  | "file"
-  | "folder"
-  | "info"
-  | "key"
-  | "microphone"
-  | "monitor"
-  | "moon"
-  | "palette"
-  | "pencil"
-  | "phone"
-  | "plug"
-  | "refresh"
-  | "search"
-  | "settings"
-  | "shield"
-  | "sparkles"
-  | "sun"
-  | "terminal"
-  | "warning";
+  | "activity" | "archive" | "branch" | "chat" | "check" | "clock" | "code" | "copy" | "diff" | "file"
+  | "folder" | "info" | "key" | "microphone" | "monitor" | "moon" | "palette" | "pencil" | "phone" | "plug"
+  | "refresh" | "search" | "settings" | "shield" | "sparkles" | "sun" | "terminal" | "warning";
 
 type ButtonStyle = "plain" | "main" | "danger";
 type DiffView = "workspace" | "chat" | "branch";
@@ -258,40 +233,12 @@ interface StoreValueEvent extends BaseEvent {
   with?: any;
 }
 
-interface HttpDoneSuccessEvent extends BaseEvent {
-  event: "http.done";
-  status: number;
-  /** Names are in lower case. */
-  headers: Record<string, string>;
-  body: string;
-  body_base64?: undefined;
-  error?: undefined;
-  with?: any;
-}
-
-/** The answer is not a text in UTF-8: a picture, a sound, a page in another encoding. */
-interface HttpDoneBytesEvent extends BaseEvent {
-  event: "http.done";
-  status: number;
-  headers: Record<string, string>;
-  body?: undefined;
-  /** The bytes; Uint8Array.fromBase64 decodes them. */
-  body_base64: string;
-  error?: undefined;
-  with?: any;
-}
-
-interface HttpDoneErrorEvent extends BaseEvent {
-  event: "http.done";
-  error: string;
-  status?: undefined;
-  headers?: undefined;
-  body?: undefined;
-  body_base64?: undefined;
-  with?: any;
-}
-
-type HttpDoneEvent = HttpDoneSuccessEvent | HttpDoneBytesEvent | HttpDoneErrorEvent;
+/** The answer to http: a text in UTF-8, bytes that are no such text, or no answer. */
+type HttpDoneEvent = BaseEvent & { event: "http.done"; with?: any } & (
+  | { status: number; /** Names are in lower case. */ headers: Record<string, string>; body: string; body_base64?: undefined; error?: undefined }
+  | { status: number; headers: Record<string, string>; body?: undefined; /** Uint8Array.fromBase64 decodes it. */ body_base64: string; error?: undefined }
+  | { error: string; status?: undefined; headers?: undefined; body?: undefined; body_base64?: undefined }
+);
 
 interface LoginDoneEvent extends BaseEvent {
   event: "login.done";

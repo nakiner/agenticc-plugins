@@ -139,8 +139,35 @@ func TestAnEarlierVersionStaysWhereItRan(t *testing.T) {
 	if old := now.Versions[0]; old.Version != "1.9.0" || old.SHA256 != first.SHA256 || old.Source != first.Source || old.API != 2 || old.Agenticc != "" || !slices.Equal(old.Platforms, systems) {
 		t.Errorf("the earlier version: %+v", old)
 	}
+	// The platforms of a published version stay, in any order.
+	write("1.10.0", `"agenticc": "0.9.7", `, `, "platforms": ["darwin"]`)
+	if still, err := list(); err == nil || !strings.Contains(err.Error(), "raise the version") || !slices.Equal(still.Platforms, []string{"linux"}) {
+		t.Errorf("%v: %v", err, still.Platforms)
+	}
 	write("1.9.1", "", "")
 	if _, err := list(); err == nil || !strings.Contains(err.Error(), "1.9.1 is not above the published 1.10.0") {
 		t.Error(err)
+	}
+}
+
+// What agenticc would refuse of an archive is not packed.
+func TestPackHoldsTheLimits(t *testing.T) {
+	for file, tc := range map[string]struct {
+		size int64
+		want string
+	}{
+		"data/a.txt":         {1, ""},
+		"plugin.wasm":        {maxModule + 1, "plugin.wasm has"},
+		"data/big":           {maxUnpacked + 1, "more than the"},
+		"data/.hidden/a.txt": {1, "not hidden"},
+	} {
+		path := filepath.Join(t.TempDir(), file)
+		if err := errors.Join(os.MkdirAll(filepath.Dir(path), 0o755), os.WriteFile(path, nil, 0o644), os.Truncate(path, tc.size)); err != nil {
+			t.Fatal(err)
+		}
+		_, err := pack(strings.TrimSuffix(path, string(filepath.Separator)+filepath.FromSlash(file)))
+		if (err == nil) != (tc.want == "") || err != nil && !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: %v", file, err)
+		}
 	}
 }

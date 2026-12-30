@@ -80,8 +80,20 @@ function check({do: name, ...rest}) {
   });
   if (name === "http") {
     if (rest.body && rest.body_base64) throw new Error("body_base64: is in place of body; give one of them");
-    const host = new URL(rest.url).hostname.replace(/^\[|\]$/g, "");
-    if (!granted.includes("http") && !granted.some(p => p.toLowerCase() === "net:" + host)) throw new Error(`the plugin has no permission for ${host}`);
+    const secrets = text => [...String(text ?? "").matchAll(/\$\{secret\.([^}]*)\}/g)].map(use => use[1]);
+    if (secrets(rest.url).length) throw new Error("url: a secret goes into a header or the body, never into the address");
+    if (secrets(rest.body).includes("login")) throw new Error("body: the login goes into a header, never into the body");
+    const used = [rest.body, ...Object.values(rest.headers ?? {})].flatMap(secrets);
+    if (!URL.canParse(rest.url) || !new URL(rest.url).hostname) throw new Error("url: is not an address with a host");
+    const {hostname, protocol} = new URL(rest.url), host = hostname.replace(/^\[|\]$/g, "");
+    const named = granted.some(p => p.toLowerCase() === "net:" + host);
+    if (used.length && !named) throw new Error(`a secret goes only to a host of a net:<host> permission, and there is none for ${host}`);
+    if (used.length && protocol !== "https:") throw new Error("url: a secret goes only over https");
+    if (!named && !granted.includes("http")) throw new Error(`the plugin has no permission for ${host}`);
+    for (const key of used) {
+      if (key === "login" && !manifest.auth) throw new Error("${secret.login} needs auth in plugin.json");
+      if (key !== "login" && !(manifest.settings ?? []).some(s => s.kind === "secret" && s.key === key)) throw new Error(`\${secret.${key}} names no setting of kind secret`);
+    }
   }
 }
 
@@ -103,6 +115,23 @@ const world = vm.createContext({
   console: {log, debug: log, info: log, warn: log, error: log},
 });
 vm.runInContext("delete globalThis.Intl; delete globalThis.WebAssembly", world);
+
+// A script has these; Node.js has them from version 25 on. It runs in the script's world.
+function base64(decode, encode) {
+  if (Uint8Array.fromBase64) return;
+  const letters = {base64: /^[A-Za-z0-9+/\s]*(=\s*){0,2}$/, base64url: /^[\w\s-]*(=\s*){0,2}$/};
+  const add = (object, name, value) => Object.defineProperty(object, name, {value, writable: true, configurable: true});
+  add(Uint8Array, "fromBase64", (text, {alphabet = "base64"} = {}) => {
+    if (typeof text !== "string") throw new TypeError("fromBase64: expected a string");
+    if (!letters[alphabet].test(text)) throw new SyntaxError("fromBase64: not " + alphabet);
+    return new Uint8Array(decode(text));
+  });
+  add(Uint8Array.prototype, "toBase64", function ({alphabet = "base64", omitPadding = false} = {}) {
+    const text = alphabet === "base64" ? encode(this) : encode(this).replaceAll("+", "-").replaceAll("/", "_");
+    return omitPadding ? text.replaceAll("=", "") : text;
+  });
+}
+vm.runInContext(`(${base64})`, world)(text => Buffer.from(text, "base64"), bytes => Buffer.from(bytes).toString("base64"));
 process.on("unhandledRejection", error => console.error("lost: a promise nobody waits for failed, and agenticc does not tell of it:", error));
 
 function stop(error) {

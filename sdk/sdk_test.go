@@ -43,3 +43,31 @@ func TestEveryAnswerToAnEventEnds(t *testing.T) {
 		t.Error("a request of no kind was answered")
 	}
 }
+
+// An answer has one end, whatever the plugin's code does and whatever comes in.
+func TestWhatGoesWrongIsAnswered(t *testing.T) {
+	m := Module{
+		Event: func(e Event) []Action {
+			if e.Event == "open" {
+				panic("no panel")
+			}
+			return []Action{{Do: "end"}, {Do: "done", Text: "ok"}, {Do: "end"}}
+		},
+		Tool: func(Call) Reply { panic("no tool") },
+	}
+	const in = `{"event": "command"} {"event": "open"} {"event": "http.done", "status": "bad"} {"tool": "t"} {"tool": "t", "kv": 1} {"event": "command"}`
+	const ok = `{"do":"done","text":"ok"}` + "\n" + `{"do":"end"}` + "\n"
+	var out strings.Builder
+	if err := m.Serve(strings.NewReader(in), &out); err != nil {
+		t.Fatal(err)
+	}
+	got := out.String()
+	for _, want := range []string{`{"do":"done","error":"panic: no panel"}`, `"error":"the event cannot be read: `, `"error":"panic: no tool"`, `"error":"the call cannot be read: `} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %s", want)
+		}
+	}
+	if !strings.HasPrefix(got, ok) || !strings.HasSuffix(got, ok) || strings.Count(got, `{"do":"end"}`) != 4 {
+		t.Errorf("got %s", got)
+	}
+}

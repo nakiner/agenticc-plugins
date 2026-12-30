@@ -30,6 +30,8 @@ A plugin with `code` and at least one `net:<host>` permission can declare `"auth
 | `scopes` | string[] | no | Up to 64 scopes; each is 1–200 characters without whitespace or control characters. |
 | `port` | integer | no | Redirect port for `authorize`, `1024`–`65535`. Default `0` picks any free port. Not allowed with `device`. |
 
+An address in a private network needs a `net:<host>` permission for its host. With `device`, the page for the code has to be on the host of `device`: one on another host is not opened, and `error` in `login.done` names both.
+
 Until your app is registered with the service, write a placeholder in angle brackets as `client_id`, such as `"<register an app>"`: the login then says that this is missing, and asks nobody.
 
 There is **no `client_secret` field**: plugins are public, so services that require a client secret cannot use `auth`.

@@ -7,8 +7,8 @@ Types for every event and action: `sdk/agenticc.d.ts` for a script, `sdk/sdk.go`
 ## How code runs
 
 - **JavaScript (`code.js`):** registers handlers with `on(...)` and replies with `emit(...)`. See [javascript.md](javascript.md).
-- **WebAssembly (`code.wasm`) without a script:** started fresh for each event, reads one JSON line from stdin, writes one JSON action per line to stdout, **ends every answer with the line `{"do": "end"}`**, an empty one too, and exits. It does not receive `start`, `stop` or `settings`. With the `kv` permission, the event includes `"kv"` with the whole store. Limits: `code.memory_mb`, 30 s per event, 100 actions and 4 MiB stdout per event.
-- **WebAssembly (`code.wasm`) with `speech`:** stays running in one process across events; reads one line, writes action lines, and ends each answer with `{"do": "end"}`. See [speech-and-files.md](speech-and-files.md).
+- **WebAssembly (`code.wasm`) without a script:** started fresh for each event, reads one JSON line from stdin, writes one JSON action per line to stdout, **ends every answer with the line `{"do": "end"}`**, an empty one too, and exits. Without that line the answer counts as cut and is refused, and so is anything after it. The module does not receive `start`, `stop` or `settings`: it holds nothing between events, and each one has the present settings. With the `kv` permission, the event includes `"kv"` with the whole store. Limits: `code.memory_mb` and 30 s per event.
+- **WebAssembly (`code.wasm`) with `speech`:** answers in the same form, but stays running in one process across events. See [speech-and-files.md](speech-and-files.md).
 - **WebAssembly (`code.wasm`) `tools`:** uses the tool call protocol instead of events. See [tools-and-wasm.md](tools-and-wasm.md).
 
 ### `end` and `done`
@@ -27,7 +27,7 @@ The next start gets `http.done` and says the result:
 {"do": "end"}
 ```
 
-`sdk/sdk.go` writes `end` for you. A script never emits it: its answer ends when its handlers have returned.
+`sdk/sdk.go` writes `end` for you, also when your code panics. A script never emits it: its answer ends when its handlers have returned.
 
 ## One piece of work
 
@@ -92,24 +92,6 @@ Every event carries these fields:
 | `changes.updated` | `view`, `files` (`[{path, status}]`), `threads` (`[{id, place, found}]`) | Diff view opened or changed. See [changes.md](changes.md). |
 | `changes.comment` | `view`, `text`, plus either `place` (new) or `thread` (reply) or `thread` + `note` (edit) | User submitted a comment in Changes. See [changes.md](changes.md). |
 
-### Example event lines
-
-Every one has `agenticc` too; it is left out here.
-
-```json
-{"event": "open", "surface": "window", "locale": "en", "workspace": "w5f1c2a9b3d8e4f01", "chat": "main", "settings": {"city": "Berlin"}, "panel": "today"}
-{"event": "click", "surface": "window", "locale": "en", "workspace": "w5f1c2a9b3d8e4f01", "chat": "main", "settings": {"city": "Berlin"}, "panel": "today", "id": "show", "values": {"city": "Paris"}}
-{"event": "click", "surface": "window", "locale": "en", "workspace": "w5f1c2a9b3d8e4f01", "chat": "main", "settings": {}, "thread": "t1", "id": "resolve"}
-{"event": "command", "surface": "shell", "locale": "en", "workspace": "w5f1c2a9b3d8e4f01", "settings": {"city": "Berlin"}, "action": "show", "args": {"city": "Paris"}}
-{"event": "settings", "surface": "window", "locale": "en", "workspace": "w5f1c2a9b3d8e4f01", "chat": "main", "settings": {"city": "Rome"}, "changed": ["city"]}
-{"event": "store.value", "surface": "window", "locale": "en", "workspace": "w5f1c2a9b3d8e4f01", "chat": "main", "settings": {}, "values": {"k1": 1}, "with": {"step": "load"}}
-{"event": "http.done", "surface": "window", "locale": "en", "workspace": "w5f1c2a9b3d8e4f01", "chat": "main", "settings": {}, "status": 200, "headers": {"content-type": "application/json"}, "body": "{\"ok\":true}", "with": {"step": "fetch"}}
-{"event": "http.done", "surface": "window", "locale": "en", "workspace": "w5f1c2a9b3d8e4f01", "chat": "main", "settings": {}, "status": 200, "headers": {"content-type": "image/png"}, "body_base64": "iVBORw0…", "with": {"step": "picture"}}
-{"event": "http.done", "surface": "window", "locale": "en", "workspace": "w5f1c2a9b3d8e4f01", "chat": "main", "settings": {}, "error": "the host did not answer within 30s", "with": {"step": "fetch"}}
-{"event": "login.done", "surface": "window", "locale": "en", "workspace": "w5f1c2a9b3d8e4f01", "chat": "main", "settings": {}, "signed_in": true, "with": {"step": "signin"}}
-{"event": "audio", "surface": "window", "locale": "en", "workspace": "w5f1c2a9b3d8e4f01", "chat": "main", "settings": {}, "file": "/in/1/audio.wav", "seconds": 4.2, "language": "auto"}
-```
-
 ## Every action
 
 **An action has only the fields of its row, and an element of a panel only those of its kind** ([panels.md](panels.md)). Another one ends the work with an error that names it:
@@ -130,26 +112,6 @@ Every one has `agenticc` too; it is left out here.
 | `chat.send` | `text` (1 B–256 KiB) | `chat.send` | Sends one message to the current chat's agent. Only once per work begun by a person's `click` or `command` in a chat. Nothing answers it: whether the message went to the agent or was removed from the queue, the plugin is not told. |
 | `done` | `text`, `data` (any JSON), or `error` | *(none)* | Ends the work immediately. In `shell`, `text` goes to stdout (or `data` with `--json`); in chat, `text` is shown. `error` fails the work (shell exits `1`). |
 | `end` | *(none)* | *(module only)* | The last line of a module's answer to one event. |
-
-### Example action lines
-
-```json
-{"do": "panel", "id": "today", "title": "Berlin", "elements": [{"kind": "text", "text": "**12 °C**"}]}
-{"do": "composer.insert", "text": "It is 12 °C in Berlin."}
-{"do": "notify", "text": "Saved.", "level": "info"}
-{"do": "progress", "text": "Loading…", "share": 0.5}
-{"do": "http", "method": "POST", "url": "https://api.example.org/notes", "headers": {"Authorization": "Bearer ${secret.token}", "Content-Type": "application/json"}, "body": "{\"title\":\"Hi\"}", "with": {"step": "create"}}
-{"do": "http", "method": "PUT", "url": "https://api.example.org/icon", "headers": {"Content-Type": "image/png"}, "body_base64": "iVBORw0…"}
-{"do": "login", "with": {"then": "retry"}}
-{"do": "store.get", "keys": ["last"], "prefix": "w5f1c/", "with": {"step": "load"}}
-{"do": "store.set", "values": {"w5f1c/n1": {"ok": true}, "w5f1c/old": null}}
-{"do": "text", "text": "Hello world"}
-{"do": "changes.threads", "view": "workspace", "count": 1, "threads": [{"id": "t1", "state": "open", "notes": [{"author": "You", "text": "Check this"}]}]}
-{"do": "chat.send", "text": "Please fix the null check in main.go:12."}
-{"do": "done", "text": "3 items found", "data": {"count": 3}}
-{"do": "done", "error": "City not found"}
-{"do": "end"}
-```
 
 ## HTTP rules and redirects
 

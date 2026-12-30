@@ -10,7 +10,7 @@ See [templates/module-go](../templates/module-go/) for a small Go module with a 
 
 ## Building a module
 
-Any language that compiles to `wasip1` works. In Go (standard library only):
+Any language that compiles to `wasip1` works. In Go (in this repository with the standard library and its `sdk` only):
 
 ```sh
 GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w" -o plugins/<name>/plugin.wasm ./src/<module>
@@ -123,6 +123,7 @@ The response `body` is truncated at **1 MiB**.
 | `need_http` calls per tool call | 16 |
 | `need_llm` calls per tool call | 16 |
 | `need_http` response body | 1 MiB (truncated) |
+| `log` and `notify` together per tool call | 1,000 lines and 256 KiB |
 
 If a mutating `need_http` request (anything other than `GET`, `HEAD`, `OPTIONS`) was sent and a later phase fails, agenticc marks the outcome as unknown and does not automatically retry the call.
 
@@ -130,12 +131,8 @@ If a mutating `need_http` request (anything other than `GET`, `HEAD`, `OPTIONS`)
 
 If a plugin has `code.wasm` and no `code.js`, agenticc sends events (`open`, `click`, `command`, etc.) to the module:
 
-- One fresh instance per event (except `speech` modules; see [speech-and-files.md](speech-and-files.md)).
-- Reads one JSON event line from stdin (with `"kv"` populated if `kv` permission is granted).
-- Writes one JSON action per line to stdout, then the line `{"do": "end"}`, then exits. Without that last line the answer counts as cut and is refused. After `end` nothing may follow.
-- Does not get `start`, `stop` and `settings`: it holds nothing between events, and each one has the present settings.
+- What it reads, writes and how it ends: [events-and-actions.md](events-and-actions.md#how-code-runs).
 - `store.get` is not for a module: what is stored is in `kv`. It writes with `store.set`.
-- Limits: `code.memory_mb`, **30 s** per event, **4 MiB** stdout per event, **100** actions per event.
 
 ```sh
 $ echo '{"event": "command", "action": "echo", "args": {"text": "hi"}}' | go run ./templates/module-go

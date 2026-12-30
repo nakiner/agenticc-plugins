@@ -5,13 +5,16 @@ const api = "https://api.github.com/repos/";
 const maxPages = 10, maxThreads = 500, maxNotes = 100; // the newest are shown
 const maxNote = 21000, maxAll = 1300000;               // characters of up to 3 bytes: agenticc takes 64 KiB and 4 MiB
 const pages = {};         // the comments of a reading that is under way, by its id
-const looked = new Set(); // what was read since the script was loaded, so that it is not read at each change
+const looked = new Set(); // what was read since the script was loaded, so that it is not read at each change:
+                          // only after a failure that may pass, a login or another token
 
 on("command", e => {
   if (e.action === "login") emit({do: "login"});
   else if (e.action === "refresh") look(e, {number: e.args.number});
   else answer(e.args.comment, e.args.text, e);
 });
+on("settings", () => looked.clear());
+on("login.done", () => looked.clear());
 on("login.done", e => emit(e.error ? {do: "done", error: e.error + "; an access token in the plugin's settings works without signing in"}
   : {do: "done", text: "Signed in to GitHub. Read the comments with: /github-review refresh"}));
 on("changes.comment", e => e.thread ? answer(e.thread, e.text, e)
@@ -62,13 +65,18 @@ const read = (e, ask) => request(e, `${ask.repo}/pulls/${ask.number}/comments?so
 
 on("http.done", e => {
   const ask = e.with;
+  if (e.error || e.status >= 500) looked.delete(chatOf(e));
   if (ask.step === "sent" && (e.error || e.status >= 500)) return stop(ask, "GitHub did not say whether it has your answer; read the comments again before you send it once more");
   const sentence = wrong(e, ask.repo);
   if (sentence) stop(ask, sentence);
   else if (ask.step === "sent") look(e, {said: "Your answer is on GitHub."});
   else {
     let data;
-    try { data = JSON.parse(e.body); } catch { return stop(ask, "GitHub sent an unreadable answer; try again later"); }
+    try { data = JSON.parse(e.body); } catch { /* it is none */ }
+    if (ask.step === "fork" ? !data : !Array.isArray(data)) {
+      looked.delete(chatOf(e));
+      return stop(ask, "GitHub sent an unreadable answer; try again later");
+    }
     steps[ask.step](e, ask, data);
   }
 });

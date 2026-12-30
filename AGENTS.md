@@ -18,7 +18,7 @@ This repository is the public plugin store for agenticc (`https://github.com/nak
 3. Write `plugin.json` (with `"agenticc": "0.9.7"`, see [docs/manifest.md](docs/manifest.md#when-to-write-agenticc)), code/data, `store.json`, `icon.png` (256×256 PNG, ≤ 256 KiB) and `README.md`.
 4. Add Go tests in `src/<module>/` if writing a WASM module. Tests of a script stay outside `plugins/<name>/`.
 5. Try a script with `node tools/try.mjs plugins/<name> '<event>'` and a module with `echo '<request>' | go run ./src/<module>`. Then test locally in agenticc (copy into a temporary `AGENTICC_HOME` profile and run `agenticc plugin run --profile <p> <name> ...`).
-6. Run every check below, then remove generated files (`dist/`, `index.json`, built `plugin.wasm`).
+6. Run every check below, then remove generated files (`dist/`, `index.json`, and a `plugin.wasm` you built yourself).
 
 ## Commands to check
 
@@ -30,7 +30,7 @@ go test ./...
 go run ./tools/publish
 ```
 
-Each time after `go run ./tools/publish`, delete `dist/` and revert/remove `index.json` (and any built `plugins/<name>/plugin.wasm` when `store.json` has `"build"`).
+Each time after `go run ./tools/publish`, delete `dist/` and revert/remove `index.json`.
 
 ## Hard rules
 

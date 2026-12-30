@@ -41,7 +41,7 @@ var (
 	fileNameRE   = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
 	digestRE     = regexp.MustCompile(`^[0-9a-f]{64}$`)
 	secretUseRE  = regexp.MustCompile(`\$\{secret\.([^}]*)\}`)
-	plainMatchRE = regexp.MustCompile(`^[A-Za-z0-9_*| -]+$`)
+	plainMatchRE = regexp.MustCompile(`^(\*|[A-Za-z0-9_-]*)$`)
 
 	allowedPerms = []string{"kv", "log", "notify", "llm", "http", "microphone", "changes", "chat.send"}
 	settingKinds = []string{"bool", "choice", "integer", "number", "text", "list", "secret"}
@@ -847,44 +847,36 @@ func (m manifest) checkHooks(c *checker) {
 	}
 }
 
+// checkHookMatcher reads only the form. Which tools there are changes with agenticc: a name
+// that is none passes here, and agenticc refuses it.
 func checkHookMatcher(m string) error {
 	m = strings.TrimSpace(m)
-	if m == "" || m == "*" {
-		return nil
-	}
-	if plainMatchRE.MatchString(m) {
-		for alt := range strings.SplitSeq(m, "|") {
-			if strings.TrimSpace(alt) == "" {
-				return errors.New("empty alternative in matcher")
-			}
+	empty := false
+	for name := range strings.SplitSeq(m, "|") {
+		name = strings.TrimSpace(name)
+		if !plainMatchRE.MatchString(name) {
+			_, err := regexp.Compile("^(?:" + m + ")$")
+			return err
 		}
-		return nil
+		empty = empty || name == ""
 	}
-	_, err := regexp.Compile("^(?:" + m + ")$")
-	return err
+	if empty && m != "" {
+		return errors.New("empty alternative in matcher")
+	}
+	return nil
 }
 
 func checkHookCondition(expr string) error {
 	for _, orPart := range splitOutsideQuotes(expr, "||") {
 		for _, clause := range splitOutsideQuotes(orPart, "&&") {
-			clause = strings.TrimSpace(clause)
-			i := strings.IndexAny(clause, " \t=!")
-			if i <= 0 {
-				return errors.New("invalid hook condition")
-			}
-			field, rest := clause[:i], strings.TrimSpace(clause[i:])
-			if !slices.Contains([]string{"tool", "event", "prompt"}, field) && !(strings.HasPrefix(field, "args.") && len(field) > 5) {
+			field, rest, spaced := strings.Cut(strings.TrimSpace(clause), " ")
+			op, val, _ := strings.Cut(strings.TrimSpace(rest), " ")
+			val = strings.TrimSpace(val)
+			switch {
+			case !spaced || val == "" || !slices.Contains([]string{"==", "!=", "contains", "matches"}, op):
+				return errors.New(`must be <field> <operator> <value> with spaces between them, such as tool == "shell"; an operator is ==, !=, contains or matches`)
+			case !slices.Contains([]string{"tool", "event", "prompt"}, field) && (!strings.HasPrefix(field, "args.") || field == "args."):
 				return fmt.Errorf("unknown condition field %q", field)
-			}
-			op, val := "", ""
-			for _, cand := range []string{"==", "!=", "contains", "matches"} {
-				if after, ok := strings.CutPrefix(rest, cand); ok && (cand[0] == '=' || cand[0] == '!' || after == "" || unicode.IsSpace(rune(after[0]))) {
-					op, val = cand, strings.TrimSpace(after)
-					break
-				}
-			}
-			if op == "" || val == "" {
-				return errors.New("invalid hook condition")
 			}
 			if val[0] == '"' || val[0] == '\'' {
 				if len(val) < 2 || val[len(val)-1] != val[0] {

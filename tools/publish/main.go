@@ -108,6 +108,15 @@ var (
 
 const contract = 2 // the api of plugin.json
 
+// What agenticc takes of an archive. tools/check looks at the folder before the module of
+// "build" is there, so what is packed is measured here.
+const (
+	maxFiles    = 256
+	maxModule   = 32 << 20
+	maxUnpacked = 64 << 20
+	maxArchive  = 40 << 20
+)
+
 func main() {
 	log.SetFlags(0)
 	flag.Parse()
@@ -189,8 +198,11 @@ func plugin(dir string, before entry) (entry, error) {
 		if before.Content != content {
 			return entry{}, fmt.Errorf("version %s is published already and its files changed: raise the version (or revert index.json, if only your own trial run listed it)", man.Version)
 		}
-		e.release, e.Versions = before.release, earlier(before.Versions, before.Platforms, store.Platforms)
-		e.API, e.Agenticc, e.Platforms = man.API, man.Agenticc, store.Platforms
+		if !slices.Equal(slices.Sorted(slices.Values(before.Platforms)), slices.Sorted(slices.Values(store.Platforms))) {
+			return entry{}, fmt.Errorf("version %s is published already with the platforms %q, and store.json has %q: raise the version", man.Version, before.Platforms, store.Platforms)
+		}
+		e.release, e.Versions = before.release, earlier(before.Versions, before.Platforms, before.Platforms)
+		e.API, e.Agenticc = man.API, man.Agenticc
 		return e, nil
 	}
 	if before.Version != "" && !newer(man.Version, before.Version) {
@@ -200,7 +212,9 @@ func plugin(dir string, before entry) (entry, error) {
 		if !filepath.IsLocal(store.Build) {
 			return entry{}, errors.New("store.json: build has to be a folder of this repository")
 		}
-		cmd := exec.Command("go", "build", "-trimpath", "-buildvcs=false", "-ldflags=-s -w", "-o", filepath.Join(dir, "plugin.wasm"), "./"+store.Build)
+		module := filepath.Join(dir, "plugin.wasm")
+		defer os.Remove(module)
+		cmd := exec.Command("go", "build", "-trimpath", "-buildvcs=false", "-ldflags=-s -w", "-o", module, "./"+store.Build)
 		cmd.Env = append(os.Environ(), "GOOS=wasip1", "GOARCH=wasm", "CGO_ENABLED=0")
 		if out, err := cmd.CombinedOutput(); err != nil {
 			return entry{}, fmt.Errorf("build: %w\n%s", err, out)
@@ -325,10 +339,12 @@ func files(dir string) ([]string, error) {
 			return err
 		case d.IsDir() && rel == "screenshots":
 			return fs.SkipDir
-		case d.IsDir() || rel == "store.json" || rel == "icon.png":
+		case rel == "." || rel == "store.json" || rel == "icon.png":
 			return nil
-		case !d.Type().IsRegular() || strings.HasPrefix(d.Name(), "."):
-			return fmt.Errorf("%s: only ordinary files", rel)
+		case !d.IsDir() && !d.Type().IsRegular() || strings.HasPrefix(d.Name(), "."):
+			return fmt.Errorf("%s: only ordinary files that are not hidden", rel)
+		case d.IsDir():
+			return nil
 		}
 		out = append(out, file)
 		return nil
@@ -342,7 +358,7 @@ func digest(dir, build string) (string, error) {
 		return "", err
 	}
 	if build != "" {
-		list = slices.DeleteFunc(list, func(f string) bool { return filepath.Base(f) == "plugin.wasm" })
+		list = slices.DeleteFunc(list, func(f string) bool { return f == filepath.Join(dir, "plugin.wasm") })
 		err := filepath.WalkDir(build, func(file string, d fs.DirEntry, err error) error {
 			if err == nil && d.Type().IsRegular() && !strings.HasSuffix(file, "_test.go") {
 				list = append(list, file)
@@ -408,19 +424,29 @@ func pack(dir string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	if len(list) > maxFiles {
+		return nil, fmt.Errorf("%d files, and agenticc takes %d", len(list), maxFiles)
+	}
 	var out bytes.Buffer
 	zipped := gzip.NewWriter(&out)
 	archive := tar.NewWriter(zipped)
+	unpacked := int64(0)
 	for _, file := range list {
-		raw, err := os.ReadFile(file)
-		if err != nil {
-			return nil, err
-		}
 		info, err := os.Stat(file)
 		if err != nil {
 			return nil, err
 		}
 		rel, _ := filepath.Rel(dir, file)
+		if rel == "plugin.wasm" && info.Size() > maxModule {
+			return nil, fmt.Errorf("plugin.wasm has %d bytes, and agenticc takes %d", info.Size(), maxModule)
+		}
+		if unpacked += info.Size(); unpacked > maxUnpacked {
+			return nil, fmt.Errorf("the files have more than the %d bytes agenticc unpacks", maxUnpacked)
+		}
+		raw, err := os.ReadFile(file)
+		if err != nil {
+			return nil, err
+		}
 		mode := int64(0o644)
 		if info.Mode()&0o111 != 0 {
 			mode = 0o755
@@ -434,6 +460,9 @@ func pack(dir string) ([]byte, error) {
 	}
 	if err := errors.Join(archive.Close(), zipped.Close()); err != nil {
 		return nil, err
+	}
+	if out.Len() > maxArchive {
+		return nil, fmt.Errorf("the archive has %d bytes, and agenticc takes %d", out.Len(), maxArchive)
 	}
 	return out.Bytes(), nil
 }

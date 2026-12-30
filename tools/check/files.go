@@ -13,7 +13,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"unicode"
 )
 
 const (
@@ -23,6 +22,7 @@ const (
 	iconSide   = 256
 	maxFiles   = 256
 	maxEntries = 1024 // with the folders
+	maxUnpack  = 64 << 20
 	maxShots   = 4
 )
 
@@ -57,22 +57,34 @@ func checkDir(dir string) []string {
 	} else if err := json.Unmarshal(raw, &store, json.RejectUnknownMembers(true)); err != nil {
 		probs = append(probs, "store.json: "+formatJSONErr(err))
 	}
-	// agenticc refuses the whole list for one text past these.
+	// agenticc refuses the whole list for one text past these. What plugin.json may have in
+	// its texts is checked with it.
 	for _, field := range []struct {
 		name, text string
 		limit      int
 		optional   bool
-	}{{"category", store.Category, 64, false}, {"author", store.Author, 120, false}, {"needs", store.Needs, 200, true}, {"changes", store.Changes, 1000, false}} {
+		unfit      func(rune) bool
+	}{
+		{"store.json: category", store.Category, 64, false, reorders},
+		{"store.json: author", store.Author, 120, false, reorders},
+		{"store.json: needs", store.Needs, 200, true, reorders},
+		{"store.json: changes", store.Changes, 1000, false, reordersLines},
+		{"plugin.json: title", m.Title, 120, true, nil},
+		{"plugin.json: homepage", m.Homepage, 512, true, nil},
+	} {
 		if !field.optional && strings.TrimSpace(field.text) == "" {
-			probs = append(probs, "store.json: "+field.name+": is missing")
+			probs = append(probs, field.name+": is missing")
 		}
-		if len(field.text) > field.limit || strings.ContainsFunc(strings.ReplaceAll(field.text, "\n", ""), unicode.IsControl) {
-			probs = append(probs, fmt.Sprintf("store.json: %s: up to %d bytes without control characters", field.name, field.limit))
+		if len(field.text) > field.limit {
+			probs = append(probs, fmt.Sprintf("%s: the store takes up to %d bytes, this has %d", field.name, field.limit, len(field.text)))
+		}
+		if field.unfit != nil && strings.ContainsFunc(field.text, field.unfit) {
+			probs = append(probs, field.name+": must have no control characters and none that change the direction of text; only changes may have several lines")
 		}
 	}
-	for _, system := range store.Platforms {
-		if !slices.Contains(systems, system) {
-			probs = append(probs, fmt.Sprintf("store.json: platforms: %q is not one of %s", system, strings.Join(systems, ", ")))
+	for i, system := range store.Platforms {
+		if !slices.Contains(systems, system) || slices.Contains(store.Platforms[:i], system) {
+			probs = append(probs, fmt.Sprintf("store.json: platforms: %q is there twice or not one of %s", system, strings.Join(systems, ", ")))
 		}
 	}
 	if store.Build != "" && !filepath.IsLocal(store.Build) {
@@ -106,7 +118,15 @@ func checkDir(dir string) []string {
 	}
 
 	var files []string
-	entries, folded := 0, map[string]string{}
+	entries, size, folded := 0, int64(0), map[string]string{}
+	// once is for folders too: data/A/x and data/a/y are in one folder on macOS and Windows.
+	once := func(rel string) {
+		key := strings.ToLower(rel)
+		if other, twice := folded[key]; twice {
+			probs = append(probs, fmt.Sprintf("%s: differs from %s only in case", rel, other))
+		}
+		folded[key] = rel
+	}
 	_ = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			probs = append(probs, fmt.Sprintf("%s: %v", path, err))
@@ -121,6 +141,7 @@ func checkDir(dir string) []string {
 			return fs.SkipDir
 		case d.IsDir():
 			entries++
+			once(rel)
 			return nil
 		case rel == "store.json" || rel == "icon.png":
 			return nil
@@ -138,12 +159,15 @@ func checkDir(dir string) []string {
 		} else if !validRelPath(rel) {
 			probs = append(probs, rel+": hidden, or not a name Windows can have")
 		}
-		if other, twice := folded[strings.ToLower(rel)]; twice {
-			probs = append(probs, fmt.Sprintf("%s: differs from %s only in case", rel, other))
+		once(rel)
+		if info, err := d.Info(); err == nil {
+			size += info.Size()
 		}
-		folded[strings.ToLower(rel)] = rel
 		return nil
 	})
+	if size > maxUnpack {
+		probs = append(probs, fmt.Sprintf("archive: unpacks to %d bytes, the limit is %d", size, maxUnpack))
+	}
 	if len(files) > maxFiles || entries > maxEntries {
 		probs = append(probs, fmt.Sprintf("archive: has %d files and %d entries with the folders, the limits are %d and %d", len(files), entries, maxFiles, maxEntries))
 	}

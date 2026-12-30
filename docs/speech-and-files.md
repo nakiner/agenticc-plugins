@@ -48,7 +48,7 @@ Unlike ordinary event modules, a plugin with `speech` keeps its WASM module runn
    {"event": "audio", "surface": "window", "locale": "en", "workspace": "w5f1c2a9b3d8e4f01", "chat": "main", "settings": {}, "file": "/in/1/audio.wav", "seconds": 4.2, "language": "auto"}
    ```
    `language` is a code such as `en`, or `"auto"`, which the dictation button sends.
-3. **Answer:** the module reads the WAV file, closes it, writes one or more action lines (typically `{"do": "text", "text": "..."}`), and finishes with `{"do": "end"}`. It may use `http` and `login` like any module; the answer comes as one more event.
+3. **Answer:** the module reads the WAV file, closes it, writes one or more action lines (typically `{"do": "text", "text": "..."}`), and finishes with `{"do": "end"}`. It may use `http` like any module; the answer comes as one more event. It may not use `login`: that begins only after a `click` or a `command`, or in the plugin's settings.
    - Total output for one event (and any single line) is capped at **4 MiB**.
    - Close `/in/...` before writing `{"do": "end"}`: agenticc deletes the recording right after each event.
    - Do not write anything to stdout after `{"do": "end"}` until the next input line arrives.

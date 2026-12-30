@@ -35,12 +35,14 @@ Required by `tools/publish` (JSON Schema in `schema/`). Not included in the down
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `category` | string | Required. Store category, free text (for example `Review`, `Search`, `Agents`, `Computer use`). |
-| `author` | string | Required. Author name or handle. |
-| `changes` | string | Required. Release notes for this version (copied to `index.json`). |
-| `needs` | string | Optional external requirement shown in the store (for example `A Brave API key`). |
+| `category` | string | Required, one line, up to 64 bytes. Free text (for example `Review`, `Search`, `Agents`, `Computer use`). |
+| `author` | string | Required, one line, up to 120 bytes. Author name or handle. |
+| `changes` | string | Required, up to 1,000 bytes, may have several lines. Release notes for this version. |
+| `needs` | string | Optional, one line, up to 200 bytes. External requirement shown in the store (for example `A Brave API key`). |
 | `platforms` | string[] | Optional list of `darwin`, `linux`, `windows` if **nothing** of the plugin works elsewhere: the store then does not offer it there. If only one MCP server or connection is limited, write `platforms` at that part in `plugin.json` instead. |
 | `build` | string | Optional relative path to a Go package folder (for example `src/web-search`). Built with `GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w" -o plugins/<name>/plugin.wasm ./<build>`. |
+
+The store also takes less of two fields of `plugin.json` than agenticc does: `title` up to 120 **bytes** (60 Cyrillic letters) and `homepage` up to 512. One text past a limit would make agenticc refuse the whole list, so `tools/check` refuses it.
 
 ## Icon and screenshots
 
@@ -66,57 +68,30 @@ Symlinks, hidden files, names that are not valid on Windows (`a?b`, `CON.txt`), 
 - `plugin.json` must have `"api": 2`, `"name"` matching the folder (`^[a-z0-9][a-z0-9-]{0,63}$`), and `"version"` matching `^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$` (for example `1.0.0` or `1.2.0-beta.1`).
 - **Versions are compared as versions:** number by number, so `1.10.0` is later than `1.9.0`; a version with a tag is before the one without it (`1.0.0-beta`, then `1.0.0`); two tags are compared as text, so `beta.10` is before `beta.9`. A new version has to be later than the published one.
 - **Published versions never change.** `tools/publish` computes a `content` SHA-256 digest of all packable plugin files (plus all regular non-`*_test.go` files in `store.json`'s `build` directory, excluding `plugin.wasm`).
-- If `version` matches the current published version in `index.json` and `content` changed, `tools/publish` fails and asks you to raise `version`.
+- If `version` matches the current published version in `index.json` and `content` changed, `tools/publish` fails and asks you to raise `version`. So it does when `platforms` in `store.json` changed.
 - Reusing any earlier version from `versions` is also refused.
 - **A published version stays available.** It moves to `versions` with its archive, digest, `agenticc` and `platforms`, so a version that needs a newer agenticc, or fewer platforms, takes nothing from those who run the one before. `agenticc plugin install <name>@<version>` gets it. Only deleting the plugin's folder takes the plugin with all its versions out of the list.
 - Go files outside the `build` directory that the module imports, such as `sdk/`, count as its source: after a change there the next publishing asks for a new version of every plugin that uses them.
 
 ## What CI does
 
-`.github/workflows/publish.yml` runs two jobs:
-
-1. **`check`** (on every pull request and push to `main`):
-   - On pull requests, fails if `index.json` differs from the base branch.
-   - `go vet ./... && go test ./...`
-   - `go run ./tools/check`
-   - `go run ./tools/publish -repo "$GITHUB_REPOSITORY"`
-2. **`publish`** (on push to `main` after `check` passes):
-   - Runs `go run ./tools/check` and `go run ./tools/publish -repo "$GITHUB_REPOSITORY" -commit "$GITHUB_SHA"` to build new archives into `dist/` and update `index.json`.
-   - Uploads every `dist/<name>-v<version>.tar.gz` to a GitHub release tagged `<name>-v<version>` **first** (so `index.json` never references a missing archive).
-   - Commits and pushes the updated `index.json`.
-
-Do **not** commit `index.json` or `dist/` in a pull request.
+`.github/workflows/publish.yml` runs the checks of [CONTRIBUTING.md](../CONTRIBUTING.md#4-run-the-checks) on every pull request and push, and fails a pull request that changes `index.json`. After a push to `main` it packs the new versions, uploads each archive to a GitHub release `<name>-v<version>`, and then commits `index.json`: the list never names an archive that is not there. Do **not** commit `index.json` or `dist/` yourself.
 
 ## `index.json` format
 
-Top-level object: `{"plugins": [ ... ]}`. agenticc accepts an index up to **1 MiB** and **2,000** entries; one invalid entry rejects the whole index.
+`{"plugins": [ ... ]}`, written by `tools/publish`; [index.json](../index.json) is an example. agenticc accepts up to **1 MiB** and **2,000** entries, and one invalid entry rejects the whole list. You need the fields only for a list of your own that you write by hand:
 
-Each entry in `plugins`:
-
-| Field | Type | Meaning |
-| --- | --- | --- |
-| `name` | string | Plugin name. |
-| `title` | string | Display name from `plugin.json` (omitted if empty). |
-| `description` | string | `about` from `plugin.json` (omitted if empty; agenticc limit 2,000 bytes). |
-| `author` | string | From `store.json` (omitted if empty). |
-| `category` | string | From `store.json` (omitted if empty). |
-| `agenticc` | string | The least version of agenticc, from `plugin.json` (omitted if empty). An older one shows the plugin and does not install it. |
-| `platforms` | string[] | From `store.json` (omitted if empty). Elsewhere the plugin is shown and not installed. |
-| `homepage` | string | `homepage` from `plugin.json`, or default `https://github.com/<repo>/tree/main/plugins/<name>`. |
-| `needs` | string | From `store.json` (omitted if empty). |
-| `permissions` | string[] | `permissions` from `plugin.json` (up to 64). On install, agenticc refuses any archive whose manifest asks for a permission not listed here. |
-| `api` | integer | `api` from `plugin.json`. agenticc of another contract shows the plugin and does not install it. |
-| `parts` | object | The ids and names of `ui`, `actions`, `commands`, `speech`, `tools`, `mcp` and `skills` from `plugin.json`; from them the store marks where the plugin works: window, terminal, model. `connections` has the `id`, `title`, `command` and `install` of each, so that a person sees before installing which program is needed. `mcp` and `connections` have their `platforms` too. |
-| `icon` | object | `{"url": "https://raw.githubusercontent.com/...", "sha256": "<64 hex>"}`. |
-| `screenshots` | object[] | Up to 4 `{"url", "sha256"}` objects (omitted if none). |
-| `version` | string | Latest published version. |
-| `source` | string | Archive download URL (`https://github.com/<repo>/releases/download/<name>-v<version>/<name>-v<version>.tar.gz`). |
-| `sha256` | string | 64 lower-case hex digits of the `.tar.gz` archive. |
-| `size` | integer | Archive size in bytes. |
-| `date` | string | Publish date in UTC (`YYYY-MM-DD`). |
-| `changes` | string | Release notes from `store.json` (omitted if empty). |
-| `content` | string | SHA-256 digest of source files used to detect changes without a version bump. |
-| `versions` | object[] | Earlier release objects (`version`, `api`, `agenticc`, `platforms`, `source`, `sha256`, `size`, `date`, `changes`, `content`), newest first (omitted if none). |
+| Field | Meaning |
+| --- | --- |
+| `name`, `version` | As in `plugin.json`; the archive has to hold this very plugin and version. |
+| `source`, `sha256`, `size` | `https://` address of the `.tar.gz` (in a local list a path too), its digest (64 lower-case hex digits) and its bytes. |
+| `permissions` | Those of `plugin.json`: an archive that asks for one not listed here is refused. |
+| `api`, `agenticc`, `platforms` | What it takes to run it. An agenticc of another contract, an older one or another system shows the plugin and does not install it. |
+| `title`, `description` (`about`, up to 2,000 bytes), `author`, `category`, `needs`, `homepage`, `changes`, `date` | Shown in the store. Without a `homepage`, `tools/publish` names the plugin's folder at GitHub. |
+| `icon`, `screenshots` | `{"url", "sha256"}`, and up to 4 of them. |
+| `parts` | Ids and names of the parts: the store marks where the plugin works (window, terminal, model) and which programs its `connections` need. |
+| `versions` | Earlier versions, newest first, each with its own fields from `version` to `changes`. |
+| `content` | For `tools/publish` alone: the digest it finds a change without a new version by. |
 
 ## Hosting your own plugin repository
 

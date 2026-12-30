@@ -77,6 +77,8 @@ func TestManifestRules(t *testing.T) {
 		// Hooks, MCP, connections
 		{"hook empty matcher alt", `{"api":2,"name":"demo","version":"1.0.0","hooks":[{"event":"PreToolUse","matcher":"shell|","command":"echo 1"}]}`, false},
 		{"hook bad if condition", `{"api":2,"name":"demo","version":"1.0.0","hooks":[{"event":"PreToolUse","if":"not valid","command":"echo 1"}]}`, false},
+		{"hook if without spaces", `{"api":2,"name":"demo","version":"1.0.0","hooks":[{"event":"PreToolUse","if":"tool==\"shell\"","command":"echo 1"}]}`, false},
+		{"hook matcher that is no regular expression", `{"api":2,"name":"demo","version":"1.0.0","hooks":[{"event":"PreToolUse","matcher":"**","command":"echo 1"}]}`, false},
 		{"hook secret in cmd", `{"api":2,"name":"demo","version":"1.0.0","hooks":[{"event":"SessionStart","command":"echo ${secret.k}"}]}`, false},
 		{"mcp secret in env", `{"api":2,"name":"demo","version":"1.0.0","settings":[{"key":"k","label":"K","kind":"secret"}],"mcp":[{"name":"s","command":"c","env":{"KEY":"${secret.k}"}}]}`, false},
 		{"mcp arg control char", "{\"api\":2,\"name\":\"demo\",\"version\":\"1.0.0\",\"mcp\":[{\"name\":\"s\",\"command\":\"c\",\"args\":[\"a\\nb\"]}]}", false},
@@ -144,6 +146,17 @@ func TestCheckDirNamesTheFault(t *testing.T) {
 		{"file of a hook that is not there", "plugin.json", `{"api":2,"name":"demo","version":"1.0.0","hooks":[{"event":"SessionStart","command":"\"${plugin}\"/bin/none"}]}`, "plugin.json: hooks[0].command: the plugin has no file bin/none"},
 		{"skill without a header", "skills/write/SKILL.md", "Write.", "skills/write/SKILL.md: must begin with a header"},
 		{"agent of another name", "agents/helper.md", strings.Replace(agent, "helper", "other", 1), "must be the file's name"},
+		{"author that turns the text round", "store.json", `{"category":"Examples","author":"A\u202e","changes":"First version."}`, "store.json: author: must have no control characters"},
+		{"category of two lines", "store.json", `{"category":"Exam\nples","author":"A","changes":"First\nversion."}`, "store.json: category: must have no control characters"},
+		{"title too long for the list", "plugin.json", `{"api":2,"name":"demo","version":"1.0.0","title":"` + strings.Repeat("Ж", 70) + `","code":{"js":"main.js"}}`, "plugin.json: title: the store takes up to 120 bytes"},
+		{"homepage too long for the list", "plugin.json", `{"api":2,"name":"demo","version":"1.0.0","homepage":"https://a.example/` + strings.Repeat("a", 500) + `","code":{"js":"main.js"}}`, "plugin.json: homepage: the store takes up to 512 bytes"},
+		{"platform named twice", "store.json", `{"category":"Examples","author":"A","changes":"First version.","platforms":["linux","linux"]}`, "is there twice"},
+		{"folders that differ in case", "Skills/other.md", "x", "only in case"},
+		{"agent with a comment", "agents/helper.md", strings.Replace(agent, "---\nHelp", "# why: so\ntools: [inspect, \"edit\"]\nmax_turns: 5\neffort: of-tomorrow\n---\nHelp", 1), ""},
+		{"agent with turns below 0", "agents/helper.md", strings.Replace(agent, "---\nHelp", "max_turns: -5\n---\nHelp", 1), "max_turns must be"},
+		{"agent with a tool in no list", "agents/helper.md", strings.Replace(agent, "---\nHelp", "tools: inspect\n---\nHelp", 1), "tools must be a list"},
+		{"agent with a header that is not closed", "agents/helper.md", strings.Replace(agent, "---\nHelp", "---extra\nHelp", 1), "must begin with a header"},
+		{"agent with a zero byte", "agents/helper.md", agent + "\x00", "UTF-8"},
 		{"agent with an unknown key", "agents/helper.md", strings.Replace(agent, "---\nHelp", "memory: true\n---\nHelp", 1), "memory is not one of"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -239,6 +252,70 @@ func TestTryRefusesWhatAgenticcRefuses(t *testing.T) {
 		out, err := exec.Command(node, "../try.mjs", dir, `{"event":"open","panel":"p"}`).CombinedOutput()
 		if (err == nil) != (want == "") || !strings.Contains(string(out), want) {
 			t.Errorf("%s: %v\n%s", script, err, out)
+		}
+	}
+}
+
+// A secret goes where agenticc puts it, and Uint8Array.fromBase64 is there in any Node.js.
+func TestTryKnowsSecretsAndBase64(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("needs node")
+	}
+	dir := t.TempDir()
+	mustWrite(t, filepath.Join(dir, "plugin.json"), `{"api":2,"name":"demo","version":"1.0.0","code":{"js":"main.js"},"permissions":["http","net:a.example"],"settings":[{"key":"tok","label":"T","kind":"secret"}]}`)
+	for action, want := range map[string]string{
+		`{url: "https://a.example/", headers: {A: "${secret.tok}"}, body: "${secret.tok}"}`: ``,
+		`{url: "https://a.example/${secret.tok}"}`:                                          `url: a secret goes into a header or the body`,
+		`{url: "https://a.example/", body: "${secret.login}"}`:                              `body: the login goes into a header`,
+		`{url: "https://b.example/", headers: {A: "${secret.tok}"}}`:                        `there is none for b.example`,
+		`{url: "http://a.example/", body: "${secret.tok}"}`:                                 `only over https`,
+		`{url: "https://a.example/", body: "${secret.other}"}`:                              `names no setting of kind secret`,
+		`{url: "https://a.example/", headers: {A: "${secret.login}"}}`:                      `needs auth`,
+		`{url: "https://b.example/" + Uint8Array.fromBase64("iVBO").toBase64()}`:            ``,
+	} {
+		mustWrite(t, filepath.Join(dir, "main.js"), `on("open", () => emit({do: "http", ...`+action+`}))`)
+		out, err := exec.Command(node, "../try.mjs", dir, `{"event":"open","panel":"p"}`).CombinedOutput()
+		if (err == nil) != (want == "") || !strings.Contains(string(out), want) {
+			t.Errorf("%s: %v\n%s", action, err, out)
+		}
+	}
+}
+
+// What went wrong in the scripts of this store.
+func TestPluginsOfTheStoreGoOn(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("needs node")
+	}
+	const repo = `"repo":{"host":"github.com","path":"a/b","branch":"x"}`
+	const updated = `{"event":"changes.updated","view":"branch","files":[],"threads":[],` + repo + `}`
+	long := strings.Repeat("Ж", 33<<10)
+	for _, tc := range []struct {
+		plugin, last string
+		events       []string
+	}{
+		{"weather", `{"do":"done","error":"open-meteo.com gave an unreadable answer"}`, []string{
+			`{"event":"http.done","status":200,"headers":{},"body":"{\"error\":true}","with":{"step":"forecast","city":"Berlin","action":"show"}}`}},
+		{"weather", `{"do":"done","error":"open-meteo.com knows no city Berlin"}`, []string{
+			`{"event":"http.done","status":200,"headers":{},"body":"null","with":{"step":"place","city":"Berlin","action":"show"}}`}},
+		{"github-review", `{"do":"store.get","keys":["w5f1c2a9b3d8e4f01/pull"],"with":{"quiet":true}}`, []string{updated,
+			`{"event":"http.done","error":"offline","with":{"quiet":true,"kept":1,"id":"q","repo":"a/b","step":"pulls"},` + repo + `}`, updated}},
+		// GitHub is not asked at each change for what it refuses, but again after another token.
+		{"github-review", `{"do":"done"}`, []string{updated,
+			`{"event":"http.done","status":401,"headers":{},"body":"{}","with":{"quiet":true,"kept":1,"id":"q","repo":"a/b","step":"pulls"},` + repo + `}`, updated}},
+		{"github-review", `{"do":"store.get","keys":["w5f1c2a9b3d8e4f01/pull"],"with":{"quiet":true}}`, []string{updated, `{"event":"settings","changed":["token"]}`, updated}},
+		{"github-review", `{"do":"done","error":"GitHub sent an unreadable answer; try again later"}`, []string{
+			`{"event":"http.done","status":200,"headers":{},"body":"null","with":{"id":"q","repo":"a/b","step":"pulls"},` + repo + `}`}},
+		{"local-review", `{"do":"done","error":"a comment holds up to 64 KiB of text; shorten it"}`, []string{
+			`{"event":"command","action":"comment","args":{"place":{"file":"a.go","side":"new","start":1,"end":1,"lines":["a"]},"text":"` + long + `"}}`}},
+		{"local-review", `{"do":"done","error":"a comment holds up to 64 KiB of text; shorten it"}`, []string{
+			`{"event":"command","action":"edit","args":{"id":"a","text":"` + long + `"}}`}},
+	} {
+		out, err := exec.Command(node, append([]string{"../try.mjs", "../../plugins/" + tc.plugin}, tc.events...)...).Output()
+		lines := strings.Split(strings.TrimSpace(string(out)), "\n")
+		if err != nil || lines[len(lines)-1] != tc.last || tc.plugin == "local-review" && len(lines) != 1 {
+			t.Errorf("%s: %v\n%.500s\nwant %s", tc.plugin, err, out, tc.last)
 		}
 	}
 }

@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime/debug"
 )
 
 // Module is the code of a plugin. Event answers the events, and is nil if there are none
@@ -64,25 +65,9 @@ func (m Module) answer(raw []byte) ([]byte, error) {
 	}
 	switch {
 	case head.Event != nil:
-		var event Event
-		if err := json.Unmarshal(raw, &event); err != nil {
-			return nil, fmt.Errorf("event %s: %w", *head.Event, err)
-		}
-		var actions []Action
-		if m.Event != nil {
-			actions = m.Event(event)
-		}
-		return lines(actions), nil
+		return lines(m.event(raw)), nil
 	case head.Tool != nil:
-		var call Call
-		if err := json.Unmarshal(raw, &call); err != nil {
-			return nil, fmt.Errorf("tool %s: %w", *head.Tool, err)
-		}
-		reply := Reply{Error: "this module has no tools"}
-		if m.Tool != nil {
-			reply = m.Tool(call)
-		}
-		line, err := encode(reply)
+		line, err := encode(m.tool(raw))
 		if err != nil {
 			line, err = encode(Reply{Error: "the answer cannot be written: " + err.Error()})
 		}
@@ -91,16 +76,55 @@ func (m Module) answer(raw []byte) ([]byte, error) {
 	return nil, errors.New(`the request has neither "event" nor "tool"`)
 }
 
+// event has an answer to every event, also to one it cannot read and one the plugin's
+// code panics at: without an answer the person would not read what went wrong.
+func (m Module) event(raw []byte) (actions []Action) {
+	defer onPanic(func(text string) { actions = Fail(text) })
+	var event Event
+	if err := json.Unmarshal(raw, &event); err != nil {
+		return Fail("the event cannot be read: " + err.Error())
+	}
+	if m.Event == nil {
+		return nil
+	}
+	return m.Event(event)
+}
+
+// tool is event for a tool call.
+func (m Module) tool(raw []byte) (reply Reply) {
+	defer onPanic(func(text string) { reply = Reply{Error: text} })
+	var call Call
+	if err := json.Unmarshal(raw, &call); err != nil {
+		return Reply{Error: "the call cannot be read: " + err.Error()}
+	}
+	if m.Tool == nil {
+		return Reply{Error: "this module has no tools"}
+	}
+	return m.Tool(call)
+}
+
+// onPanic is deferred. Where the panic was goes to stderr.
+func onPanic(answer func(string)) {
+	if p := recover(); p != nil {
+		debug.PrintStack()
+		answer(fmt.Sprint("panic: ", p))
+	}
+}
+
 // lines writes the answer to one event: a line for each action, then the one that ends it.
 func lines(actions []Action) []byte {
 	var out bytes.Buffer
-	for _, action := range append(actions[:len(actions):len(actions)], Action{Do: "end"}) {
+	for _, action := range actions {
+		if action.Do == "end" { // agenticc takes one, and only as the last line
+			continue
+		}
 		line, err := encode(action)
 		if err != nil { // a value of the plugin's own that is no JSON
 			return lines(Fail(action.Do + ": " + err.Error()))
 		}
 		out.Write(line)
 	}
+	out.WriteString(`{"do":"end"}` + "\n")
 	return out.Bytes()
 }
 
@@ -222,7 +246,7 @@ type Place struct {
 }
 
 // Action is what a plugin wants done: Do names it, and the comments say whose field each
-// one is. The line that ends an answer is written by Module.
+// one is. The line that ends an answer is written by Module; an "end" of yours is left out.
 type Action struct {
 	Do string `json:"do"`
 

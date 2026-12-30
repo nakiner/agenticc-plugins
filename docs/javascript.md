@@ -4,11 +4,7 @@ A script declared in `"code": {"js": "main.js"}` runs inside an isolated, pure-G
 
 ## Language level
 
-The runtime supports modern ECMAScript (ES2023+):
-
-- Arrow functions, `const`/`let`, classes, destructuring, spread/rest, template literals, optional chaining (`?.`), nullish coalescing (`??`)
-- `Promise`, `async`/`await`, `BigInt`, `Map`, `Set`, `WeakMap`, `WeakSet`, `WeakRef`, `Proxy`, `Reflect`, `Symbol`, `Iterator`
-- Recent built-in methods such as `Array.prototype.at`, `findLast`, `toSorted`, `Object.hasOwn`, `Object.groupBy`, `Promise.withResolvers`, `RegExp` `d` flag, typed arrays (including `Float16Array`)
+The runtime has the JavaScript language as of 2025 with all its own built-ins, such as `Promise`, `BigInt`, `Map`, `Proxy`, `RegExp`, typed arrays, `Object.groupBy`, `Uint8Array.fromBase64` and `encodeURIComponent`.
 
 The file is evaluated as a **classic global script**, not an ES module:
 
@@ -48,8 +44,7 @@ Sends one action object to agenticc:
 emit({do: "http", url: "https://api.example.org/items", with: {step: "list"}});
 ```
 
-- An action has only its own fields ([events-and-actions.md](events-and-actions.md)); a field with the value `undefined` is left out.
-- The 101st `emit` of one event throws.
+- What each action has: [events-and-actions.md](events-and-actions.md#every-action). A field with the value `undefined` is left out.
 - `action` is serialized with `JSON.stringify`. Non-JSON-serializable values (such as `undefined` or functions) throw `TypeError`.
 - Actions are collected while the event runs and executed by agenticc after the handler (and its microtasks) finish.
 
@@ -59,18 +54,10 @@ Writes a line to agenticc's log:
 
 - `console` is frozen and has `log`, `debug`, `info`, `warn` and `error`. All five do the same.
 - Objects are formatted as JSON when possible; other values use `String(v)`.
-- Each log line is truncated at **4,096 bytes**.
-- At most **256** lines are recorded per event; further calls in that event are ignored.
-
-## Standard globals present
-
-Only standard ECMAScript built-ins exist alongside `on`, `emit` and `console`:
-
-`Object`, `Array`, `String`, `Number`, `Boolean`, `Symbol`, `BigInt`, `Math`, `Date`, `RegExp`, `JSON`, `Map`, `Set`, `WeakMap`, `WeakSet`, `WeakRef`, `FinalizationRegistry`, `Promise`, `Proxy`, `Reflect`, `Iterator`, `ArrayBuffer`, `SharedArrayBuffer`, `DataView`, `Atomics`, typed arrays (`Int8Array`, `Uint8Array`, `Uint8ClampedArray`, `Int16Array`, `Uint16Array`, `Int32Array`, `Uint32Array`, `Float16Array`, `Float32Array`, `Float64Array`, `BigInt64Array`, `BigUint64Array`), `Error` types (`Error`, `AggregateError`, `EvalError`, `InternalError`, `RangeError`, `ReferenceError`, `SyntaxError`, `TypeError`, `URIError`), `encodeURI`, `encodeURIComponent`, `decodeURI`, `decodeURIComponent`, `escape`, `unescape`, `parseInt`, `parseFloat`, `isNaN`, `isFinite`, `eval`, `Function`, `globalThis`.
 
 ## Globals that do NOT exist
 
-There is nothing of a browser, Node.js or the QuickJS command line. Using such a name stops the script, and the error says so: `main.js:3: ReferenceError: 'URL' is not defined; a script has the JavaScript language, on, emit and console, …`:
+Beside the language, `on`, `emit` and `console` there is nothing: nothing of a browser, Node.js or the QuickJS command line. Using such a name stops the script, and the error says so: `main.js:3: ReferenceError: 'URL' is not defined; a script has the JavaScript language, on, emit and console, …`:
 
 - **No timers:** no `setTimeout`, `setInterval`, `clearTimeout`, `clearInterval`, `queueMicrotask`
 - **No network APIs:** no `fetch`, `XMLHttpRequest`, `WebSocket` (use `emit({do: "http", ...})`)
@@ -104,7 +91,7 @@ node tools/try.mjs plugins/weather '{"event": "open", "panel": "today"}' \
   '{"event": "http.done", "error": "no network", "with": {"step": "place", "city": "Berlin", "action": "show"}}'
 ```
 
-It stops with an error where agenticc would: at an unknown action, a field that an action or an element does not have, a missing permission, an error in a handler, the 101st action. It does not check values and sizes, and its limits of time and memory are not those of agenticc.
+It stops with an error where agenticc would: at an unknown action, a field that an action or an element does not have, a missing permission, a secret where none may stand, an error in a handler, the 101st action. It does not check values and sizes, and its limits of time and memory are not those of agenticc.
 
 ## Limits
 
@@ -118,13 +105,7 @@ It stops with an error where agenticc would: at an unknown action, a field that 
 | Emitted JSON per event | 4 MiB total | Work fails |
 | Lines of `console` per event | 256 calls, 4,096 bytes each | Truncated / extra calls ignored |
 
-To stop uninterruptible native loops, the runtime also throws `RangeError` if:
-
-- An `Array` or `TypedArray` operation sees `.length > 1,000,000`
-- `JSON.stringify` nesting depth exceeds `256`
-- A `String` search (`indexOf`, `lastIndexOf`, `includes`, `replace`, `replaceAll`, `split`) has `string.length * pattern.length > 50,000,000`
-- `normalize` or `localeCompare` is given a string longer than `8,192` characters
-- A `BigInt` exceeds `±2^65536` or is parsed from a string longer than `65,536` characters
+A few native calls that could not be stopped throw `RangeError` too: an array operation on more than 1,000,000 entries, a search in a text (`indexOf`, `replace`, `split` and the like) where the lengths of text and pattern multiplied pass 50,000,000, `JSON.stringify` deeper than 256 levels, `normalize` or `localeCompare` on more than 8,192 characters, and a `BigInt` past ±2^65536 or read from more than 65,536 characters.
 
 ## Unloading and state
 

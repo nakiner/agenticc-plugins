@@ -95,10 +95,10 @@ go test ./...
 go run ./tools/publish
 ```
 
-The first three print nothing when all is well. `go run ./tools/publish` verifies packing and builds any Go WASM modules into `dist/` and updates `index.json`. **Remove `dist/` and revert `index.json` (and any generated `plugin.wasm` built from `src/`) before committing:**
+The first three print nothing when all is well. `go run ./tools/publish` verifies packing and builds any Go WASM modules, measures the archives in `dist/` against the limits of agenticc and updates `index.json`. It removes `plugin.wasm` again. **Remove `dist/` and revert `index.json` before committing:**
 
 ```sh
-rm -rf dist plugins/<name>/plugin.wasm
+rm -rf dist
 git checkout -- index.json 2>/dev/null || rm -f index.json
 ```
 

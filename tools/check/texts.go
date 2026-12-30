@@ -1,10 +1,13 @@
 package main
 
 import (
+	"bytes"
+	json "encoding/json/v2"
 	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -16,7 +19,8 @@ var (
 	builtinAgents = []string{"reader", "verifier", "worker", "sidekick", "reviewer", "pair-sidekick", "pair-reviewer"}
 )
 
-// checkText reads one skill, command or agent and checks it against docs/parts.md.
+// checkText reads one skill, command or agent and checks it against docs/parts.md. The
+// efforts and tools an agent names are not looked at: which there are changes with agenticc.
 func checkText(dir, kind, name string) []string {
 	rel := kind + "s/" + name + ".md"
 	if kind == "skill" {
@@ -36,6 +40,9 @@ func checkText(dir, kind, name string) []string {
 	if kind != "skill" && len(raw) > textLimit {
 		probs = append(probs, fmt.Sprintf("larger than %d bytes (%d)", textLimit, len(raw)))
 	}
+	if kind != "skill" && (!utf8.Valid(raw) || bytes.ContainsRune(raw, 0)) {
+		probs = append(probs, "must be a text in UTF-8")
+	}
 	for i := range probs {
 		probs[i] = rel + ": " + probs[i]
 	}
@@ -45,22 +52,23 @@ func checkText(dir, kind, name string) []string {
 // header reads the key: value lines between the two --- that begin a skill or an agent.
 func header(text string) (map[string]string, []string) {
 	head, ok := strings.CutPrefix(strings.ReplaceAll(text, "\r\n", "\n"), "---\n")
-	head, _, closed := strings.Cut(head, "\n---")
+	head, _, closed := strings.Cut(head+"\n", "\n---\n")
 	if !ok || !closed {
-		return nil, []string{"must begin with a header between two lines of ---"}
+		return nil, []string{"must begin with a header between two lines that are only ---"}
 	}
 	var probs []string
 	fields := map[string]string{}
 	for line := range strings.SplitSeq(head, "\n") {
 		key, value, found := strings.Cut(line, ":")
+		key = strings.TrimSpace(key)
 		switch _, twice := fields[key]; {
-		case strings.TrimSpace(line) == "":
-		case !found || key != strings.TrimSpace(key):
+		case strings.TrimSpace(line) == "" || strings.HasPrefix(strings.TrimSpace(line), "#"):
+		case !found || strings.TrimLeft(line, " \t") != line:
 			probs = append(probs, fmt.Sprintf("header: %q is not key: value", line))
 		case twice:
 			probs = append(probs, fmt.Sprintf("header: %s is there twice", key))
 		default:
-			fields[key] = strings.Trim(strings.TrimSpace(value), `"'`)
+			fields[key] = strings.TrimSpace(value)
 		}
 	}
 	return fields, probs
@@ -68,7 +76,7 @@ func header(text string) (map[string]string, []string) {
 
 func skillHeader(text string) []string {
 	fields, probs := header(text)
-	if fields != nil && fields["name"] == "" {
+	if fields != nil && strings.Trim(fields["name"], `"'`) == "" {
 		probs = append(probs, "header: name is missing")
 	}
 	return probs
@@ -79,9 +87,24 @@ func agentHeader(text, name string) []string {
 	if fields == nil {
 		return probs
 	}
-	for key := range fields {
-		if !slices.Contains(agentKeys, key) {
+	for key, value := range fields {
+		plain, ok := literal(value)
+		fields[key] = plain
+		switch {
+		case !slices.Contains(agentKeys, key):
 			probs = append(probs, fmt.Sprintf("header: %s is not one of %s", key, strings.Join(agentKeys, ", ")))
+		case key == "tools" || key == "disallowed_tools":
+			if !literalList(value) {
+				probs = append(probs, fmt.Sprintf("header: %s must be a list of whole names, such as [inspect, edit]", key))
+			}
+		case !ok:
+			probs = append(probs, fmt.Sprintf("header: %s must be a plain text, or in quotes if it has one of []{}&*!|> or #", key))
+		case key == "max_turns":
+			if n, err := strconv.ParseUint(value, 10, 31); err != nil || strconv.FormatUint(n, 10) != value || n == 0 {
+				probs = append(probs, "header: max_turns must be a whole number above 0")
+			}
+		case key == "model" && (len(plain) > 256 || strings.ContainsAny(plain, " \t\r\n")):
+			probs = append(probs, "header: model must be one word of at most 256 bytes")
 		}
 	}
 	slices.Sort(probs)
@@ -91,11 +114,36 @@ func agentHeader(text, name string) []string {
 	if slices.Contains(builtinAgents, name) {
 		probs = append(probs, fmt.Sprintf("header: name %q belongs to a built-in agent", name))
 	}
-	if n := utf8.RuneCountInString(fields["description"]); n == 0 || n > 1024 {
-		probs = append(probs, "header: description must have 1 to 1024 characters")
+	if n := len(fields["description"]); n == 0 || n > 1024 {
+		probs = append(probs, "header: description must have 1 to 1024 bytes")
 	}
-	if mode := fields["permission_mode"]; mode != "" && !slices.Contains([]string{"inherit", "plan", "review"}, mode) {
+	if mode, given := fields["permission_mode"]; given && !slices.Contains([]string{"inherit", "plan", "review"}, mode) {
 		probs = append(probs, fmt.Sprintf("header: permission_mode %q is not one of inherit, plan, review", mode))
 	}
 	return probs
+}
+
+// literal reads one value of an agent's header: a plain text, or one in quotes.
+func literal(value string) (text string, ok bool) {
+	switch {
+	case strings.HasPrefix(value, `"`):
+		return text, json.Unmarshal([]byte(value), &text) == nil
+	case strings.HasPrefix(value, "'"):
+		return strings.ReplaceAll(strings.Trim(value, "'"), "''", "'"), len(value) > 1 && strings.HasSuffix(value, "'")
+	}
+	return value, !strings.ContainsAny(value, "\t[]{}&*!|>") && !strings.Contains(value, " #")
+}
+
+func literalList(value string) bool {
+	inside, open := strings.CutPrefix(value, "[")
+	inside, closed := strings.CutSuffix(inside, "]")
+	if strings.TrimSpace(inside) == "" {
+		return open && closed
+	}
+	for item := range strings.SplitSeq(inside, ",") {
+		if name, ok := literal(strings.TrimSpace(item)); !ok || name == "" || strings.ContainsAny(name, " /\\\r\n\t*") {
+			return false
+		}
+	}
+	return open && closed
 }

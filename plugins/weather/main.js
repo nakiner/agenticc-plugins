@@ -32,7 +32,7 @@ on("http.done", e => {
     return;
   }
   if (asked.step === "place") {
-    if (!answer.results?.length) {
+    if (!answer?.results?.length) {
       fail(asked, "open-meteo.com knows no city " + asked.city);
       return;
     }
@@ -41,13 +41,18 @@ on("http.done", e => {
     emit({do: "http", url: forecast + "&latitude=" + latitude + "&longitude=" + longitude + unit, with: {step: "forecast", city: name, action: asked.action}});
     return;
   }
+  const days = answer?.daily ?? {};
+  if (answer?.current?.temperature_2m == null ||
+      ![days.time, days.temperature_2m_min, days.temperature_2m_max, days.precipitation_probability_max].every(Array.isArray)) {
+    fail(asked, "open-meteo.com gave an unreadable answer");
+    return;
+  }
   const degrees = n => Math.round(n) + " " + e.settings.unit;
   const now = degrees(answer.current.temperature_2m);
   if (asked.action === "insert") {
     emit({do: "composer.insert", text: "It is " + now + " in " + asked.city + "."});
     return;
   }
-  const days = answer.daily;
   draw(asked.city, [
     {kind: "text", text: "**" + now + "** now. From [open-meteo.com](https://open-meteo.com/)."},
     {kind: "table", columns: ["Day", "Low", "High", "Rain"], rows: days.time.map((day, i) =>

@@ -72,7 +72,7 @@ Each `changes.threads` action replaces all threads previously shown by this plug
 
 | Field | Rules and limits |
 | --- | --- |
-| `view` | `workspace` (working tree), `chat` (what this chat changed), or `branch` (branch against another). `branch` is offered once a plugin showed threads there; its new side is the committed lines. `github-review` opens it. |
+| `view` | `workspace` (working tree), `chat` (what this chat changed), or `branch` (branch against another). `branch` is offered once a plugin showed threads there; its new side is the committed lines. Where the branch cannot be read (on Windows, in a partial clone, without that base) the view says why, its threads stand above an empty diff, and no `changes.updated` comes for it. `github-review` opens it. |
 | `base` | Optional base branch name (for example `"main"`). Allowed only when `view` is `branch`. |
 | `count` | Optional non-negative badge number shown on the plugin's first button in `changes`. Omitted or `0` shows no badge. |
 | `threads` | Up to **500** threads. |
@@ -99,8 +99,8 @@ agenticc tracks threads by their line text so comments stay attached when lines 
 {"event": "changes.updated", "surface": "window", "locale": "en", "workspace": "w5f1c2a9b3d8e4f01", "chat": "main", "settings": {}, "view": "workspace", "files": [{"path": "cmd/main.go", "status": "changed"}], "threads": [{"id": "t1", "place": {"file": "cmd/main.go", "side": "new", "start": 14, "end": 14, "lines": ["a := 1"]}, "found": true}]}
 ```
 
-- `files[].status` is `added`, `changed` or `deleted`.
-- `threads` reports the current `place` of each shown thread and `"found": false` when its code changed.
+- `files` has up to **1,000** files; `status` is `added`, `changed` or `deleted`.
+- `threads` reports the current `place` of each shown thread and `"found": false` when its code changed. A thread on a file that is not in the diff is usually left out: do not take that for a deleted one.
 - `changes.updated` finishes before the next user event runs, so your plugin always sees up-to-date line numbers.
 - When a script loads fresh and emits its first `changes.threads`, `changes.updated` fires again immediately if any stored thread moved since it was saved.
 

@@ -80,6 +80,9 @@ The secret value is never passed as a command-line argument and **plugin code ne
 Write `${secret.<key>}` as a placeholder:
 
 - **In an `http` action:** inside `headers` or `body` (never in `url`, and not in `body_base64`). agenticc substitutes the value only when the request uses `https://` to a host explicitly declared with `net:<host>` in `permissions`. Any other destination refuses the action.
+  ```json
+  {"do": "http", "method": "POST", "url": "https://api.example.org/notes", "headers": {"Authorization": "Bearer ${secret.token}"}, "body": "{\"title\":\"Hi\"}", "with": {"step": "create"}}
+  ```
 - **In a remote `mcp` server:** inside `mcp[].headers`. agenticc sends it only to that server.
 - **Never in programs:** `${secret.<key>}` is refused in `mcp[].command`/`args`/`env`, `connections`, and `hooks`.
 - **Redaction:** if a remote server echoes a secret back in a response body, header or error, agenticc replaces it with `${secret.<key>}` before the plugin sees it.

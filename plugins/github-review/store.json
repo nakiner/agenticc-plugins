@@ -1,1 +1,1 @@
-{"category": "Review", "author": "nakiner", "needs": "A clone of a repository at github.com and an access token", "changes": "Moves to the plugin format of agenticc 0.9.7 and needs that version."}
+{"category": "Review", "author": "nakiner", "needs": "A clone of a repository at github.com and an access token", "changes": "Moves to the plugin format of agenticc 0.9.7 and needs that version. After a failed reading the comments are read again at the next change."}

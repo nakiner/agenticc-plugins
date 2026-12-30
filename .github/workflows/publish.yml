@@ -21,6 +21,7 @@ jobs:
           git diff --exit-code FETCH_HEAD -- index.json || { echo "index.json is written only by the publish job: revert index.json in this pull request."; exit 1; }
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with: {go-version-file: go.mod, cache: false}
+      - run: files=$(gofmt -l .) && test -z "$files" || { echo "not formatted, run gofmt -w:" $files; exit 1; }
       - run: go vet ./... && go test ./...
       - run: go run ./tools/check
       - run: go run ./tools/publish -repo "$GITHUB_REPOSITORY"
