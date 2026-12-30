@@ -1,6 +1,6 @@
 # Browser sign-in (`auth`)
 
-A plugin with `code` and at least one `net:<host>` permission can declare `"auth"` in `plugin.json` to sign the user in with OAuth 2.0 (authorization code with PKCE, or device flow).
+A plugin with `code` and at least one `net:<host>` permission, or with a [connection that uses the login](connections.md#an-address), can declare `"auth"` in `plugin.json` to sign the user in with OAuth 2.0 (authorization code with PKCE, or device flow).
 
 ```json
 {

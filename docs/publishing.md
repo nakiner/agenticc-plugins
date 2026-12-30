@@ -89,7 +89,7 @@ Symlinks, hidden files, names that are not valid on Windows (`a?b`, `CON.txt`), 
 | `api`, `agenticc`, `platforms` | What it takes to run it. An agenticc of another contract, an older one or another system shows the plugin and does not install it. |
 | `title`, `description` (`about`, up to 2,000 bytes), `author`, `category`, `needs`, `homepage`, `changes`, `date` | Shown in the store. Without a `homepage`, `tools/publish` names the plugin's folder at GitHub. |
 | `icon`, `screenshots` | `{"url", "sha256"}`, and up to 4 of them. |
-| `parts` | Ids and names of the parts: the store marks where the plugin works (window, terminal, model) and which programs its `connections` need. |
+| `parts` | Ids and names of the parts, by which the store marks where the plugin works (window, terminal, model). `connections` has the whole objects of `plugin.json`, `programs` their `id`, `title`, `command`, `find` and `platforms`: by these agenticc offers the plugin to a person whose profile names the connection, or who has its program or login file. |
 | `versions` | Earlier versions, newest first. Each has `version`, `api`, `agenticc`, `platforms`, `source`, `sha256`, `size`, `date`, `changes` and `content`, with the meaning they have here; `permissions` is not among them. With `versions`, the entry and each of them must have a `version`, and none twice. |
 | `content` | For `tools/publish` alone: the digest it finds a change without a new version by. |
 

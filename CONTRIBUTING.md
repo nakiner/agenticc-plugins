@@ -6,7 +6,8 @@ This guide walks from an idea to a merged plugin in this repository.
 
 | What your plugin needs | Choose | Example |
 | --- | --- | --- |
-| Skills, prompt commands, custom agents, hooks, MCP servers or ACP connections only | **No code** (`plugin.json` + data files) | [plugins/cua-driver](plugins/cua-driver/), [plugins/muse-code](plugins/muse-code/) |
+| Skills, prompt commands, custom agents, hooks or MCP servers only | **No code** (`plugin.json` + data files) | [plugins/cua-driver](plugins/cua-driver/) |
+| A connection to a model program or a service | **No code**, or a script for a program that does not speak ACP: [docs/connections.md](docs/connections.md) | [plugins/agy](plugins/agy/), [plugins/openai](plugins/openai/), [plugins/claude](plugins/claude/) |
 | Panels, buttons, shell/chat commands, HTTP calls, OAuth login, settings, `kv` store, or Changes comments | **JavaScript** (`code.js`, single file, no npm) | [plugins/weather](plugins/weather/), [plugins/local-review](plugins/local-review/) |
 | Tools for the language model, speech-to-text, or reading large downloaded `files` | **WebAssembly** (`code.wasm`, Go in `src/` with this repository's `sdk`); a script cannot do these | [templates/module-go](templates/module-go/), [plugins/web-search-brave](plugins/web-search-brave/) + [src/web-search](src/web-search/) |
 | Model tools **and** interactive panels/commands | **Both** (`code.js` + `code.wasm`) | `tools`/`speech` go to WASM, events go to JS |
@@ -24,7 +25,9 @@ Copy a starting point from `templates/` into `plugins/<name>/`, where `<name>` i
 | [templates/script](templates/script/) | a script with a panel, a command, a setting and a request | remove `jsconfig.json` from the copy |
 | [templates/module-go](templates/module-go/) | a Go module with a tool and a command | `main.go` and `main_test.go` go to `src/<name>/`, the rest to `plugins/<name>/` |
 | [templates/mcp](templates/mcp/) | an MCP server and a skill | for skills, commands, agents or hooks alone, remove `mcp` and see [docs/parts.md](docs/parts.md) |
-| [templates/connection](templates/connection/) | an agent that speaks ACP | |
+| [templates/connection](templates/connection/) | a connection to a program that speaks ACP | |
+| [templates/program](templates/program/) | a connection to a program that a script speaks to | remove `jsconfig.json` from the copy |
+| [templates/address](templates/address/) | a connection to a service | |
 
 Each has a README with the steps. Replace that README with one for your users.
 
@@ -50,7 +53,7 @@ echo '{"tool": "<tool>", "args": {}}' | go run ./src/<module>
 echo '{"event": "command", "action": "<action>", "args": {}}' | go run ./src/<module>   # ends with {"do":"end"}
 ```
 
-A plugin of data alone has nothing to run: `go run ./tools/check plugins/<name>` checks it.
+The script of a connection is tried by [playing its program](docs/connections.md#test-it). A plugin of data alone has nothing to run: `go run ./tools/check plugins/<name>` checks it.
 
 Then in agenticc. It has to be version 0.9.7 or later (`agenticc --version`): older ones know another form of these plugins.
 
@@ -112,6 +115,14 @@ Do the same before you run `./tools/publish` again: it takes every version in `i
 - Do not commit `index.json` or `dist/`. CI publishes new releases and updates `index.json` automatically after merge.
 
 ## 6. What reviewers look at
+
+**An update that asks for nothing new is installed by itself, and nobody is asked.** agenticc compares what `plugin.json` asks for, not the files. If a script changes while the manifest stays, you are the only one who sees it before it runs on every computer that has the plugin. So read the whole difference of:
+
+- `main.js`, the source of a module and what it imports, the programs of hooks (`bin/`, `hooks/`), and the text of skills, commands and agents;
+- a script of `programs` above all: it sees every chat on its connection and tells agenticc what the model said, which tool calls it made and what they cost. It has to have no way out: no `http` and no `net:<host>`, and nothing from the chat in a line that does not need it;
+- in `plugin.json` what [no question names](docs/connections.md#what-the-person-is-asked): `files`, `sign_in`, `session` and `check` of a connection, and `when` of a program. A text in `files` can tell the program to start another one.
+
+Also:
 
 - **Least privilege:** request only the permissions and hosts the plugin needs. Prefer `net:<host>` over `http`. Explain why `chat.send`, `llm`, `changes`, external programs or hooks are needed.
 - **No secrets:** no API keys, tokens, personal URLs or machine-specific paths anywhere in the repo.

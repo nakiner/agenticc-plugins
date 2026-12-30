@@ -2,6 +2,8 @@
 
 A script declared in `"code": {"js": "main.js"}` runs inside an isolated, pure-Go QuickJS virtual machine. No npm, no build step and no external runtime are needed.
 
+This page is about a script that answers events. One that [speaks to a program](connections.md#a-program-that-the-script-speaks-to) has the same language, `on` and `console`, but `program` in place of `emit`, and other limits.
+
 ## Language level
 
 The runtime has the JavaScript language as of 2025 with all its own built-ins, such as `Promise`, `BigInt`, `Map`, `Proxy`, `RegExp`, typed arrays, `Object.groupBy`, `Uint8Array.fromBase64` and `encodeURIComponent`.

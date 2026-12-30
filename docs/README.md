@@ -18,7 +18,8 @@ Everything you need to write, test and publish a plugin for agenticc.
 | Add browser sign-in (OAuth or device flow) | [auth.md](auth.md) |
 | Write tools for the model in a WebAssembly module | [tools-and-wasm.md](tools-and-wasm.md) |
 | Build a speech-to-text plugin or download large files | [speech-and-files.md](speech-and-files.md) |
-| Ship MCP servers, skills, commands, agents, hooks or connections | [parts.md](parts.md) |
+| Connect a model program or a service | [connections.md](connections.md) |
+| Ship MCP servers, skills, commands, agents or hooks | [parts.md](parts.md) |
 | Understand install, enable, idle, update, disable, remove and errors | [lifecycle-and-errors.md](lifecycle-and-errors.md) |
 | Pack and publish a plugin to this repository or your own | [publishing.md](publishing.md) |
 
@@ -29,7 +30,7 @@ Everything you need to write, test and publish a plugin for agenticc.
 - `sdk/sdk.go` — the same for a Go module, with the loop that reads requests and ends every answer
 - `templates/` — starting points for new plugins
 - `tools/check` — local checker (`go run ./tools/check [folder]`): both JSON files, the pictures, the size, that every named file is there, the headers of skills and agents, and the syntax of `main.js` where `node` is installed. It cannot run agenticc's own checks, and leaves out what changes with agenticc or needs its tables: whether a hook's `matcher` names a tool there is, whether an agent's `effort` and `tools` exist, whether the plugin's name is a built-in command, and file names that differ only in how an accent is written. agenticc refuses those when the plugin is installed or used
-- `tools/try.mjs` — runs a script without agenticc (`node tools/try.mjs plugins/<name> '<event>'`) and prints its actions; it stops where agenticc would refuse one
+- `tools/try.mjs` — runs a script without agenticc (`node tools/try.mjs plugins/<name> '<event>'`) and prints its actions, or what it says to [a program](connections.md#test-it); it stops where agenticc would refuse one
 
 All of it describes the plugin format of agenticc **0.9.7** (`"api": 2`). See [When to write `agenticc`](manifest.md#when-to-write-agenticc).
 
@@ -39,4 +40,6 @@ All of it describes the plugin format of agenticc **0.9.7** (`"api": 2`). See [W
 - [plugins/local-review](../plugins/local-review/) — JavaScript plugin with comment threads in Changes and key-value storage
 - [plugins/web-search-brave](../plugins/web-search-brave/) and [plugins/web-search-exa](../plugins/web-search-exa/) (built from [src/web-search](../src/web-search/)) — Go WebAssembly module providing a tool
 - [plugins/cua-driver](../plugins/cua-driver/) — data-only plugin with an MCP server that gets variables of the screen, and a skill
-- [plugins/muse-code](../plugins/muse-code/) — data-only plugin with an ACP connection
+- [plugins/muse-code](../plugins/muse-code/) and [plugins/agy](../plugins/agy/) — connections to programs that speak ACP; the second is only the model of agenticc's loop
+- [plugins/claude](../plugins/claude/) — connection to a program that a script speaks to
+- [plugins/openai](../plugins/openai/) — two connections to an address, with a login and with that of another program

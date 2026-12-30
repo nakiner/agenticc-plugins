@@ -1,6 +1,6 @@
 # Data parts: MCP, skills, commands, agents, hooks and connections
 
-A plugin needs no `code` to ship any of these parts. See [plugins/cua-driver](../plugins/cua-driver/) and [plugins/muse-code](../plugins/muse-code/) for examples.
+A plugin needs no `code` to ship any of these parts. Only `programs` needs a script. See [plugins/cua-driver](../plugins/cua-driver/) for an example.
 
 ## `mcp`
 
@@ -158,43 +158,6 @@ Up to **64** command hooks. A hook runs a shell command when a session event occ
 - **Add context:** exit `0` with `{"additionalContext": "..."}` (up to 16 KiB) on `SessionStart`, `UserPromptSubmit`, `PostToolUse`, `PostToolUseFailure`.
 - **Limits:** stdout and stderr are capped at **64 KiB** each. Command hooks are refused in `plan` and `review` modes.
 
-## `connections`
+## `connections` and `programs`
 
-Up to **16** agents that speak ACP. When `connections` is present, the plugin's `name` must start with a letter.
-
-```json
-{
-  "api": 2,
-  "agenticc": "0.9.7",
-  "name": "muse-code",
-  "version": "1.0.0",
-  "connections": [
-    {
-      "id": "muse",
-      "title": "Muse Code",
-      "command": "muse",
-      "args": ["acp"],
-      "env": {"MUSE_EXPERIMENTAL_ACP": "on"},
-      "pass_env": ["MUSE_REGION"],
-      "install": "Install Muse Code and run agenticc auth login muse-code_muse:acp."
-    }
-  ]
-}
-```
-
-| Field | Required | Rules |
-| --- | --- | --- |
-| `id` | yes | Part name, unique in `connections`. `<plugin>_<id>` must be at most **64 characters**. Exposed as `<plugin>_<id>:acp`. |
-| `title` | yes | What people see, 1–100 characters, one line. |
-| `command` | yes | Program to run, 1–1,000 characters, one line. Every `${…}` is an error, also in `args` and `env`. |
-| `args` | no | Up to 64 strings, ≤ 4,096 bytes each. |
-| `env` | no | As for an MCP server, also for names that differ only in case; no credential, and none that agenticc sets itself: `HOME`, `USERPROFILE`, `APPDATA`, `LOCALAPPDATA`, `TMPDIR`, `TEMP`, `TMP`, `BROWSER`. |
-| `pass_env` | no | Up to 64 variable names copied from the user's environment, if they are set; the same names are forbidden as in `env`, and none may be in both. |
-| `install` | no | Up to 500 characters, one line. Shown when `command` is not found on `PATH`, and in the store before the plugin is installed. |
-| `platforms` | no | As for an MCP server. |
-
-Windows has no sandbox for an agent: there a connection starts only with `AGENTICC_ACP_UNCONFINED=1` in the environment, and the person is told so when the plugin is enabled.
-
-Keep the `id` in later versions: a profile that uses a connection you drop or rename stays readable, but its turns are refused.
-
-Enabling writes `acp/<plugin>_<id>.json` in the agenticc home (marked with `"plugin": "<name>"`), making the connection visible in every profile of that home. Disabling, updating (if the new version drops the connection) or removing deletes that file once no other profile has the plugin enabled. The agent's private folder `acp/<plugin>_<id>/` goes when no profile has the connection any more.
+Connections to a model program or a service: [connections.md](connections.md).

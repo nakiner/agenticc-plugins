@@ -84,7 +84,8 @@ Write `${secret.<key>}` as a placeholder:
   {"do": "http", "method": "POST", "url": "https://api.example.org/notes", "headers": {"Authorization": "Bearer ${secret.token}"}, "body": "{\"title\":\"Hi\"}", "with": {"step": "create"}}
   ```
 - **In a remote `mcp` server:** inside `mcp[].headers`. agenticc sends it only to that server.
-- **Never in programs:** `${secret.<key>}` is refused in `mcp[].command`/`args`/`env`, `connections`, and `hooks`.
+- **For a connection that is an address:** name the key in its [`secret`](connections.md#an-address), without `${…}`.
+- **Never in programs:** `${secret.<key>}` is refused in `mcp[].command`/`args`/`env`, `connections`, `programs` and `hooks`.
 - **Redaction:** if a remote server echoes a secret back in a response body, header or error, agenticc replaces it with `${secret.<key>}` before the plugin sees it.
 
 `${secret.login}` is reserved for browser sign-in (`auth`); see [auth.md](auth.md).
