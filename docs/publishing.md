@@ -40,7 +40,7 @@ Required by `tools/publish` (JSON Schema in `schema/`). Not included in the down
 | `changes` | string | Required, up to 1,000 bytes, may have several lines. Release notes for this version. |
 | `needs` | string | Optional, one line, up to 200 bytes. External requirement shown in the store (for example `A Brave API key`). |
 | `platforms` | string[] | Optional list of `darwin`, `linux`, `windows` if **nothing** of the plugin works elsewhere: the store then does not offer it there. If only one MCP server or connection is limited, write `platforms` at that part in `plugin.json` instead. |
-| `build` | string | Optional relative path to a Go package folder (for example `src/web-search`). Built with `GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w" -o plugins/<name>/plugin.wasm ./<build>`. |
+| `build` | string | Optional relative path to a Go package folder (for example `src/web-search`). Built with `GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w" -o plugins/<name>/<code.wasm> ./<build>`; `plugin.json` has to name the module in `code.wasm`. |
 
 The store also takes less of two fields of `plugin.json` than agenticc does: `title` up to 120 **bytes** (60 Cyrillic letters) and `homepage` up to 512. One text past a limit would make agenticc refuse the whole list, so `tools/check` refuses it.
 
@@ -67,8 +67,8 @@ Symlinks, hidden files, names that are not valid on Windows (`a?b`, `CON.txt`), 
 
 - `plugin.json` must have `"api": 2`, `"name"` matching the folder (`^[a-z0-9][a-z0-9-]{0,63}$`), and `"version"` matching `^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$` (for example `1.0.0` or `1.2.0-beta.1`).
 - **Versions are compared as versions:** number by number, so `1.10.0` is later than `1.9.0`; a version with a tag is before the one without it (`1.0.0-beta`, then `1.0.0`); two tags are compared as text, so `beta.10` is before `beta.9`. A new version has to be later than the published one.
-- **Published versions never change.** `tools/publish` computes a `content` SHA-256 digest of all packable plugin files (plus all regular non-`*_test.go` files in `store.json`'s `build` directory, excluding `plugin.wasm`).
-- If `version` matches the current published version in `index.json` and `content` changed, `tools/publish` fails and asks you to raise `version`. So it does when `platforms` in `store.json` changed.
+- **Published versions never change.** `tools/publish` computes a `content` SHA-256 digest of all packable plugin files (plus all regular non-`*_test.go` files in `store.json`'s `build` directory, without the module that `build` makes).
+- If `version` matches the current published version in `index.json` and `content` changed, `tools/publish` fails and asks you to raise `version`. So it does when `platforms` in `store.json` changed. Other `changes` in `store.json` alone do not get into the list: `tools/publish` says so and keeps the published ones.
 - Reusing any earlier version from `versions` is also refused.
 - **A published version stays available.** It moves to `versions` with its archive, digest, `agenticc` and `platforms`, so a version that needs a newer agenticc, or fewer platforms, takes nothing from those who run the one before. `agenticc plugin install <name>@<version>` gets it. Only deleting the plugin's folder takes the plugin with all its versions out of the list.
 - Go files outside the `build` directory that the module imports, such as `sdk/`, count as its source: after a change there the next publishing asks for a new version of every plugin that uses them.
@@ -90,7 +90,7 @@ Symlinks, hidden files, names that are not valid on Windows (`a?b`, `CON.txt`), 
 | `title`, `description` (`about`, up to 2,000 bytes), `author`, `category`, `needs`, `homepage`, `changes`, `date` | Shown in the store. Without a `homepage`, `tools/publish` names the plugin's folder at GitHub. |
 | `icon`, `screenshots` | `{"url", "sha256"}`, and up to 4 of them. |
 | `parts` | Ids and names of the parts: the store marks where the plugin works (window, terminal, model) and which programs its `connections` need. |
-| `versions` | Earlier versions, newest first, each with its own fields from `version` to `changes`. |
+| `versions` | Earlier versions, newest first. Each has `version`, `api`, `agenticc`, `platforms`, `source`, `sha256`, `size`, `date`, `changes` and `content`, with the meaning they have here; `permissions` is not among them. With `versions`, the entry and each of them must have a `version`, and none twice. |
 | `content` | For `tools/publish` alone: the digest it finds a change without a new version by. |
 
 ## Hosting your own plugin repository

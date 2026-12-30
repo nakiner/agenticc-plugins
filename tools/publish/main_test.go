@@ -36,15 +36,19 @@ func TestTheDigestCoversTheWholeSource(t *testing.T) {
 	last := ""
 	for _, file := range []string{"main.go", "part/part.go", "part/words.txt"} {
 		write(filepath.Join(src, file), "x")
-		now, err := digest(dir, src)
+		now, err := digest(dir, "tool.wasm", src)
 		if err != nil || now == last {
 			t.Errorf("%s: %v, the digest does not see it", file, err)
 		}
 		last = now
 	}
 	write(filepath.Join(src, "main_test.go"), "x")
-	if now, _ := digest(dir, src); now != last {
+	if now, _ := digest(dir, "tool.wasm", src); now != last {
 		t.Error("a test asks for a new version")
+	}
+	write(filepath.Join(dir, "tool.wasm"), "x")
+	if now, _ := digest(dir, "tool.wasm", src); now != last {
+		t.Error("the module that build makes asks for a new version")
 	}
 }
 
@@ -85,7 +89,7 @@ func TestTheListNamesTheParts(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	content, err := digest(dir, "")
+	content, err := digest(dir, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,14 +162,18 @@ func TestPackHoldsTheLimits(t *testing.T) {
 	}{
 		"data/a.txt":         {1, ""},
 		"plugin.wasm":        {maxModule + 1, "plugin.wasm has"},
+		"tool.wasm":          {maxModule + 1, "tool.wasm has"},
 		"data/big":           {maxUnpacked + 1, "more than the"},
 		"data/.hidden/a.txt": {1, "not hidden"},
 	} {
-		path := filepath.Join(t.TempDir(), file)
+		path, module := filepath.Join(t.TempDir(), file), "plugin.wasm"
+		if file == "tool.wasm" {
+			module = file
+		}
 		if err := errors.Join(os.MkdirAll(filepath.Dir(path), 0o755), os.WriteFile(path, nil, 0o644), os.Truncate(path, tc.size)); err != nil {
 			t.Fatal(err)
 		}
-		_, err := pack(strings.TrimSuffix(path, string(filepath.Separator)+filepath.FromSlash(file)))
+		_, err := pack(strings.TrimSuffix(path, string(filepath.Separator)+filepath.FromSlash(file)), module)
 		if (err == nil) != (tc.want == "") || err != nil && !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%s: %v", file, err)
 		}

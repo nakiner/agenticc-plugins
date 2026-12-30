@@ -167,6 +167,7 @@ func plugin(dir string, before entry) (entry, error) {
 		API                                             int
 		Agenticc, Name, Version, Title, About, Homepage string
 		Permissions                                     []string
+		Code                                            struct{ WASM string }
 		parts
 	}
 	var store struct {
@@ -190,7 +191,10 @@ func plugin(dir string, before entry) (entry, error) {
 	if err := images(&e, before, dir); err != nil {
 		return entry{}, err
 	}
-	content, err := digest(dir, store.Build)
+	if store.Build != "" && !filepath.IsLocal(man.Code.WASM) {
+		return entry{}, errors.New("store.json: build makes the module that plugin.json names in code.wasm, and there is none")
+	}
+	content, err := digest(dir, man.Code.WASM, store.Build)
 	if err != nil {
 		return entry{}, err
 	}
@@ -200,6 +204,9 @@ func plugin(dir string, before entry) (entry, error) {
 		}
 		if !slices.Equal(slices.Sorted(slices.Values(before.Platforms)), slices.Sorted(slices.Values(store.Platforms))) {
 			return entry{}, fmt.Errorf("version %s is published already with the platforms %q, and store.json has %q: raise the version", man.Version, before.Platforms, store.Platforms)
+		}
+		if before.Changes != store.Changes {
+			fmt.Printf("kept: %s %s is published already, so its changes in the list stay as they were\n", man.Name, man.Version)
 		}
 		e.release, e.Versions = before.release, earlier(before.Versions, before.Platforms, before.Platforms)
 		e.API, e.Agenticc = man.API, man.Agenticc
@@ -212,7 +219,7 @@ func plugin(dir string, before entry) (entry, error) {
 		if !filepath.IsLocal(store.Build) {
 			return entry{}, errors.New("store.json: build has to be a folder of this repository")
 		}
-		module := filepath.Join(dir, "plugin.wasm")
+		module := filepath.Join(dir, filepath.FromSlash(man.Code.WASM))
 		defer os.Remove(module)
 		cmd := exec.Command("go", "build", "-trimpath", "-buildvcs=false", "-ldflags=-s -w", "-o", module, "./"+store.Build)
 		cmd.Env = append(os.Environ(), "GOOS=wasip1", "GOARCH=wasm", "CGO_ENABLED=0")
@@ -220,7 +227,7 @@ func plugin(dir string, before entry) (entry, error) {
 			return entry{}, fmt.Errorf("build: %w\n%s", err, out)
 		}
 	}
-	packed, err := pack(dir)
+	packed, err := pack(dir, man.Code.WASM)
 	if err != nil {
 		return entry{}, err
 	}
@@ -352,13 +359,15 @@ func files(dir string) ([]string, error) {
 	return out, err
 }
 
-func digest(dir, build string) (string, error) {
+// digest sums up what the archive is made from. module is code.wasm, which is not there yet
+// when build makes it.
+func digest(dir, module, build string) (string, error) {
 	list, err := files(dir)
 	if err != nil {
 		return "", err
 	}
 	if build != "" {
-		list = slices.DeleteFunc(list, func(f string) bool { return f == filepath.Join(dir, "plugin.wasm") })
+		list = slices.DeleteFunc(list, func(f string) bool { return f == filepath.Join(dir, filepath.FromSlash(module)) })
 		err := filepath.WalkDir(build, func(file string, d fs.DirEntry, err error) error {
 			if err == nil && d.Type().IsRegular() && !strings.HasSuffix(file, "_test.go") {
 				list = append(list, file)
@@ -419,7 +428,7 @@ func packages(build string) (files []string, err error) {
 	return files, nil
 }
 
-func pack(dir string) ([]byte, error) {
+func pack(dir, module string) ([]byte, error) {
 	list, err := files(dir)
 	if err != nil {
 		return nil, err
@@ -437,8 +446,8 @@ func pack(dir string) ([]byte, error) {
 			return nil, err
 		}
 		rel, _ := filepath.Rel(dir, file)
-		if rel == "plugin.wasm" && info.Size() > maxModule {
-			return nil, fmt.Errorf("plugin.wasm has %d bytes, and agenticc takes %d", info.Size(), maxModule)
+		if filepath.ToSlash(rel) == module && info.Size() > maxModule {
+			return nil, fmt.Errorf("%s has %d bytes, and agenticc takes %d", rel, info.Size(), maxModule)
 		}
 		if unpacked += info.Size(); unpacked > maxUnpacked {
 			return nil, fmt.Errorf("the files have more than the %d bytes agenticc unpacks", maxUnpacked)
