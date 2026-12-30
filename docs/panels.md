@@ -36,7 +36,7 @@ An element has `kind` and the fields of its row, and no other: `elements[0].done
 | `choice` | `id` (required), `label`, `options` (1–500 strings, ≤ 8 KiB each), `value` (one of `options`) | Single-choice picker. |
 | `toggle` | `id` (required), `label`, `value` (boolean) | On/off switch. |
 | `progress` | `label`, `share` (number `0`–`1`, optional) | Without `share`, shows indeterminate activity while work is running. |
-| `image` | `data` (base64 PNG, JPEG or WebP; base64 length ≤ 1 MiB), `alt` (required, 1 B–8 KiB) | Never a URL: fetch the picture with `http` and give the `body_base64` of `http.done` as `data`. |
+| `image` | `data` (a PNG, JPEG or WebP in base64; ≤ 1 MiB of bytes, before base64), `alt` (required, 1 B–8 KiB) | Never a URL: fetch the picture with `http` and give the `body_base64` of `http.done` as `data`. |
 | `button` | `id` (required), `label` (required, 1 B–8 KiB), `icon` (one of the 28 icons in [manifest.md](manifest.md)), `style` (`plain` default, `main`, `danger`), `off` (boolean, greys out the button) | Same fields are used for `buttons` inside `list` items and Changes `threads`. |
 
 ## Limits
@@ -64,4 +64,4 @@ An element has `kind` and the fields of its row, and no other: `elements[0].done
 | `image` | Image | Its `alt` text | Its `alt` text |
 | Changes thread | Inline on its diff line | Through `/<plugin>` commands | Through `agenticc <plugin>` commands |
 
-On a paired phone, only the plugin's `settings` are shown.
+The app on a phone shows only the plugin's `settings`. The web view in a phone's browser has the buttons, the panels (each as a sheet over the page) and dictation, and no settings of plugins.

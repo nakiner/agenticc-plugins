@@ -71,7 +71,7 @@ Build query strings with `encodeURIComponent` (see [plugins/weather/main.js](../
 
 Microtasks queued during script load or during an event handler (for example `Promise.resolve().then(...)`) are drained before the event finishes, sharing the same 0.5 s timeout.
 
-**An error in an `async` handler ends the work** like one that is thrown: agenticc looks at the promise the handler returns. So return or `await` every promise; what one that nobody waits for is rejected with is lost, and nobody sees it.
+**An error in an `async` handler ends the work** like one that is thrown: agenticc looks at the promise the handler returns. So return or `await` every promise. The error of one that nobody waits for is lost, and so is that of one that is rejected only in a later event.
 
 ```js
 on("open", async e => {
@@ -91,7 +91,7 @@ node tools/try.mjs plugins/weather '{"event": "open", "panel": "today"}' \
   '{"event": "http.done", "error": "no network", "with": {"step": "place", "city": "Berlin", "action": "show"}}'
 ```
 
-It stops with an error where agenticc would: at an unknown action, a field that an action or an element does not have, a missing permission, a secret where none may stand, an error in a handler, the 101st action. It does not check values and sizes, and its limits of time and memory are not those of agenticc.
+It stops with an error where agenticc would: at an unknown action, a field that an action or an element does not have, a missing permission, a secret where none may stand, an error in a handler, the 101st action. Of the answer with the error it prints no action. It does not check values and sizes, and its limits of time and memory are not those of agenticc.
 
 ## Limits
 
@@ -105,7 +105,7 @@ It stops with an error where agenticc would: at an unknown action, a field that 
 | Emitted JSON per event | 4 MiB total | Work fails |
 | Lines of `console` per event | 256 calls, 4,096 bytes each | Truncated / extra calls ignored |
 
-A few native calls that could not be stopped throw `RangeError` too: an array operation on more than 1,000,000 entries, a search in a text (`indexOf`, `replace`, `split` and the like) where the lengths of text and pattern multiplied pass 50,000,000, `JSON.stringify` deeper than 256 levels, `normalize` or `localeCompare` on more than 8,192 characters, and a `BigInt` past ±2^65536 or read from more than 65,536 characters.
+A few native calls that could not be stopped throw `RangeError` too: an array operation on more than 1,000,000 entries, a search in a text (`indexOf`, `replace`, `split` and the like) where the lengths of text and pattern multiplied pass 50,000,000, `JSON.stringify` deeper than 256 levels, `normalize` or `localeCompare` on a text with more than 1,000 combining marks in a row, a `BigInt` read from more than 65,536 characters, and one past ±2^65536 that `toString`, `join`, `replace`, `replaceAll`, `padStart`, `padEnd`, `String.raw`, `JSON.parse` or `encodeURIComponent` and its like would turn into a text.
 
 ## Unloading and state
 

@@ -2,7 +2,7 @@
 
 Permissions control what a plugin's `code` may ask agenticc to do. They are declared in `plugin.json` under `"permissions"` (up to 64 unique entries; requires `code`).
 
-Before a plugin is enabled, agenticc shows the user every permission, host, login address, external program, hook, memory limit above 64 MB, file to download, and environment variable that a program gets (`pass_env`). If a later update asks for anything more, the plugin is disabled until the user enables it again.
+Before a plugin is enabled, agenticc shows the user every permission, host, login address, external program, hook, memory limit above 64 MB, file to download, and environment variable that a program gets (`pass_env`). An update that asks for more waits for a yes: see [lifecycle-and-errors.md](lifecycle-and-errors.md).
 
 ## Available permissions
 

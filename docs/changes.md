@@ -87,7 +87,7 @@ Each thread:
 - `buttons`: up to **500** buttons (same fields as panel buttons; unique `id` per thread). Clicking one sends a `click` event with `thread` and `id`.
 - Do not send `away`: agenticc sets it when presenting threads whose code changed or lies outside the diff.
 
-Total action size limit: **4 MiB**. The threads agenticc keeps for one plugin, of all chats and views, have **8 MiB** together: beyond that those given longest ago are forgotten, a line in agenticc's log says so, and `changes.updated` comes without them when their view is opened. Answer it with the threads.
+Total action size limit: **4 MiB**. The threads agenticc keeps for one plugin, of all chats and views, have **8 MiB** together: beyond that those given longest ago are forgotten, and a line in agenticc's log says so. It remembers **32** views of a plugin: one more, and the chat that was given threads longest ago is forgotten with all its views. When such a view is opened again, `changes.updated` comes without the threads. **Answer it with the threads**, also if you showed them before. A view `branch` whose threads went for the 8 MiB stays on offer, against the base it had.
 
 ## Line tracking and `changes.updated`
 

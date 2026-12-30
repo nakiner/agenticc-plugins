@@ -100,14 +100,14 @@ Every event carries these fields:
 | Action (`do`) | Fields | Permission | Effect and limits |
 | --- | --- | --- | --- |
 | `panel` | `id` (required), `title` (≤ 8 KiB), `elements` (list, ≤ 200) | *(none)* | Redraws a declared panel in full. See [panels.md](panels.md). |
-| `composer.insert` | `text` (1 B–64 KiB) | *(none)* | Inserts text at the chat input cursor without sending. Fails in `shell` (no chat). |
+| `composer.insert` | `text` (1 B–64 KiB) | *(none)* | Inserts text at the chat input cursor without sending. Fails in `shell` (no chat). Characters that cannot be seen are left out, as in `text` and `chat.send`; those that Arabic, Hebrew, Persian, Hindi and emoji are written with stay. |
 | `notify` | `text` (1–500 chars), `level` (`info` default, or `error`) | `notify` | Shows a short notification. |
 | `progress` | `text` (≤ 8 KiB), `share` (number `0`–`1`, optional) | *(none)* | Shows what is going on and how much of it is done; disappears when work ends. |
-| `http` | `url` (required), `method` (default `GET`, 1–16 ASCII letters), `headers` (object), `body` (string ≤ 1 MiB) or `body_base64` (bytes, ≤ 1 MiB before base64), `with` (≤ 64 KiB) | `net:<host>` or `http` | Sends an HTTP request. No secret is put into `body_base64`. Up to 8 in flight, 64 per work, 30 s timeout, 4 MiB max response body (larger is an error, not truncated). |
+| `http` | `url` (required), `method` (default `GET`, 1–16 ASCII letters), `headers` (object), `body` (string ≤ 1 MiB) or `body_base64` (≤ 1 MiB of bytes, before base64), `with` (≤ 64 KiB) | `net:<host>` or `http` | Sends an HTTP request. `body` and `body_base64` together are refused, also when one is empty. No secret is put into `body_base64`. Up to 8 in flight, 64 per work, 30 s timeout, 4 MiB max response body (larger is an error, not truncated). |
 | `login` | `with` (≤ 64 KiB) | *(needs `auth`)* | Starts browser login. Only in work begun by a person's `click` or `command`, at most once per work. |
-| `store.get` | `keys` (string[]), `prefix` (string), `with` (≤ 64 KiB) | `kv` | Reads matching keys, keys with `prefix`, or both. At least one of `keys` or `prefix` is required. Scripts only (modules receive `kv`). |
+| `store.get` | `keys` (string[]), `prefix` (string), `with` (≤ 64 KiB) | `kv` | Reads matching keys, keys with `prefix`, or both. At least one of `keys` or `prefix` is required. Scripts only: a module has the store in `kv`, and `store.get` ends its work with an error. |
 | `store.set` | `values` (non-empty object; `null` deletes a key) | `kv` | Writes atomically to `kv.json` (1 MiB total). Each key is 1–256 bytes. Nothing answers it: a `store.get` emitted after it reads the new values. |
-| `text` | `text` (1 B–64 KiB) | *(needs `speech`)* | Recognized speech text in reply to `audio`; inserted at the cursor. |
+| `text` | `text` (1 B–64 KiB) | *(needs `speech`)* | The recognized text, only in work that a recording (`audio`) began; anywhere else say it in `done`. It goes to the cursor of the message field the recording was begun in, or into the draft of that chat if another one is open. |
 | `changes.threads` | `view`, `base` (only with `branch`), `threads`, `count` (≥ 0) | `changes` | Replaces all threads for `view`. See [changes.md](changes.md). |
 | `chat.send` | `text` (1 B–256 KiB) | `chat.send` | Sends one message to the current chat's agent. Only once per work begun by a person's `click` or `command` in a chat. Nothing answers it: whether the message went to the agent or was removed from the queue, the plugin is not told. |
 | `done` | `text`, `data` (any JSON), or `error` | *(none)* | Ends the work immediately. In `shell`, `text` goes to stdout (or `data` with `--json`); in chat, `text` is shown. `error` fails the work (shell exits `1`). |

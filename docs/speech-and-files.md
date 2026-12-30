@@ -49,12 +49,13 @@ Unlike ordinary event modules, a plugin with `speech` keeps its WASM module runn
    ```
    `language` is a code such as `en`, or `"auto"`, which the dictation button sends.
 3. **Answer:** the module reads the WAV file, closes it, writes one or more action lines (typically `{"do": "text", "text": "..."}`), and finishes with `{"do": "end"}`. It may use `http` like any module; the answer comes as one more event. It may not use `login`: that begins only after a `click` or a `command`, or in the plugin's settings.
+   - It has up to **5 minutes** for one event. Without `{"do": "end"}` by then it is stopped, and the next event starts it again.
    - Total output for one event (and any single line) is capped at **4 MiB**.
    - Close `/in/...` before writing `{"do": "end"}`: agenticc deletes the recording right after each event.
-   - Do not write anything to stdout after `{"do": "end"}` until the next input line arrives.
+   - After `{"do": "end"}` write nothing until the next input line arrives: it would be an error of the next event. Only blank lines are ignored.
 4. **Idle and shutdown:** after **5 minutes** without use, agenticc closes stdin. **0.2 s** later the process is ended, whatever the module does.
 
-A module that reads JSON lines in a loop until stdin reaches EOF works for both persistent speech modules and one-shot event modules. `sdk.Module.Main` in `sdk/sdk.go` is that loop:
+A module that reads JSON lines in a loop until stdin reaches EOF works for both persistent speech modules and one-shot event modules. `sdk.Module.Main` in `sdk/sdk.go` is that loop. One that ends earlier, without its `{"do": "end"}`, fails the event:
 
 ```go
 var model *recognizer // your own
