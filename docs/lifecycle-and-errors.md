@@ -30,9 +30,10 @@ If you edit a script (`code.js`) or `plugin.json` in place, agenticc detects the
 - A plugin error never breaks the chat. The user sees the plugin's name and one sentence.
 - A script that throws an uncaught error, runs past 0.5 s, or exceeds 64 MiB is stopped along with its current piece of work. The next event starts a fresh VM.
 - An invalid or forbidden action ends the current piece of work with an error naming the plugin, action and field, for example: `weather: http: the plugin has no permission for example.org`.
-- **Of a failed answer nothing is shown, inserted or sent to the chat**, also not what stood before the wrong action. The same holds for an answer that comes after the person has stopped the work. What `store.set` wrote before the wrong action stays, and so do threads.
+- **Of a failed answer nothing is shown, inserted or sent to the chat:** no panel, notice, inserted text or message, also none that stood before the error. An answer fails with a wrong action, with `done` and an `error`, and when the person has stopped the work before it came. Threads stay.
+- **Effects keep your order.** A `store.set` after a panel, a notice, an inserted text or a message waits with it, and is written or dropped with it. One before all of these is written at once and stays. So emit `chat.send` first and then the `store.set` that notes it.
 - After a request that changed something, the error of work that then fails says that the request was already carried out.
-- A plugin reports its own error with `{"do": "done", "error": "…"}` (or `{"error": "…"}` in a tool call). In the shell this prints to stderr and exits with code `1`.
+- A plugin reports its own error with `{"do": "done", "error": "…"}` (or `{"error": "…"}` in a tool call). agenticc shows it, above the panel if the work began there: draw no panel for it. In the shell this prints to stderr and exits with code `1`.
 - **Shell streams and exit codes:**
   - `stdout`: only the final result (`done.text`, or `done.data` with `--json`, or rendered panel text).
   - `stderr`: messages, progress and errors.

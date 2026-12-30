@@ -57,7 +57,7 @@ A program of an MCP server or a connection starts with few variables: `PATH`, `H
 
 A remote MCP server that uses OAuth is signed in to with `agenticc mcp login <plugin>_<server>`.
 
-A chat waits at most **5 s** for the tools of plugins' servers. A slower server gives its tools to a later turn, and is not waited for again for 5 minutes. One that is down costs only its own tools, and the chat says so.
+A chat waits at most **5 s** for the tools of plugins' servers. A slower server gives its tools to a later turn, and is not waited for again for 5 minutes, or until the person opens the plugins or switches one on or off. One that is down costs only its own tools, and the chat says so.
 
 ## `skills`
 
@@ -188,7 +188,7 @@ Up to **16** agents that speak ACP. When `connections` is present, the plugin's 
 | `title` | yes | What people see, 1–100 characters, one line. |
 | `command` | yes | Program to run, 1–1,000 characters, one line. Every `${…}` is an error, also in `args` and `env`. |
 | `args` | no | Up to 64 strings, ≤ 4,096 bytes each. |
-| `env` | no | Up to 64 environment variables; values ≤ 4,096 bytes; no credential, and none that agenticc sets itself: `HOME`, `USERPROFILE`, `APPDATA`, `LOCALAPPDATA`, `TMPDIR`, `TEMP`, `TMP`, `BROWSER`. |
+| `env` | no | As for an MCP server, also for names that differ only in case; no credential, and none that agenticc sets itself: `HOME`, `USERPROFILE`, `APPDATA`, `LOCALAPPDATA`, `TMPDIR`, `TEMP`, `TMP`, `BROWSER`. |
 | `pass_env` | no | Up to 64 variable names copied from the user's environment, if they are set; the same names are forbidden as in `env`, and none may be in both. |
 | `install` | no | Up to 500 characters, one line. Shown when `command` is not found on `PATH`, and in the store before the plugin is installed. |
 | `platforms` | no | As for an MCP server. |

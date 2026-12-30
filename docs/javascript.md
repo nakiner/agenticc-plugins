@@ -91,7 +91,7 @@ node tools/try.mjs plugins/weather '{"event": "open", "panel": "today"}' \
   '{"event": "http.done", "error": "no network", "with": {"step": "place", "city": "Berlin", "action": "show"}}'
 ```
 
-It stops with an error where agenticc would: at an unknown action, a field that an action or an element does not have, a missing permission, a secret where none may stand, an error in a handler, the 101st action. Of the answer with the error it prints no action. It does not check values and sizes, and its limits of time and memory are not those of agenticc.
+It stops with an error where agenticc would: at an unknown action, a field that an action or an element does not have, a missing permission, a secret where none may stand, an error in a handler, the 101st action. Of the answer with the error it prints no action, and beside `done` with an `error` only [what stays](lifecycle-and-errors.md#errors). It sees a number where a text belongs, but checks no other values and no sizes, and its limits of time and memory are not those of agenticc.
 
 ## Limits
 
@@ -105,7 +105,7 @@ It stops with an error where agenticc would: at an unknown action, a field that 
 | Emitted JSON per event | 4 MiB total | Work fails |
 | Lines of `console` per event | 256 calls, 4,096 bytes each | Truncated / extra calls ignored |
 
-A few native calls that could not be stopped throw `RangeError` too: an array operation on more than 1,000,000 entries, a search in a text (`indexOf`, `replace`, `split` and the like) where the lengths of text and pattern multiplied pass 50,000,000, `JSON.stringify` deeper than 256 levels, `normalize` or `localeCompare` on a text with more than 1,000 combining marks in a row, a `BigInt` read from more than 65,536 characters, and one past ±2^65536 that `toString`, `join`, `replace`, `replaceAll`, `padStart`, `padEnd`, `String.raw`, `JSON.parse` or `encodeURIComponent` and its like would turn into a text.
+A few native calls that could not be stopped throw `RangeError` too: an array operation on more than 1,000,000 entries, a search in a text (`indexOf`, `replace`, `split` and the like) where the lengths of text and pattern multiplied pass 50,000,000, `JSON.stringify` deeper than 256 levels, and `normalize` or `localeCompare` on a text with more than 1,000 combining marks in a row. A `BigInt` may have any size, but work with a very large one runs into the 0.5 s.
 
 ## Unloading and state
 

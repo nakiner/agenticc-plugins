@@ -44,7 +44,7 @@ A plugin must have `code` or at least one part (`tools`, `settings`, `actions`, 
 | `agenticc` | string | no | The least version of agenticc that runs the plugin, three numbers: `"0.9.7"`. It is read before the other fields, so an older agenticc asks for an update instead of complaining about a field. See below. |
 | `name` | string | yes | Part name (`a-z`, `0-9`, `-`, 1–64 chars), not `agenticc`. Must match the folder name. Must begin with a letter when `connections` is used. |
 | `version` | string | yes | Free text, 1–64 characters, one line. (Publishing in this repository requires `X.Y.Z` or `X.Y.Z-prerelease`; see [publishing.md](publishing.md).) |
-| `title` | string | no | Display name, up to 100 characters, one line, not `agenticc`. |
+| `title` | string | no | Display name, up to 100 characters, one line, not `agenticc`, also not with invisible characters in it. |
 | `about` | string | no | Short summary, up to 500 characters, one line. |
 | `license` | string | no | Licence identifier or short text, up to 100 characters, one line. |
 | `homepage` | string | no | `https://` address, up to 2,048 bytes. |

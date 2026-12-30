@@ -42,6 +42,7 @@ Unlike ordinary event modules, a plugin with `speech` keeps its WASM module runn
    {"do": "done", "error": "the model cannot be read; delete and download it again"}
    {"do": "end"}
    ```
+   A module that does not start is started again on the next request. The error says so by itself.
    `done` without an error ends the work too, and the recording that waits is lost: a module that is ready answers `start` with `end` alone.
 2. **Recording:** when the user finishes dictating, agenticc copies the WAV recording (16 kHz, mono, 16-bit, up to 10 minutes) into `/in` and sends an `audio` event line:
    ```json
@@ -53,6 +54,7 @@ Unlike ordinary event modules, a plugin with `speech` keeps its WASM module runn
    - Total output for one event (and any single line) is capped at **4 MiB**.
    - Close `/in/...` before writing `{"do": "end"}`: agenticc deletes the recording right after each event.
    - After `{"do": "end"}` write nothing until the next input line arrives: it would be an error of the next event. Only blank lines are ignored.
+   - Write nothing but actions to stdout. Any other line in an answer, also one that is only a zero byte, is an invalid action.
 4. **Idle and shutdown:** after **5 minutes** without use, agenticc closes stdin. **0.2 s** later the process is ended, whatever the module does.
 
 A module that reads JSON lines in a loop until stdin reaches EOF works for both persistent speech modules and one-shot event modules. `sdk.Module.Main` in `sdk/sdk.go` is that loop. One that ends earlier, without its `{"do": "end"}`, fails the event:

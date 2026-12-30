@@ -27,8 +27,11 @@ A plugin with `code` and at least one `net:<host>` permission can declare `"auth
 | `device` | string | one of `authorize` or `device` | `https://` device authorization endpoint (user enters a short code on any browser). |
 | `token` | string | yes | `https://` token endpoint. |
 | `client_id` | string | yes | Public client identifier, 1–200 characters, one line. |
-| `scopes` | string[] | no | Up to 64 scopes; each is 1–200 characters without whitespace or control characters. |
+| `scopes` | string[] | no | Up to 64 scopes; each is 1–200 characters without whitespace, control or invisible characters. |
 | `port` | integer | no | Redirect port for `authorize`, `1024`–`65535`. Default `0` picks any free port. Not allowed with `device`. |
+| `params` | object | no | Only with `authorize`: up to 16 more parameters of its address, such as `{"audience": "api"}`. Names have 1–64 letters, digits, `-` and `_`; values 1–200 characters, one line. agenticc writes `response_type`, `client_id`, `redirect_uri`, `state`, `code_challenge`, `code_challenge_method` and `scope` itself and refuses them here. |
+| `code` | string | no | Only with `authorize`: `https://` address of a service that also signs in by a code in OpenAI's own way, which is not that of `device`. `agenticc auth login <plugin>` then uses the code, the window still the browser. |
+| `check` | string | no | `https://` address that is asked once whether a new login works. A login that is not confirmed is kept all the same. |
 
 An address in a private network needs a `net:<host>` permission for its host. With `device`, the page for the code (`verification_uri` in the service's answer) has to be an `https://` address without a user name, on the host of `device`; the code and the address have at most 500 characters together, all of them visible. Another page is not opened, and `error` in `login.done` says why.
 
@@ -64,7 +67,7 @@ Write `${secret.login}` in an `http` action **header only** (never in `body` or 
 ## Consent, updates and signing out
 
 - Before enabling, the user sees the auth URLs and scopes.
-- If an update changes the auth URLs, the scopes, the `client_id` or the port, the person is asked again. One that changes `client_id` or `token`, or drops `auth`, ends the login that is kept.
+- If an update changes the auth URLs, the scopes, `params`, the `client_id` or the port, the person is asked again. One that changes `client_id` or `token`, or drops `auth`, ends the login that is kept.
 - Disabling keeps the login; removing the plugin deletes it.
 - In the desktop app the settings have "Sign in" and "Sign out" too, without your code. A loaded script then gets `settings` with `login` in `changed`.
 - Signing out deletes the local token without notifying the remote service.
