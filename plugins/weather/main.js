@@ -13,16 +13,27 @@ function ask(city, action) {
   emit({do: "http", url: places + encodeURIComponent(city), with: {step: "place", city, action}});
 }
 
+function fail(asked, error) {
+  if (asked.action === "show") draw(asked.city, [{kind: "text", text: error}]);
+  emit({do: "done", error});
+}
+
 on("http.done", e => {
   const asked = e.with;
   if (e.error || e.status !== 200) {
-    emit({do: "done", error: "open-meteo.com gave no weather: " + (e.error || "status " + e.status)});
+    fail(asked, "open-meteo.com gave no weather: " + (e.error || "status " + e.status));
     return;
   }
-  const answer = JSON.parse(e.body);
+  let answer;
+  try {
+    answer = JSON.parse(e.body);
+  } catch {
+    fail(asked, "open-meteo.com gave an unreadable answer");
+    return;
+  }
   if (asked.step === "place") {
-    if (!answer.results) {
-      emit({do: "done", error: "open-meteo.com knows no city " + asked.city});
+    if (!answer.results?.length) {
+      fail(asked, "open-meteo.com knows no city " + asked.city);
       return;
     }
     const {name, latitude, longitude} = answer.results[0];
@@ -40,7 +51,7 @@ on("http.done", e => {
   draw(asked.city, [
     {kind: "text", text: "**" + now + "** now. From [open-meteo.com](https://open-meteo.com/)."},
     {kind: "table", columns: ["Day", "Low", "High", "Rain"], rows: days.time.map((day, i) =>
-      [day, degrees(days.temperature_2m_min[i]), degrees(days.temperature_2m_max[i]), days.precipitation_probability_max[i] + " %"])},
+      [day, degrees(days.temperature_2m_min[i]), degrees(days.temperature_2m_max[i]), days.precipitation_probability_max[i] == null ? "—" : days.precipitation_probability_max[i] + " %"])},
   ]);
 });
 

@@ -39,7 +39,9 @@ on("store.value", e => {
 
 on("http.done", e => {
   if (e.error || e.status !== 200) {
-    emit({do: "done", error: "Request failed: " + (e.error || "status " + e.status)});
+    const error = "Request failed: " + (e.error || "status " + e.status);
+    draw(error);
+    emit({do: "done", error});
     return;
   }
   const summary = (e.body || "").slice(0, 200);
