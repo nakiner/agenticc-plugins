@@ -76,13 +76,14 @@ func TestAPictureIsNamedAtItsCommit(t *testing.T) {
 	}
 }
 
-// The list tells where a plugin works, and carries no more of plugin.json.
+// The list tells where a plugin works and has its connections whole, but no more of plugin.json.
 func TestTheListNamesTheParts(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "demo")
 	for file, text := range map[string]string{
 		"plugin.json": `{"api": 2, "name": "demo", "version": "1.0.0", "speech": {"label": "x"}, "skills": ["use"],
 			"ui": [{"place": "panel", "id": "p", "title": "x"}], "tools": [{"name": "t", "description": "x"}], "mcp": [{"name": "s", "command": "x"}],
-			"connections": [{"id": "a", "title": "Agent", "command": "agent", "args": ["acp"], "install": "Get it."}]}`,
+			"connections": [{"id": "a", "title": "Agent", "command": "agent", "args": ["acp"], "install": "Get it.", "host_tools": {"prefix": "p"}}, {"id": "b", "url": "https://a.example"}],
+			"programs": [{"id": "c", "title": "C", "command": "c", "find": [".c/bin"], "args": [{"args": ["x"]}], "says": {"type": ["user"]}, "platforms": ["linux"]}]}`,
 		"store.json": "{}", "icon.png": "x",
 	} {
 		if err := errors.Join(os.MkdirAll(dir, 0o755), os.WriteFile(filepath.Join(dir, file), []byte(text), 0o644)); err != nil {
@@ -98,7 +99,8 @@ func TestTheListNamesTheParts(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, _ := json.Marshal(e.Parts)
-	want := `{"ui":[{"id":"p","place":"panel"}],"speech":{},"tools":[{"name":"t"}],"mcp":[{"name":"s"}],"skills":["use"],"connections":[{"id":"a","title":"Agent","command":"agent","install":"Get it."}]}`
+	want := `{"ui":[{"id":"p","place":"panel"}],"speech":{},"tools":[{"name":"t"}],"mcp":[{"name":"s"}],"skills":["use"],"connections":[{"id":"a","title":"Agent","command":"agent","args":["acp"],"install":"Get it.","host_tools":{"prefix":"p"}},{"id":"b","url":"https://a.example"}],` +
+		`"programs":[{"id":"c","title":"C","command":"c","find":[".c/bin"],"platforms":["linux"]}]}`
 	if string(got) != want || e.API != 2 {
 		t.Errorf("api %d, parts %s", e.API, got)
 	}

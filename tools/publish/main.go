@@ -60,16 +60,18 @@ type entry struct {
 }
 
 // parts is as much of plugin.json as tells where the plugin works, in the window, in
-// the terminal or for the model, and which programs it connects to.
+// the terminal or for the model, and which connections it gives. agenticc offers a plugin by
+// them before it is installed: so those of connections are there whole, as in plugin.json.
 type parts struct {
-	UI          []named      `json:"ui,omitempty"`
-	Actions     []named      `json:"actions,omitempty"`
-	Commands    []string     `json:"commands,omitempty"`
-	Speech      *struct{}    `json:"speech,omitempty"`
-	Tools       []named      `json:"tools,omitempty"`
-	MCP         []server     `json:"mcp,omitempty"`
-	Skills      []string     `json:"skills,omitempty"`
-	Connections []connection `json:"connections,omitempty"`
+	UI          []named           `json:"ui,omitempty"`
+	Actions     []named           `json:"actions,omitempty"`
+	Commands    []string          `json:"commands,omitempty"`
+	Speech      *struct{}         `json:"speech,omitempty"`
+	Tools       []named           `json:"tools,omitempty"`
+	MCP         []server          `json:"mcp,omitempty"`
+	Skills      []string          `json:"skills,omitempty"`
+	Connections []json.RawMessage `json:"connections,omitempty"`
+	Programs    []program         `json:"programs,omitempty"`
 }
 
 type server struct {
@@ -77,12 +79,12 @@ type server struct {
 	Platforms []string `json:"platforms,omitempty"`
 }
 
-// connection is what a person can know of an agent before the plugin is installed.
-type connection struct {
+// program is what agenticc finds a program by that the plugin's script speaks to.
+type program struct {
 	ID        string   `json:"id"`
 	Title     string   `json:"title"`
 	Command   string   `json:"command"`
-	Install   string   `json:"install,omitempty"`
+	Find      []string `json:"find,omitempty"`
 	Platforms []string `json:"platforms,omitempty"`
 }
 
