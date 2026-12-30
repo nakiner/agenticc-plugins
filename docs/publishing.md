@@ -35,16 +35,16 @@ Required by `tools/publish` (JSON Schema in `schema/`). Not included in the down
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `category` | string | Store category (for example `Review`, `Search`, `Agents`, `Computer use`). |
-| `author` | string | Author name or handle. |
-| `changes` | string | Release notes for this version (copied to `index.json`). |
+| `category` | string | Required. Store category, free text (for example `Review`, `Search`, `Agents`, `Computer use`). |
+| `author` | string | Required. Author name or handle. |
+| `changes` | string | Required. Release notes for this version (copied to `index.json`). |
 | `needs` | string | Optional external requirement shown in the store (for example `A Brave API key`). |
 | `platforms` | string[] | Optional list of platforms if the plugin does not work everywhere. |
 | `build` | string | Optional relative path to a Go package folder (for example `src/web-search`). Built with `GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w" -o plugins/<name>/plugin.wasm ./<build>`. |
 
 ## Icon and screenshots
 
-- `icon.png`: **required**. PNG, recommended **256×256**, at most **256 KiB**.
+- `icon.png`: **required**. PNG, **256×256**, at most **256 KiB**.
 - `screenshots/*.png`: optional, at most **4** PNG files, at most **256 KiB** each.
 - Only shown by the store; never packed into the `.tar.gz` archive.
 

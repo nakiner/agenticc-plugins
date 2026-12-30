@@ -1,8 +1,11 @@
 package main
 
 import (
+	json "encoding/json/v2"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -103,6 +106,95 @@ func TestCheckDirImagesAndArchive(t *testing.T) {
 	probs := checkDir(dir)
 	if len(probs) < 2 {
 		t.Fatalf("expected problems for bad icon and disallowed file, got %v", probs)
+	}
+}
+
+func TestCheckDirNamesTheFault(t *testing.T) {
+	icon, err := os.ReadFile("../../templates/script/icon.png")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const agent = "---\nname: helper\ndescription: Helps.\n---\nHelp."
+	for _, tc := range []struct{ name, file, text, want string }{
+		{"good", "main.js", `on("start", () => {});`, ""},
+		{"other folder", "plugin.json", `{"api":2,"name":"other","version":"1.0.0","code":{"js":"main.js"}}`, "must be the folder's name"},
+		{"empty store.json", "store.json", `{}`, "store.json: author: is missing"},
+		{"export", "main.js", "\nexport const a = 1;", "main.js: syntax error: line 2: Unexpected token 'export'"},
+		{"await outside a function", "main.js", "const a = await 1;", "syntax error"},
+		{"return outside a function", "main.js", "return;", "syntax error"},
+		{"skill without a header", "skills/write/SKILL.md", "Write.", "skills/write/SKILL.md: must begin with a header"},
+		{"agent of another name", "agents/helper.md", strings.Replace(agent, "helper", "other", 1), "must be the file's name"},
+		{"agent with an unknown key", "agents/helper.md", strings.Replace(agent, "---\nHelp", "memory: true\n---\nHelp", 1), "memory is not one of"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := exec.LookPath("node"); err != nil && strings.Contains(tc.want, "syntax") {
+				t.Skip("needs node")
+			}
+			dir := filepath.Join(t.TempDir(), "demo")
+			for file, text := range map[string]string{
+				"plugin.json":           `{"api":2,"name":"demo","version":"1.0.0","code":{"js":"main.js"},"skills":["write"],"agents":["helper"]}`,
+				"store.json":            `{"category":"Examples","author":"A","changes":"First version."}`,
+				"icon.png":              string(icon),
+				"main.js":               "",
+				"skills/write/SKILL.md": "---\nname: write\n---\nWrite.",
+				"agents/helper.md":      agent,
+				tc.file:                 tc.text,
+			} {
+				if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, file)), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				mustWrite(t, filepath.Join(dir, file), text)
+			}
+			probs := strings.Join(checkDir(dir), "\n")
+			if tc.want == "" && probs != "" || !strings.Contains(probs, tc.want) {
+				t.Fatalf("got %q, want %q", probs, tc.want)
+			}
+		})
+	}
+}
+
+// The manifests, skills and agents shown in docs/ pass the checks themselves.
+func TestDocExamples(t *testing.T) {
+	pages, err := filepath.Glob("../../docs/*.md")
+	if err != nil || len(pages) == 0 {
+		t.Fatalf("no pages: %v", err)
+	}
+	block := regexp.MustCompile("(?ms)^```(json|markdown)\n(.*?)^```$")
+	for _, page := range pages {
+		raw, err := os.ReadFile(page)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, found := range block.FindAllStringSubmatch(string(raw), -1) {
+			var probs []string
+			if found[1] == "markdown" {
+				fields, bad := header(found[2])
+				if probs = append(bad, skillHeader(found[2])...); fields["permission_mode"] != "" {
+					probs = agentHeader(found[2], fields["name"])
+				}
+			} else if strings.Contains(found[2], `"api"`) {
+				_, probs = parseManifest([]byte(found[2]))
+			}
+			if len(probs) > 0 {
+				t.Errorf("%s: %v\n%s", page, probs, found[2])
+			}
+		}
+	}
+}
+
+func TestTryRunsAScript(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("needs node")
+	}
+	out, err := exec.Command(node, "../try.mjs", "../../templates/script", `{"event":"click","panel":"main","id":"refresh","values":{}}`).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
+	var action struct{ Do, URL string }
+	if err := json.Unmarshal([]byte(lines[len(lines)-1]), &action, json.MatchCaseInsensitiveNames(true)); err != nil || action.Do != "http" || action.URL != "https://api.example.com/status" {
+		t.Fatalf("%v: %s", err, out)
 	}
 }
 

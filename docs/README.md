@@ -27,7 +27,8 @@ Everything you need to write, test and publish a plugin for agenticc.
 - `schema/` — JSON Schemas for `plugin.json` and `store.json`
 - `sdk/agenticc.d.ts` — TypeScript types for events and actions
 - `templates/` — starting points for new plugins
-- `tools/check` — local checker (`go run ./tools/check [folder]`): both JSON files, the pictures, the size, and the syntax of `main.js` where `node` is installed
+- `tools/check` — local checker (`go run ./tools/check [folder]`): both JSON files, the pictures, the size, the headers of skills and agents, and the syntax of `main.js` where `node` is installed
+- `tools/try.mjs` — runs a script without agenticc (`node tools/try.mjs plugins/<name> '<event>'`) and prints its actions
 
 ## Working examples in this repository
 

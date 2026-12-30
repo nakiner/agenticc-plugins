@@ -5,6 +5,7 @@
   "description": "Store listing metadata for a plugin in this repository. This file is not included in the published plugin archive.",
   "type": "object",
   "additionalProperties": false,
+  "required": ["category", "author", "changes"],
   "properties": {
     "category": {
       "type": "string",

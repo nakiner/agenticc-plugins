@@ -9,5 +9,5 @@ A minimal plugin that connects an external MCP server and bundles one skill.
    For a remote server, replace `command`/`args`/`install` with `url` (and optional `type` and `headers`).
 3. Rename `skills/example/` to match the name in `skills` and edit `SKILL.md`.
 4. In `store.json`, update `author`, `category`, `needs`, and `changes`.
-5. Replace `icon.png` with your own PNG icon (at most 256 KiB).
+5. Replace `icon.png` with your own PNG icon (256×256, at most 256 KiB).
 6. Run `go run ./tools/check plugins/<your-name>` from the repository root.
