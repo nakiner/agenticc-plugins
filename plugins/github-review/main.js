@@ -18,7 +18,7 @@ on("changes.comment", e => e.thread ? answer(e.thread, e.text, e)
   : emit({do: "done", error: "this plugin answers comments that are on GitHub already; begin a new one on the pull request's page"}));
 // After a restart the comments come back by themselves, if they were read before.
 on("changes.updated", e => {
-  if (!looked.has(chatOf(e)) || e.view === "branch" && !e.threads.length) look(e, {quiet: true});
+  if (!looked.has(chatOf(e))) look(e, {quiet: true});
 });
 
 const chatOf = e => [e.workspace, e.chat, e.repo?.branch].join(" ");
@@ -66,7 +66,11 @@ on("http.done", e => {
   const sentence = wrong(e, ask.repo);
   if (sentence) stop(ask, sentence);
   else if (ask.step === "sent") look(e, {said: "Your answer is on GitHub."});
-  else steps[ask.step](e, ask, JSON.parse(e.body));
+  else {
+    let data;
+    try { data = JSON.parse(e.body); } catch { return stop(ask, "GitHub sent an unreadable answer; try again later"); }
+    steps[ask.step](e, ask, data);
+  }
 });
 
 // What to do about an answer that is none, "" for a good one.

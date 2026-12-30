@@ -1,1 +1,1 @@
-{"category": "Review", "author": "nakiner", "needs": "A clone of a repository at github.com and an access token", "changes": "First version in the store."}
+{"category": "Review", "author": "nakiner", "needs": "A clone of a repository at github.com and an access token", "changes": "Stops refetching on every update when a pull request has no comments, and handles unreadable GitHub responses."}

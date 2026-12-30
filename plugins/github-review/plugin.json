@@ -1,7 +1,7 @@
 {
   "api": 2,
   "name": "github-review",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "title": "GitHub review",
   "about": "Shows the comments of a pull request on its lines and sends your answers back.",
   "code": {"js": "main.js"},
