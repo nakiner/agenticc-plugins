@@ -1,11 +1,15 @@
 # Muse Code
 
-Adds one ACP connection, `muse-code_muse:acp`, for Muse Code. It has no code of its own: agenticc writes the connection from `plugin.json`, and the person signs in with `agenticc auth login muse-code_muse:acp`.
+Muse Code in your chats, with its own loop and tools: the connection `muse-code_muse:acp`. Before Muse Code runs one of its
+tools, agenticc asks you.
 
-The connection uses `muse acp` with `MUSE_EXPERIMENTAL_ACP=on`. That ACP mode is experimental; treat anything it does as experimental too.
+**Before.** Install Muse Code. The sign-in comes after the plugin is on, for Muse Code keeps this one apart from your own.
 
-- `plugin.json` says which program to run and which environment to pass.
-- `muse-code_muse:acp` is the connection name agenticc writes for this plugin.
-- The plugin has no actions, panels or settings.
+**Switch it on.** Install the plugin (Settings, Plugins, or `agenticc plugin install muse-code`) and switch it on. You are
+asked about the program and its variables. Then sign in with `agenticc auth login muse-code_muse:acp` and choose
+`muse-code_muse:acp` in the settings or with `/connections muse-code_muse:acp`.
 
-Install Muse Code first, then sign in with the command above. The plugin is not tried with the live program.
+agenticc has no connection to Muse Code built in. The ACP mode of Muse Code is experimental; the plugin switches it on with
+`MUSE_EXPERIMENTAL_ACP=on`. On Windows there is no sandbox for the program: it starts only with `AGENTICC_ACP_UNCONFINED=1`.
+
+The plugin is not tried with the live program.

@@ -1,1 +1,1 @@
-{"category": "Agents", "author": "nakiner", "needs": "Muse Code", "changes": "Moves to the plugin format of agenticc 0.9.7 and needs that version. Not tried with the live program yet."}
+{"category": "Agents", "author": "nakiner", "needs": "Muse Code", "changes": "The text says how to install it, sign in and switch it on. The connection keeps its name, muse-code_muse:acp.\n1.1.0: Moves to the plugin format of agenticc 0.9.7 and needs that version. Not tried with the live program yet."}

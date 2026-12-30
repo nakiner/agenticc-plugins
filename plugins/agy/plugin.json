@@ -1,0 +1,62 @@
+{
+  "api": 2,
+  "agenticc": "0.9.7",
+  "name": "agy",
+  "version": "1.0.0",
+  "title": "Antigravity",
+  "about": "The models of the Antigravity CLI (agy) you have installed, with your own sign-in.",
+  "connections": [
+    {
+      "id": "agy",
+      "title": "Antigravity",
+      "command": "agy",
+      "args": ["acp", "--agent", "${name}", "--add-dir", "${files}", "--include-default-customizations=false", "--disable-telemetry", "--log-file", "${log}"],
+      "env": {"AGY_CLI_DISABLE_AUTO_UPDATE": "true", "PYTHONUNBUFFERED": "1"},
+      "install": "Install the Antigravity CLI, run agy once in a terminal and sign in.",
+      "find": [".local/bin", ".antigravity/bin", ".npm-global/bin", ".bun/bin"],
+      "version_args": ["--version"],
+      "home": {
+        "folders": [".gemini/antigravity-cli"],
+        "keychain_without": ".gemini/antigravity-cli/antigravity-oauth-token"
+      },
+      "sign_in": {
+        "hint": "sign in with `agy` in a terminal",
+        "link_after": "Open the following link to authenticate the ACP server: ",
+        "log_missing": "You are not logged into Antigravity",
+        "log_done": ["authenticated successfully", "ChainedAuth: authenticated via"],
+        "log_show": ["keyring", "keychain", "sign-in failed"]
+      },
+      "files": [
+        {
+          "path": ".agents/agents/${name}.md",
+          "text": "---\nname: ${name}\ndescription: The model harness agenticc drives over ACP; agenticc runs every tool.\nmainAgent: true\nsubagent: false\ninheritCustomizations: false\ninheritMcp: false\nexcludeDefaultComponents: true\ntools: []\nskills: []\nplugins: [\"${files/ag:json}\"]\nrules: []\nagents: []\n---\nYou are the model of agenticc, a coding agent that runs you over the Agent Client Protocol for its owner.\nagenticc's instructions follow; its tools are your only tools, and agenticc runs each call you make.\n"
+        },
+        {"path": "ag/plugin.json", "text": "{\"name\":\"ag\"}\n"},
+        {"path": "ag/mcp_config.json", "text": "{\"mcpServers\":{\"ag\":{\"args\":[\"${relay_arg}\"],\"command\":\"${relay:json}\"}}}\n"}
+      ],
+      "host_tools": {
+        "prefix": "mcp_ag_ag_",
+        "result_bytes": 9500,
+        "call_seconds": 170,
+        "list_meta": {"antigravity/alwaysLoad": true},
+        "conversation_key": "antigravity.google/conversation_id",
+        "extra_args": ["explanation", "toolSummary", "toolAction", "waitForPreviousTools"]
+      },
+      "session": {
+        "mode": "default",
+        "titles": true,
+        "meta": {"antigravity": {"systemPrompt": {"append": "${system}"}}},
+        "commands": ["goal", "compact", "schedule", "browser", "plan", "grill-me", "teamwork", "learn", "boost", "agy-customizations", "antigravity-guide", "run-workflow", "swarm"]
+      },
+      "check": {
+        "each_session": "agentScript=true",
+        "never": ["Agent \"${name}\" not found", "failed to resolve components"]
+      },
+      "history": {
+        "file": "conversations/${session}.db",
+        "delete": ["conversations", "clean", "-y"],
+        "rest": "brain/${session}"
+      }
+    }
+  ]
+}

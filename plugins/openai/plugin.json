@@ -1,0 +1,110 @@
+{
+  "api": 2,
+  "agenticc": "0.9.7",
+  "name": "openai",
+  "version": "1.0.0",
+  "title": "ChatGPT plan",
+  "about": "The models of your ChatGPT plan, with a login of its own or with the one the Codex CLI keeps.",
+  "homepage": "https://chatgpt.com",
+  "auth": {
+    "authorize": "https://auth.openai.com/oauth/authorize",
+    "token": "https://auth.openai.com/oauth/token",
+    "client_id": "app_EMoamEEZ73f0CkXaXp7hrann",
+    "scopes": ["openid", "profile", "email", "offline_access"],
+    "port": 1455,
+    "params": {"id_token_add_organizations": "true", "codex_cli_simplified_flow": "true"},
+    "code": "https://auth.openai.com",
+    "check": "https://chatgpt.com/backend-api/me"
+  },
+  "settings": [
+    {
+      "key": "daybreak",
+      "label": "Daybreak Blue",
+      "about": "For the connection openai:oauth. Asks for OpenAI's Trusted Access for Cyber with every request. OpenAI decides each time, and the chat says what it applied.",
+      "kind": "bool"
+    },
+    {
+      "key": "daybreak_borrowed",
+      "label": "Daybreak Blue with the Codex login",
+      "about": "The same for the connection openai:borrowed.",
+      "kind": "bool"
+    }
+  ],
+  "connections": [
+    {
+      "id": "openai",
+      "title": "OpenAI — ChatGPT account",
+      "url": "https://chatgpt.com/backend-api/codex",
+      "format": "responses",
+      "chatgpt": true,
+      "secret": "login",
+      "account": "/https:~1~1api.openai.com~1auth/chatgpt_account_id",
+      "version": {"min": "0.176.0", "file": "~/.codex/models_cache.json", "at": "/client_version"},
+      "models": {
+        "url": "https://chatgpt.com/backend-api/codex/models?client_version=${version}",
+        "headers": {
+          "chatgpt-account-id": "${account}",
+          "originator": "codex_cli_rs",
+          "version": "${version}",
+          "User-Agent": "codex_cli_rs/${version} (${os}; ${arch})"
+        },
+        "list": "/models",
+        "id": "/slug",
+        "window": "/context_window",
+        "window_percent": 95,
+        "hidden": {"at": "/visibility", "values": ["hide", "hidden"]}
+      },
+      "additions": [
+        {
+          "when": {"key": "daybreak", "values": ["true"]},
+          "body": {"access_programs": {"cyber": "daybreak_blue"}},
+          "offered": {"at": "/available_access_programs/cyber", "values": ["daybreak_blue"]},
+          "applied": "/access_programs/cyber",
+          "refused": ["access_program_not_enabled", "invalid_access_program", "unsupported_access_program"]
+        }
+      ]
+    },
+    {
+      "id": "openai",
+      "title": "OpenAI — borrowed login",
+      "url": "https://chatgpt.com/backend-api/codex",
+      "format": "responses",
+      "chatgpt": true,
+      "login_file": {
+        "program": "Codex",
+        "path": "~/.codex/auth.json",
+        "access_token": "/tokens/access_token",
+        "refresh_token": "/tokens/refresh_token",
+        "id_token": "/tokens/id_token",
+        "account": "/tokens/account_id",
+        "token": "https://auth.openai.com/oauth/token",
+        "client_id": "app_EMoamEEZ73f0CkXaXp7hrann"
+      },
+      "account": "/https:~1~1api.openai.com~1auth/chatgpt_account_id",
+      "version": {"min": "0.176.0", "file": "~/.codex/models_cache.json", "at": "/client_version"},
+      "models": {
+        "url": "https://chatgpt.com/backend-api/codex/models?client_version=${version}",
+        "headers": {
+          "chatgpt-account-id": "${account}",
+          "originator": "codex_cli_rs",
+          "version": "${version}",
+          "User-Agent": "codex_cli_rs/${version} (${os}; ${arch})"
+        },
+        "list": "/models",
+        "id": "/slug",
+        "window": "/context_window",
+        "window_percent": 95,
+        "hidden": {"at": "/visibility", "values": ["hide", "hidden"]}
+      },
+      "additions": [
+        {
+          "when": {"key": "daybreak_borrowed", "values": ["true"]},
+          "body": {"access_programs": {"cyber": "daybreak_blue"}},
+          "offered": {"at": "/available_access_programs/cyber", "values": ["daybreak_blue"]},
+          "applied": "/access_programs/cyber",
+          "refused": ["access_program_not_enabled", "invalid_access_program", "unsupported_access_program"]
+        }
+      ]
+    }
+  ]
+}
