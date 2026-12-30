@@ -88,7 +88,7 @@ function written(n) {
 function show(notes, branch) {
   const count = notes.filter(n => n.state === "open" && !n.sent).length;
   for (const view of ["workspace", "chat", ...(branch ? ["branch"] : [])]) {
-    emit({do: "diff.threads", view, count, threads: notes.filter(n => n.view === view || n.place.side === "new" && view !== "branch").slice(-500).map(n => ({
+    emit({do: "diff.threads", view, count, threads: notes.filter(n => n.view === view || n.view !== "branch" && n.place.side === "new" && view !== "branch").slice(-500).map(n => ({
       id: n.id, state: n.state, place: n.place,
       notes: [{id: "text", author: "You", text: n.text, at: n.at}, ...(n.sent ? [{author: "Local review", text: "Sent to the agent", at: n.sent}] : [])],
       buttons: [{id: "resolve", label: n.state === "open" ? "Resolve" : "Open again"}, {id: "delete", label: "Delete"}]}))});
