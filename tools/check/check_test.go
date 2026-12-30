@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"unicode"
 )
 
 func TestManifestRules(t *testing.T) {
@@ -109,6 +110,11 @@ func TestManifestRules(t *testing.T) {
 		{"half a bound of an integer", `{"api":2,"name":"demo","version":"1.0.0","code":{"js":"main.js"},"settings":[{"key":"n","label":"N","kind":"integer","min":0.5}]}`, false},
 		{"number default past max", `{"api":2,"name":"demo","version":"1.0.0","code":{"js":"main.js"},"settings":[{"key":"n","label":"N","kind":"number","max":1,"default":1.5}]}`, false},
 		{"invisible in a command", `{"api":2,"name":"demo","version":"1.0.0","mcp":[{"name":"s","command":"c\u200b"}]}`, false},
+		{"the program's own name with what nobody sees", `{"api":2,"name":"demo","title":"agent\u200bicc\ufe0f","version":"1.0.0","code":{"js":"main.js"}}`, false},
+		{"another name with what nobody sees", `{"api":2,"name":"demo","title":"agent\u200bicc notes","version":"1.0.0","code":{"js":"main.js"}}`, true},
+		{"sign-in with more parameters", `{"api":2,"name":"demo","version":"1.0.0","code":{"js":"main.js"},"permissions":["net:a.example"],"auth":{"authorize":"https://a.example/a","token":"https://a.example/t","client_id":"id","params":{"audience":"api"},"code":"https://a.example","check":"https://a.example/me"}}`, true},
+		{"sign-in with a parameter of agenticc", `{"api":2,"name":"demo","version":"1.0.0","code":{"js":"main.js"},"permissions":["net:a.example"],"auth":{"authorize":"https://a.example/a","token":"https://a.example/t","client_id":"id","params":{"state":"x"}}}`, false},
+		{"parameters beside device", `{"api":2,"name":"demo","version":"1.0.0","code":{"js":"main.js"},"permissions":["net:a.example"],"auth":{"device":"https://a.example/d","token":"https://a.example/t","client_id":"id","params":{"audience":"api"}}}`, false},
 		{"connection npm_config_userconfig", `{"api":2,"name":"app","version":"1.0.0","connections":[{"id":"a","title":"A","command":"c","pass_env":["npm_config_userconfig"]}]}`, false},
 	}
 	for _, tc := range cases {
@@ -248,15 +254,20 @@ func TestTryRefusesWhatAgenticcRefuses(t *testing.T) {
 		t.Skip("needs node")
 	}
 	for script, want := range map[string]string{
-		`on("open", () => emit({do: "panel", id: "p", body: []}))`:                                   `body: there is no such field in "panel", which has: id, title, elements`,
-		`on("open", () => emit({do: "panel", id: "p", elements: [{kind: "progress", done: 1}]}))`:    `elements[0].done: there is no such field in "progress", which has: label, share`,
-		`on("open", () => emit({do: "diff.threads", view: "chat", threads: []}))`:                    `diff.threads: there is no such action`,
-		`on("open", () => emit({do: "http", url: "https://a.example/"}))`:                            `no permission for a.example`,
-		`on("open", async () => { await null; throw new Error("late"); })`:                           `late`,
-		`on("open", () => { for (let i = 0; i < 101; i++) emit({do: "progress"}); })`:                `more than 100 actions`,
-		`on("open", () => emit({do: "changes.threads", view: "chat", base: "main"}))`:                `base: is for the view branch`,
-		`on("open", () => { emit({do: "progress"}); emit({do: "nope"}); })`:                          `nothing of this answer is shown or sent: progress, nope`,
-		`on("open", () => { console.error("a"); emit({do: "progress", share: 0.5, text: "Half"}) })`: ``,
+		`on("open", () => emit({do: "panel", id: "p", body: []}))`:                                                                                            `body: there is no such field in "panel", which has: id, title, elements`,
+		`on("open", () => emit({do: "panel", id: "p", elements: [{kind: "progress", done: 1}]}))`:                                                             `elements[0].done: there is no such field in "progress", which has: label, share`,
+		`on("open", () => emit({do: "diff.threads", view: "chat", threads: []}))`:                                                                             `diff.threads: there is no such action`,
+		`on("open", () => emit({do: "http", url: "https://a.example/"}))`:                                                                                     `no permission for a.example`,
+		`on("open", async () => { await null; throw new Error("late"); })`:                                                                                    `late`,
+		`on("open", () => { for (let i = 0; i < 101; i++) emit({do: "progress"}); })`:                                                                         `more than 100 actions`,
+		`on("open", () => emit({do: "changes.threads", view: "chat", base: "main"}))`:                                                                         `base: is for the view branch`,
+		`on("open", () => { emit({do: "progress"}); emit({do: "nope"}); })`:                                                                                   `nothing of this answer is shown or sent: progress, nope`,
+		`on("open", () => emit({do: "changes.threads", view: "branch", base: 123}))`:                                                                          `base: must be a text`,
+		`on("open", () => emit({do: "http", url: "https://a.example/", body: 123}))`:                                                                          `body: must be a text`,
+		`on("open", () => emit({do: "changes.threads", view: "chat", threads: [{id: "a", state: "open", notes: [{text: 1}]}]}))`:                              `threads[0].notes[0].text: must be a text`,
+		`on("open", () => emit({do: "panel", id: "p", elements: [{kind: "table", columns: ["Day"], rows: [[1]]}]}))`:                                          `elements[0].rows: must hold texts`,
+		`on("open", () => emit({do: "panel", id: "p", elements: [{kind: "toggle", id: "t", value: true}, {kind: "field", id: "f", lines: 2, value: null}]}))`: ``,
+		`on("open", () => { console.error("a"); emit({do: "progress", share: 0.5, text: "Half"}) })`:                                                          ``,
 	} {
 		dir := t.TempDir()
 		mustWrite(t, filepath.Join(dir, "plugin.json"), `{"api":2,"name":"demo","version":"1.0.0","code":{"js":"main.js"},"permissions":["changes"],"ui":[{"place":"panel","id":"p","label":"P"}]}`)
@@ -264,6 +275,27 @@ func TestTryRefusesWhatAgenticcRefuses(t *testing.T) {
 		out, err := exec.Command(node, "../try.mjs", dir, `{"event":"open","panel":"p"}`).CombinedOutput()
 		if (err == nil) != (want == "") || !strings.Contains(string(out), want) {
 			t.Errorf("%s: %v\n%s", script, err, out)
+		}
+	}
+}
+
+// An error in done drops what agenticc held back until then, and nothing after done counts.
+func TestTryDropsWhatAnErrorDrops(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("needs node")
+	}
+	dir := t.TempDir()
+	mustWrite(t, filepath.Join(dir, "plugin.json"), `{"api":2,"name":"demo","version":"1.0.0","code":{"js":"main.js"},"permissions":["kv","changes","notify"],"ui":[{"place":"panel","id":"p","label":"P"}]}`)
+	const set, threads = `{"do":"store.set","values":{"a":1}}`, `{"do":"changes.threads","view":"chat"}`
+	for done, want := range map[string]string{
+		`{"do":"done","error":"no"}`: set + "\n" + threads,
+		`{"do":"done"}`:              set + "\n" + `{"do":"panel","id":"p"}` + "\n" + set + "\n" + threads,
+	} {
+		mustWrite(t, filepath.Join(dir, "main.js"), `on("open", () => [`+set+`, {do: "panel", id: "p"}, `+set+`, `+threads+`, `+done+`, {do: "notify", text: "late"}].forEach(a => emit(a)))`)
+		out, err := exec.Command(node, "../try.mjs", dir, `{"event":"open","panel":"p"}`).Output()
+		if err != nil || strings.TrimSpace(string(out)) != want+"\n"+done {
+			t.Errorf("%s: %v\n%s", done, err, out)
 		}
 	}
 }
@@ -346,11 +378,24 @@ func TestTheSchemaKnowsWhatCannotBeSeen(t *testing.T) {
 	if err != nil {
 		t.Skip("needs node")
 	}
-	var hidden []rune
+	var hidden, skipped, unread []rune // skipped: not read in a title; unread: refused in any
 	for r := range rune(0x110000) {
 		if invisible(r) {
 			hidden = append(hidden, r)
 		}
+		if unicode.In(r, unicode.Cf, unicode.Variation_Selector) {
+			skipped = append(skipped, r)
+		}
+		if reorders(r) {
+			unread = append(unread, r)
+		}
+	}
+	list := func(runes []rune) string {
+		raw, err := json.Marshal(runes)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(raw)
 	}
 	raw, err := json.Marshal(hidden)
 	if err != nil {
@@ -358,7 +403,18 @@ func TestTheSchemaKnowsWhatCannotBeSeen(t *testing.T) {
 	}
 	cmd := exec.Command(node, "-e", `
 const fs = require("fs"), hidden = new Set(JSON.parse(fs.readFileSync(0)));
-const defs = JSON.parse(fs.readFileSync("../../schema/plugin.schema.json")).$defs;
+const {$defs: defs, properties} = JSON.parse(fs.readFileSync("../../schema/plugin.schema.json"));
+const made = new Map(), matches = (p, text) => (made.has(p) || made.set(p, new RegExp(p, "u")), made.get(p).test(text));
+const fits = (s, text) => (!s.$ref || fits(defs[s.$ref.split("/").pop()], text)) && (!s.pattern || matches(s.pattern, text)) &&
+  (!s.not || !fits(s.not, text)) && (s.allOf ?? []).every(part => fits(part, text));
+const skipped = new Set(JSON.parse(process.argv[1])), unread = new Set(JSON.parse(process.argv[2]));
+for (let c = 0; c < 0x110000; c++) {
+  const at = String.fromCodePoint(c);
+  if (fits(properties.title, "agent" + at + "icc") === (skipped.has(c) || unread.has(c))) console.log("title", c.toString(16));
+  if (hidden.has(c) && fits(properties.auth.properties.scopes.items, "repo" + at)) console.log("scopes", c.toString(16));
+}
+if (fits(properties.title, " \ufeffAGENTicc\u200b ") || !fits(properties.title, "agent icc")) console.log("title with spaces");
+if (!fits(properties.auth.properties.scopes.items, "repo:read") || fits(properties.auth.properties.scopes.items, "a b")) console.log("scopes of words");
 for (const [name, before] of [["exactLine", "a"], ["plainArg", "a"], ["relPath", "a"], ["httpsUrl", "https://a.example/"]]) {
   const pattern = new RegExp(defs[name].pattern, "u");
   if (!pattern.test(before + "b")) console.log(name, "takes nothing");
@@ -366,7 +422,7 @@ for (const [name, before] of [["exactLine", "a"], ["plainArg", "a"], ["relPath",
     const taken = pattern.test(before + String.fromCodePoint(c) + "b");
     if (taken && hidden.has(c) || !taken && !hidden.has(c) && ["exactLine", "plainArg"].includes(name)) console.log(name, c.toString(16), taken);
   }
-}`)
+}`, list(skipped), list(unread))
 	cmd.Stdin = strings.NewReader(string(raw))
 	if out, err := cmd.CombinedOutput(); err != nil || len(out) > 0 {
 		t.Errorf("%v\n%.1000s", err, out)
@@ -384,6 +440,10 @@ func TestPluginsOfTheStoreGoOn(t *testing.T) {
 	answer := func(step, body string) string {
 		return `{"event":"http.done","status":200,"headers":{},"body":` + strconv.Quote(body) + `,"with":{"kept":1,"id":"q","repo":"a/b","number":1,"base":"main","page":1,"step":"` + step + `"},` + repo + `}`
 	}
+	const unreadable = `{"do":"done","error":"GitHub sent an unreadable answer; try again later"}`
+	note := func(file string) string {
+		return `{"state":"open","at":"2026-01-01T00:00:00Z","view":"chat","place":{"file":"` + file + `","side":"new","start":1,"end":1,"lines":["x"]}}`
+	}
 	long := strings.Repeat("Ж", 33<<10)
 	for _, tc := range []struct {
 		plugin, last string
@@ -397,6 +457,16 @@ func TestPluginsOfTheStoreGoOn(t *testing.T) {
 			`{"event":"http.done","status":200,"headers":{},"body":"{\"results\":[null]}","with":{"step":"place","city":"Berlin","action":"show"}}`}},
 		{"weather", `{"do":"done","error":"open-meteo.com gave an unreadable answer"}`, []string{
 			`{"event":"http.done","status":200,"headers":{},"body":"{\"current\":{\"temperature_2m\":\"bad\"},\"daily\":{\"time\":[],\"temperature_2m_min\":[],\"temperature_2m_max\":[],\"precipitation_probability_max\":[]}}","with":{"step":"forecast","city":"Berlin","action":"show"}}`}},
+		{"weather", `{"do":"done","error":"open-meteo.com gave an unreadable answer"}`, []string{
+			`{"event":"http.done","status":200,"headers":{},"body":"{\"current\":{\"temperature_2m\":5},\"daily\":{\"time\":[123],\"temperature_2m_min\":[5],\"temperature_2m_max\":[9],\"precipitation_probability_max\":[0]}}","with":{"step":"forecast","city":"Berlin","action":"show"}}`}},
+		{"weather", `{"do":"http","url":"https://api.open-meteo.com/v1/forecast?forecast_days=3&timezone=auto&current=temperature_2m&daily=temperature_2m_min,temperature_2m_max,precipitation_probability_max&latitude=52.5&longitude=13.4","with":{"step":"forecast","city":"Berlin","action":"show"}}`, []string{
+			`{"event":"http.done","status":200,"headers":{},"body":"{\"results\":[{\"name\":123,\"latitude\":52.5,\"longitude\":13.4}]}","with":{"step":"place","city":"Berlin","action":"show"}}`}},
+		{"github-review", unreadable, []string{answer("fork", `{"fork":true,"parent":{}}`)}},
+		{"github-review", unreadable, []string{answer("pulls", `[{"number":1,"base":{"ref":123}}]`)}},
+		{"github-review", unreadable, []string{answer("comments", `[{"id":1,"path":"a.go","line":1,"diff_hunk":123}]`)}},
+		{"github-review", unreadable, []string{answer("comments", `[{"id":1,"path":"a.go","line":"1","diff_hunk":"@@\n+a"}]`)}},
+		{"github-review", unreadable, []string{answer("comments", `[{"id":1,"path":"a.go","body":123,"subject_type":"file"}]`)}},
+		{"github-review", unreadable, []string{answer("comments", `[{"id":1,"path":"a.go","user":{"login":5},"subject_type":"file"}]`)}},
 		{"github-review", `{"do":"done","error":"GitHub sent an unreadable answer; try again later"}`, []string{answer("fork", `[]`)}},
 		{"github-review", `{"do":"done","error":"GitHub sent an unreadable answer; try again later"}`, []string{answer("pulls", `[null]`)}},
 		// A comment on a whole file is never in changes.updated, so its absence says nothing.
@@ -415,6 +485,11 @@ func TestPluginsOfTheStoreGoOn(t *testing.T) {
 			`{"event":"http.done","status":200,"headers":{},"body":"null","with":{"id":"q","repo":"a/b","step":"pulls"},` + repo + `}`}},
 		{"local-review", `{"do":"done","error":"a comment holds up to 64 KiB of text; shorten it"}`, []string{
 			`{"event":"command","action":"comment","args":{"place":{"file":"a.go","side":"new","start":1,"end":1,"lines":["a"]},"text":"` + long + `"}}`}},
+		// Two comments of one moment keep their order, whatever that of the store.
+		{"local-review", `{"do":"done","text":"a a.go:1\n    x\nA\n\nb a.go:1\n    x\nB"}`, []string{
+			`{"event":"store.value","workspace":"w","chat":"c","with":{"then":"list"},"values":{"w/c/b":` + note("a.go") + `,"w/c/b/text":"B","w/c/a":` + note("a.go") + `,"w/c/a/text":"A"}}`}},
+		{"local-review", `{"do":"done","error":"comment a is too long for one message; shorten or delete it"}`, []string{
+			`{"event":"store.value","workspace":"w","chat":"c","with":{"then":"submit"},"values":{"w/c/a":` + note(strings.Repeat("a/", 14000)+"a.go") + `,"w/c/a/text":"` + strings.Repeat("x", 60000) + `"}}`}},
 		{"local-review", `{"do":"done","error":"a comment holds up to 64 KiB of text; shorten it"}`, []string{
 			`{"event":"command","action":"edit","args":{"id":"a","text":"` + long + `"}}`}},
 	} {

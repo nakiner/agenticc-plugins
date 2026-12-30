@@ -5,7 +5,8 @@
 // Several events may follow each other. Nothing carries the actions out: an answer
 // such as http.done or store.value is one more event you pass. An action that agenticc
 // would refuse for its fields or for a missing permission ends the run with the reason, and
-// none of that answer is printed: agenticc shows and sends nothing of it.
+// none of that answer is printed: agenticc shows and sends nothing of it. What an error in
+// done drops, and what stands after done, is not printed either.
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
@@ -43,9 +44,17 @@ const parts = {
 };
 const needs = {"notify": "notify", "chat.send": "chat.send", "store.get": "kv", "store.set": "kv", "changes.threads": "changes"};
 
+// The fields that hold a text, and those that hold a list of texts, or of rows of them.
+const texts = new Set("id title text level method url body body_base64 prefix view base error label placeholder alt icon style detail author at file side state".split(" "));
+const lists = new Set("columns rows options keys lines before after".split(" "));
+const noText = value => value != null && typeof value !== "string"; // agenticc takes null for an empty one
+
 function only(object, own, name, at = "") {
-  for (const field of Object.keys(object)) {
+  for (const [field, value] of Object.entries(object)) {
     if (!own.split(" ").includes(field)) throw new Error(`${at}${field}: there is no such field in "${name}", which has: ${own.replaceAll(" ", ", ")}`);
+    const text = texts.has(field) || field === "value" && name !== "toggle" || field === "data" && name === "image";
+    if (text && noText(value)) throw new Error(`${at}${field}: must be a text`);
+    if (lists.has(field) && name !== "field" && [value].flat(2).some(noText)) throw new Error(`${at}${field}: must hold texts`);
   }
 }
 
@@ -83,7 +92,7 @@ function check({do: name, ...rest}) {
   if (name === "http") {
     if (rest.headers && (typeof rest.headers !== "object" || Array.isArray(rest.headers))) throw new Error("headers: must be an object");
     for (const [header, value] of Object.entries(rest.headers ?? {})) {
-      if (typeof value !== "string") throw new Error(`headers.${header}: must be a text`);
+      if (noText(value)) throw new Error(`headers.${header}: must be a text`);
     }
     if ("body" in rest && "body_base64" in rest) throw new Error("body_base64: is in place of body; give one of them");
     const secrets = text => [...String(text ?? "").matchAll(/\$\{secret\.([^}]*)\}/g)].map(use => use[1]);
@@ -101,6 +110,19 @@ function check({do: name, ...rest}) {
       if (key !== "login" && !(manifest.settings ?? []).some(s => s.kind === "secret" && s.key === key)) throw new Error(`\${secret.${key}} names no setting of kind secret`);
     }
   }
+}
+
+// What counts of an answer: nothing after done. An error in it drops what is shown, inserted or
+// sent, and each store.set after one of these.
+function counting(answer) {
+  const end = answer.findIndex(action => action.do === "done");
+  if (end < 0) return answer;
+  let held = false;
+  return answer.slice(0, end + 1).filter(action => {
+    const waits = ["panel", "composer.insert", "notify", "chat.send"].includes(action.do);
+    held ||= waits;
+    return !answer[end].error || !waits && action.do !== "progress" && !(held && action.do === "store.set");
+  });
 }
 
 let answer = [];
@@ -178,5 +200,7 @@ for (const line of lines) {
       stop(`${action?.do}: ${error.message}`);
     }
   }
-  for (const action of answer) console.log(JSON.stringify(action));
+  const kept = counting(answer), dropped = answer.filter(action => !kept.includes(action));
+  if (dropped.length) console.error("dropped, by an error in done or because it stands after done:", dropped.map(action => action.do).join(", "));
+  for (const action of kept) console.log(JSON.stringify(action));
 }

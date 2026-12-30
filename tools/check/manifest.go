@@ -59,6 +59,7 @@ var (
 		"PostToolUseFailure", "PermissionRequest", "PreCompact", "PostCompact",
 		"Stop", "SubagentStart", "SubagentStop", "Notification",
 	}
+	ownParams        = []string{"response_type", "client_id", "redirect_uri", "state", "code_challenge", "code_challenge_method", "scope"}
 	setForAgent      = []string{"HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "TMPDIR", "TEMP", "TMP", "BROWSER"}
 	withheldEnvExact = []string{
 		"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY",
@@ -115,12 +116,15 @@ type manifest struct {
 	} `json:"ui"`
 	Speech *struct{} `json:"speech"`
 	Auth   *struct {
-		Authorize string   `json:"authorize"`
-		Device    string   `json:"device"`
-		Token     string   `json:"token"`
-		ClientID  string   `json:"client_id"`
-		Scopes    []string `json:"scopes"`
-		Port      int      `json:"port"`
+		Authorize string            `json:"authorize"`
+		Device    string            `json:"device"`
+		Token     string            `json:"token"`
+		ClientID  string            `json:"client_id"`
+		Scopes    []string          `json:"scopes"`
+		Port      int               `json:"port"`
+		Params    map[string]string `json:"params"`
+		Code      string            `json:"code"`
+		Check     string            `json:"check"`
 	} `json:"auth"`
 	Files []struct {
 		Name   string `json:"name"`
@@ -417,7 +421,13 @@ func (m manifest) validate() []string {
 	c.name("name", m.Name, pluginNameRE, slugWords)
 	c.exact("version", m.Version)
 	for _, f := range [][2]string{{"name", m.Name}, {"title", m.Title}} {
-		if strings.EqualFold(strings.TrimSpace(f[1]), "agenticc") {
+		seen := strings.Map(func(r rune) rune {
+			if unicode.In(r, unicode.Cf, unicode.Variation_Selector) {
+				return -1
+			}
+			return r
+		}, f[1])
+		if strings.EqualFold(strings.TrimSpace(seen), "agenticc") {
 			c.fail(f[0], "%q is the name of the program itself", f[1])
 		}
 	}
@@ -749,6 +759,24 @@ func (m manifest) checkSpeechAndAuth(c *checker) {
 		}
 		if a.Port != 0 && (a.Port < 1024 || a.Port > 65535 || a.Authorize == "") {
 			c.fail("auth.port", "must be from 1024 to 65535 and is for authorize")
+		}
+		if a.Authorize == "" && (a.Code != "" || len(a.Params) > 0) {
+			c.fail("auth", "params and code go with authorize")
+		}
+		if a.Code != "" {
+			c.https("auth.code", a.Code, false)
+		}
+		if a.Check != "" {
+			c.https("auth.check", a.Check, false)
+		}
+		c.count("auth.params", len(a.Params), 16)
+		for _, k := range slices.Sorted(maps.Keys(a.Params)) {
+			c.name("auth.params", k, toolNameRE, "1-64 letters, digits, hyphens and underscores")
+			c.text("auth.params."+k, a.Params[k], true, 200)
+			c.exact("auth.params."+k, a.Params[k])
+			if slices.Contains(ownParams, k) {
+				c.fail("auth.params."+k, "is written by agenticc: remove it")
+			}
 		}
 		if !slices.ContainsFunc(m.Permissions, func(p string) bool { return strings.HasPrefix(p, "net:") }) {
 			c.fail("auth", "needs a net:<host> permission")
