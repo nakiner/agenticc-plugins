@@ -1,0 +1,18 @@
+{
+  "api": 2,
+  "agenticc": "0.9.7",
+  "name": "example-address",
+  "version": "1.0.0",
+  "title": "Example service",
+  "about": "Starter plugin that connects a service with an API key.",
+  "settings": [{"key": "key", "label": "API key", "kind": "secret"}],
+  "connections": [
+    {
+      "id": "example-address",
+      "title": "Example service",
+      "url": "https://llm.example.com/v1",
+      "format": "openai",
+      "secret": "key"
+    }
+  ]
+}

@@ -7,18 +7,32 @@
 // would refuse for its fields or for a missing permission ends the run with the reason, and
 // none of that answer is printed: agenticc shows and sends nothing of it. What an error in
 // done drops, and what stands after done, is not printed either.
+//
+// A script that speaks to a program (docs/connections.md) is tried with the functions that
+// agenticc calls, each by its name with what it is given:
+//
+//	node tools/try.mjs plugins/<name> '{"line": {"hello": true}}' '{"turn": {"prompt": [{"text": "Hi"}]}}' '{"cut": null}'
+//
+// You play the program: no program is started. What the script calls of program.* is printed.
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 
 const [dir, ...lines] = process.argv.slice(2);
 if (!lines.length) {
-  console.error(`usage: node tools/try.mjs plugins/<name> '{"event": "open", "panel": "main"}'`);
+  console.error(`usage: node tools/try.mjs plugins/<name> '{"event": "open", "panel": "main"}'
+   or: node tools/try.mjs plugins/<name> '{"line": {…}}' '{"turn": {"prompt": [{"text": "Hi"}]}}'   # a script of programs`);
   process.exit(2);
 }
 const manifest = JSON.parse(fs.readFileSync(path.join(dir, "plugin.json"), "utf8"));
 if (!manifest.code?.js) {
   console.error("plugin.json names no script in code.js; a Go module is tried with: echo '<request>' | go run ./src/<module>");
+  process.exit(2);
+}
+const given = lines.map(line => JSON.parse(line));
+const asProgram = given.every(one => !("event" in one));
+if (asProgram ? !manifest.programs?.length : given.some(one => !("event" in one))) {
+  console.error('an event needs "event"; the functions of a script that speaks to a program need programs in plugin.json, and stand in a run without events');
   process.exit(2);
 }
 const near = s => Math.min(Math.max(0, s.min ?? -Infinity), s.max ?? Infinity);
@@ -126,6 +140,7 @@ function counting(answer) {
 }
 
 let answer = [];
+const state = {}; // of a script that speaks to a program
 const handlers = [];
 const log = (...args) => console.error("log:", ...args);
 const world = vm.createContext({
@@ -135,12 +150,14 @@ const world = vm.createContext({
     return () => void handlers.splice(handlers.indexOf(entry), 1);
   },
   emit(action) {
+    if (asProgram) throw new Error("emit: a script that speaks to a program calls program.*, and has no actions");
     const text = JSON.stringify(action);
     if (text === undefined) throw new TypeError("emit value is not JSON-serializable");
     if (answer.push(JSON.parse(text)) > 100) throw new RangeError("more than 100 actions for one event");
   },
   console: {log, debug: log, info: log, warn: log, error: log},
 });
+if (asProgram) world.program = Object.freeze(programFunctions());
 vm.runInContext("delete globalThis.Intl; delete globalThis.WebAssembly", world);
 
 // A script has these; Node.js has them from version 25 on. It runs in the script's world.
@@ -178,9 +195,9 @@ try {
   stop(error);
 }
 
-for (const line of lines) {
-  const given = JSON.parse(line);
-  const event = {agenticc: "0.9.7", surface: "window", locale: "en", workspace: "w5f1c2a9b3d8e4f01", chat: "main", ...given, settings: {...settings, ...given.settings}};
+if (asProgram) runProgram();
+else for (const one of given) {
+  const event = {agenticc: "0.9.7", surface: "window", locale: "en", workspace: "w5f1c2a9b3d8e4f01", chat: "main", ...one, settings: {...settings, ...one.settings}};
   const named = handlers.filter(h => h.type === event.event);
   const always = handlers.filter(h => !h.type);
   answer = [];
@@ -203,4 +220,119 @@ for (const line of lines) {
   const kept = counting(answer), dropped = answer.filter(action => !kept.includes(action));
   if (dropped.length) console.error("dropped, by an error in done or because it stands after done:", dropped.map(action => action.do).join(", "));
   for (const action of kept) console.log(JSON.stringify(action));
+}
+
+// --- A script that speaks to a program. -----------------------------------------------
+
+// programFunctions are program.*, each printed with what it was given.
+function programFunctions() {
+  const text = value => {
+    if (typeof value !== "string") throw new Error("a text is missing");
+    return value;
+  };
+  const say = (name, value) => console.log(JSON.stringify({[name]: value}));
+  const kinds = {
+    ready: {models: "object", plan: "string"},
+    reply: {text: "string", thinking: "string", calls: "object", usage: "object", partial: "boolean", keep: "string", cause: "string"},
+    end: {unmetered: "string", priced: "object"},
+    fail: {kind: "string", message: "string", shown: "string", status: "number", resets_at: "number", retry: "boolean", never_sent: "boolean",
+      reason: "string", tokens: "number", tool: "string", arguments: "string", unmetered: "string"},
+    limit: {status: "string", resetsAt: "number", rateLimitType: "string", utilization: "number"},
+  };
+  kinds.skipped = kinds.reply;
+  const told = (name, value) => { // what the script tells as JSON text
+    const object = JSON.parse(text(value));
+    for (const [field, one] of Object.entries(object)) {
+      const kind = kinds[name][field];
+      if (!kind) console.error(`${name}: agenticc knows no field ${field}`);
+      else if (one !== null && typeof one !== kind) throw new Error(`${name}: ${field}: must be of the kind ${kind}`);
+    }
+    for (const call of object.calls ?? []) if (typeof call.args !== "string") throw new Error(`${name}: calls: args must be a text, the JSON as the model wrote it`);
+    say(name, object);
+  };
+  const at = (value, steps) => steps.reduce((v, step) => v !== null && typeof v === "object" && Object.hasOwn(v, step) ? v[step] : undefined, value);
+  const inputs = {};
+  let file = null;
+  return {
+    send(line) {
+      const value = JSON.parse(text(line));
+      for (const [member, allowed] of Object.entries(spoken().says)) {
+        const found = at(value, member.split("."));
+        if (found === undefined && member.includes(".")) continue;
+        if (!allowed.includes(found)) throw new Error(`send: the plugin may not write ${member} ${JSON.stringify(found) ?? "(nothing)"} to the program; says in plugin.json has: ${allowed.join(", ")}`);
+      }
+      say("send", value);
+    },
+    ready(answer) { told("ready", answer); state.ready = true; },
+    text(t) { say("text", text(t)); },
+    thinking(t) { say("thinking", text(t)); },
+    input(key, tool, piece) { inputs[key] = (inputs[key] ?? "") + text(piece); say("input", {key, tool, piece}); },
+    input_text: key => inputs[key] ?? "",
+    reply(r, more) { told("reply", r); if (more === true) say("more", "agenticc waits for program.end"); },
+    skipped(r) { told("skipped", r); },
+    end(x) { told("end", x); },
+    fail(f) { told("fail", f); },
+    limit(l) { told("limit", l); },
+    window(model, window, max_output) { say("window", {model, window, max_output}); },
+    within(ms) { say("within", ms); },
+    own(id) { say("own", text(id)); state.own = true; },
+    file() { file = state.own && state.file ? state.file.values() : null; return file !== null; },
+    next: () => file?.next().value ?? null,
+    // The text as it was written, but for what JSON.parse makes of a number or of spaces.
+    raw(where, whole = state.line) { return JSON.stringify(at(JSON.parse(whole), text(where).split("."))) ?? null; },
+    object(t) { try { const v = JSON.parse(t); return v !== null && typeof v === "object" && !Array.isArray(v); } catch { return false; } },
+    uuid: () => crypto.randomUUID(),
+    mark() { say("mark", true); },
+    dropped(n) { say("dropped", n); },
+    broken() { say("broken", true); },
+    trace(note) { console.error("trace:", text(note)); },
+  };
+}
+
+function spoken() { return manifest.programs.find(p => p.id === state.id) ?? manifest.programs[0]; }
+
+function runProgram() {
+  const names = ["begin", "restore", "turn", "line", "late", "cut", "stop", "rest", "resume_at", "unreadable"];
+  const begin = {model: "", version: "1.0.0", session: crypto.randomUUID(), work: "/work", now: Date.now(), tools: [], marked: false, messages: 0, side: false};
+  const call = (name, ...args) => {
+    const run = handlers.find(h => h.type === name)?.run;
+    if (!run && ["turn", "line", "cut"].includes(name)) throw new Error(`the script has no on("${name}", …), which agenticc needs`);
+    const result = run?.(...args);
+    if (typeof result?.then === "function") throw new Error("the function is async, and agenticc waits for none");
+    return result;
+  };
+  // The command line that the values make (docs/connections.md), and the lines sent first.
+  const start = () => {
+    const spec = spoken(), values = {system_file: "<system_file>", model: begin.model, tools: begin.tools.map(t => t.name).join(), session: begin.session, resume: state.restored ? "1" : "", list: begin.list ? "1" : ""};
+    const holds = when => !when || (when[0] === "!" ? !values[when.slice(1)] : !!values[when]);
+    const fill = value => value.replace(/\$\{([a-z_]+)\}/g, (_, name) => values[name] ?? "");
+    const shown = arg => /^[\w.,:=/<>*-]+$/.test(arg) ? arg : JSON.stringify(arg);
+    console.error("agenticc would start:", spec.command, ...(spec.args ?? []).filter(a => holds(a.when)).flatMap(a => a.args.map(fill)).map(shown));
+    for (const line of spec.opening ?? []) console.log(JSON.stringify({opening: line}));
+  };
+  let begun = false, started = false;
+  for (const one of given) {
+    for (const [name, value] of Object.entries(one)) {
+      try {
+        if (name === "program") { state.id = value; continue; }
+        if (name === "file") { state.file = value.map(line => JSON.stringify(line)); continue; } // the program's session file
+        if (!names.includes(name)) throw new Error(`agenticc calls no such function; it is one of ${names.join(", ")}. "file" gives the lines of the session file, "program" the id of one of programs`);
+        if (name === "begin") Object.assign(begin, value);
+        if (!begun) call("begin", JSON.stringify(begin));
+        begun = true;
+        if (name === "begin") continue;
+        if (name !== "restore" && !started) { start(); started = true; }
+        if (name === "turn" && !state.ready) throw new Error("agenticc waits for program.ready before it: give the line at which the script calls that first");
+        state.line = name === "line" ? JSON.stringify(value) : undefined;
+        const result = call(name, ...["restore", "turn", "line"].includes(name) ? [JSON.stringify(value)] : name === "unreadable" ? [value] : []);
+        if (name === "restore") {
+          state.restored = true;
+          for (const line of (result ?? "").split("\n").filter(Boolean)) console.log(JSON.stringify({transcript: JSON.parse(line)}));
+        } else if (name === "cut") console.log(JSON.stringify({cut: JSON.parse(result)}));
+        else if (["rest", "resume_at", "unreadable"].includes(name)) console.log(JSON.stringify({[name]: result ?? null}));
+      } catch (error) {
+        stop(`${name}: ${error.message}`);
+      }
+    }
+  }
 }

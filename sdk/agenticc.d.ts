@@ -1,7 +1,8 @@
 // Type definitions for agenticc JavaScript plugins (API 2).
 // Use via `/// <reference path="../../sdk/agenticc.d.ts" />` or a jsconfig.json.
 // No build step is needed. The runtime has the JavaScript language, on, emit and console,
-// and nothing of a browser or Node.js. An action and an element have only the fields listed
+// in a script that speaks to an installed program also program (at the end of this file), and
+// nothing of a browser or Node.js. An action and an element have only the fields listed
 // here: agenticc refuses one with another field.
 
 type Surface = "window" | "web" | "terminal" | "shell";
@@ -383,6 +384,12 @@ declare function on<K extends keyof EventMap>(event: K, handler: (e: EventMap[K]
 /** Register a handler for every event. Returns a function that removes it. */
 declare function on(handler: (e: AgenticcEvent) => void | Promise<void>): () => void;
 
+/**
+ * Register a function of a script that speaks to an installed program ("programs" in plugin.json, docs/connections.md).
+ * agenticc calls it by its name and awaits no promise. turn, line and cut are needed.
+ */
+declare function on<K extends keyof ProgramCalls>(name: K, handler: ProgramCalls[K]): () => void;
+
 /** Send an action to agenticc. */
 declare function emit(action: AgenticcAction): void;
 
@@ -393,4 +400,185 @@ declare const console: {
   info(...args: any[]): void;
   warn(...args: any[]): void;
   error(...args: any[]): void;
+};
+
+// --- A script that speaks to an installed program ("programs", docs/connections.md). ---
+// Each text said to be JSON is read with JSON.parse and made with JSON.stringify.
+
+/** What agenticc calls. A call may take 20 s and 256 MB. */
+interface ProgramCalls {
+  /** A process is about to start. JSON of ProgramBegin. */
+  begin: (begin: string) => void;
+  /** One turn of a chat that goes on, JSON of ProgramTurn. Returns its lines of the transcript. */
+  restore: (turn: string) => string;
+  /** What the round brings: send it. JSON of ProgramStep. */
+  turn: (step: string) => void;
+  /** One line of the program. */
+  line: (text: string) => void;
+  /** Nothing came in the time of program.within. */
+  late: () => void;
+  /** The reply broke off. Returns what there is of it: JSON of ProgramReply. */
+  cut: () => string;
+  /** Ask the program to end its turn. */
+  stop: () => void;
+  /** The round is over. Returns a note that begin gets when the chat starts again. */
+  rest: () => string | null;
+  /** Where a second process may resume the session. */
+  resume_at: () => string;
+  /** Whether this error says that a transcript was not read. */
+  unreadable: (error: string) => boolean;
+}
+
+interface ProgramTool {
+  name: string;
+  description: string;
+  /** JSON Schema, as JSON. */
+  parameters: string;
+}
+
+interface ProgramBegin {
+  model: string;
+  /** The program's; empty without version_args. */
+  version: string;
+  session: string;
+  /** The folder the program runs in, which is agenticc's. */
+  work: string;
+  /** Milliseconds since 1970. */
+  now: number;
+  tools: ProgramTool[];
+  /** program.mark was called in an earlier process. */
+  marked: boolean;
+  /** How many messages the chat has. */
+  messages: number;
+  /** A side request, without tools. */
+  side: boolean;
+  /** What rest returned. */
+  note?: string;
+  /** Only the models are asked for: tell them in program.ready. */
+  list?: boolean;
+}
+
+/** data is base64, or a name for it: pass it on whole. */
+interface ProgramImage {
+  type: string;
+  data: string;
+}
+
+interface ProgramMessage {
+  text: string;
+  /** agenticc's own note, not the person's words. */
+  host?: boolean;
+  images?: ProgramImage[];
+}
+
+interface ProgramCall {
+  id: string;
+  tool: string;
+  /** JSON, as the model wrote it. */
+  args: string;
+}
+
+interface ProgramResult {
+  id: string;
+  tool?: string;
+  args?: string;
+  text: string;
+}
+
+interface ProgramStep {
+  prompt?: ProgramMessage[];
+  results?: ProgramResult[];
+  notes?: string[];
+  images?: ProgramImage[];
+}
+
+interface ProgramTurn {
+  role: "user" | "assistant" | "results";
+  /** The number of the message it begins with. */
+  at: number;
+  messages?: ProgramMessage[];
+  text?: string;
+  calls?: ProgramCall[];
+  /** What keep of the reply was. */
+  kept?: string;
+  /** A keep of another model. */
+  foreign?: string;
+  results?: ProgramResult[];
+  notes?: ProgramMessage[];
+  /** The call whose result the notes follow. */
+  notes_for?: string;
+  /** The results that the next turn(step) brings. */
+  open?: boolean;
+}
+
+interface ProgramReply {
+  text?: string;
+  thinking?: string;
+  calls?: ProgramCall[];
+  usage?: { input?: number; output?: number; read?: number; write?: number; write_long?: number; reasoning?: number };
+  partial?: boolean;
+  /** JSON of blocks that come back as kept. */
+  keep?: string;
+  /** Of a skipped message: why there is another request. */
+  cause?: string;
+}
+
+interface ProgramFailure {
+  /** Another kind is an error like "plain". */
+  kind: "turn" | "limit" | "login" | "ended" | "stream" | "restart" | "output_limit" | "model_refused" | "paused" | "call" | "plain";
+  message: string;
+  /** What is kept of the reply: what cut returns, or only what was used. */
+  shown?: "partial" | "billed" | "";
+  status?: number;
+  /** Seconds since 1970. */
+  resets_at?: number;
+  retry?: boolean;
+  never_sent?: boolean;
+  reason?: string;
+  tokens?: number;
+  tool?: string;
+  arguments?: string;
+  unmetered?: string;
+}
+
+/** Only in a script that agenticc runs for one of programs. */
+declare const program: {
+  /** One line to the program, JSON. says in plugin.json holds what it may be. */
+  send(line: string): void;
+  /** The program is ready. JSON: {} or, for list, {"models": [{"id", "name", "about", "efforts", "thinking_off"}], "plan"}. */
+  ready(answer: string): void;
+  text(piece: string): void;
+  thinking(piece: string): void;
+  /** More of the arguments of a call. */
+  input(key: string, tool: string, piece: string): void;
+  input_text(key: string): string;
+  /** The reply is whole, JSON of ProgramReply. With more, end has to follow. */
+  reply(reply: string, more?: boolean): void;
+  /** A message that held nothing for the chat, JSON of ProgramReply: only its use counts. */
+  skipped(reply: string): void;
+  /** JSON: {} or {"unmetered", "priced": {"input", "output", "read", "write", "write_long", "usd"}}. */
+  end(extra: string): void;
+  /** JSON of ProgramFailure. */
+  fail(failure: string): void;
+  /** JSON: {"status", "resetsAt", "rateLimitType", "utilization"}. */
+  limit(limit: string): void;
+  window(model: string, window: number, maxOutput: number): void;
+  /** late is called if no line comes in this time; 0 ends it. */
+  within(ms: number): void;
+  /** The id of the program's session file. */
+  own(id: string): void;
+  /** Opens that file; next reads its lines. */
+  file(): boolean;
+  next(): string | null;
+  /** A member (a path with dots) of the line being read, or of text, as it was written. */
+  raw(path: string, text?: string): string | null;
+  /** Whether a text is one JSON object. */
+  object(text: string): boolean;
+  uuid(): string;
+  mark(): void;
+  /** So many kept blocks of another model were left out. */
+  dropped(blocks: number): void;
+  /** Nothing may go on in this process. */
+  broken(): void;
+  trace(note: string): void;
 };

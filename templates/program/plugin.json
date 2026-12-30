@@ -1,0 +1,24 @@
+{
+  "api": 2,
+  "agenticc": "0.9.7",
+  "name": "example-program",
+  "version": "1.0.0",
+  "title": "Example program",
+  "about": "Starter plugin whose script speaks to an installed program.",
+  "code": {"js": "main.js"},
+  "programs": [
+    {
+      "id": "example-program",
+      "title": "Example Program",
+      "command": "example-model",
+      "install": "Install example-model from its project page and sign in with it.",
+      "version_args": ["--version"],
+      "versions": {"min": "1.0.0", "tested": "1.2.0"},
+      "args": [
+        {"args": ["chat", "--system-file", "${system_file}"]},
+        {"when": "model", "args": ["--model", "${model}"]}
+      ],
+      "says": {"kind": ["ask", "stop"]}
+    }
+  ]
+}

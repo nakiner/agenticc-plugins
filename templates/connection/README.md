@@ -1,14 +1,11 @@
 # Connection plugin template
 
-A minimal plugin that registers an external agent speaking ACP.
+A connection to a program that speaks ACP. No code. [docs/connections.md](../../docs/connections.md) has the fields, also for a program that uses the person's own sign-in or agenticc's tools.
 
 ## What to change
 
 1. Copy this folder to `plugins/<your-name>/`.
-2. In `plugin.json`, update `name` (must start with a letter), `title`, `about`, and `connections`.
-   The full connection name `<name>_<id>` must be at most 64 characters.
-   Its `title` is what people see. `env` gives the program a value, `pass_env` names variables of the person's environment
-   that it gets too; one variable stands in one of them. `platforms` limits it to `darwin`, `linux` or `windows`.
+2. In `plugin.json`, update `name`, `title`, `about` and `connections`. The person picks it as `<name>_<id>:acp`: do not change that later.
 3. In `store.json`, update `author`, `category`, `needs`, and `changes`.
 4. Replace `icon.png` with your own PNG icon (256×256, at most 256 KiB), and this `README.md` with one for the users.
 5. Run `go run ./tools/check plugins/<your-name>` from the repository root.
