@@ -99,7 +99,7 @@ Action JSON is parsed strictly: unknown fields are rejected and end the current 
 | `http` | `url` (required), `method` (default `GET`, 1–16 ASCII letters), `headers` (object), `body` (string ≤ 1 MiB), `with` (≤ 64 KiB) | `net:<host>` or `http` | Sends an HTTP request. Up to 8 in flight, 64 per work, 30 s timeout, 4 MiB max response body (larger is an error, not truncated). |
 | `login` | `with` (≤ 64 KiB) | *(needs `auth`)* | Starts browser login. Only in work begun by a person's `click` or `command`, at most once per work. |
 | `store.get` | `keys` (string[]), `prefix` (string), `with` (≤ 64 KiB) | `kv` | Reads matching keys, keys with `prefix`, or both. At least one of `keys` or `prefix` is required. Scripts only (modules receive `kv`). |
-| `store.set` | `values` (non-empty object; `null` deletes a key) | `kv` | Writes atomically to `kv.json` (1 MiB total). Each key is 1–256 bytes. |
+| `store.set` | `values` (non-empty object; `null` deletes a key) | `kv` | Writes atomically to `kv.json` (1 MiB total). Each key is 1–256 bytes. Nothing answers it: a `store.get` emitted after it reads the new values. |
 | `text` | `text` (1 B–64 KiB) | *(needs `speech`)* | Recognized speech text in reply to `audio`; inserted at the cursor. |
 | `diff.threads` | `view`, `base` (only with `branch`), `threads`, `count` (≥ 0) | `changes` | Replaces all threads for `view`. See [changes.md](changes.md). |
 | `chat.send` | `text` (1 B–256 KiB) | `chat.send` | Sends one message to the current chat's agent. Only once per work begun by a person's `click` or `command` in a chat. |

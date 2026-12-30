@@ -5,7 +5,7 @@ This repository is the public plugin store for agenticc (`https://github.com/nak
 ## Where the truth stands
 
 - Full contract: [docs/README.md](docs/README.md) (manifest, permissions, events/actions, JavaScript runtime, panels, Changes, settings/secrets, auth, WASM tools, speech/files, data parts, lifecycle, publishing)
-- JSON Schemas: `schema/` (`plugin.json` and `store.json`)
+- JSON Schemas: `schema/plugin.schema.json` and `schema/store.schema.json`
 - Event/action types: `sdk/agenticc.d.ts`
 - Starting points: `templates/`
 - Publishing rules: `tools/publish/main.go` and `.github/workflows/publish.yml`

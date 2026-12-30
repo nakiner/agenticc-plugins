@@ -29,7 +29,7 @@ When a panel comes into view, agenticc sends an `open` event. The plugin draws t
 | --- | --- | --- |
 | `text` | `text` (≤ 64 KiB) | Markdown without HTML and without images. Only `https://` links without a username or password are clickable. If a link's label names a different host than its URL, agenticc shows the real host beside it. |
 | `table` | `columns` (1–12 strings), `rows` (0–500 rows, each ≤ `columns.length` cells) | Each column header and cell is at most 8 KiB. |
-| `list` | `items` (0–500 objects) | Each item has `id` (required, unique in the list, ≤ 256 B), `label` (≤ 8 KiB), optional `detail` (≤ 8 KiB), optional `buttons` (up to 500, unique `id` per item). Clicking an item's button sends `click` with both `id` and `item`. |
+| `list` | `items` (0–500 objects) | Each item has `id` (required, unique in the list, ≤ 256 B), `label` (≤ 8 KiB), optional `detail` (≤ 8 KiB), optional `buttons` (up to 500, unique `id` per item). Clicking an item's button sends `click` with `id` (the button's) and `item` (the list item's `id`). |
 | `field` | `id` (required), `label`, `value` (string ≤ 64 KiB), `placeholder`, `lines` (integer height) | Text input. Does not fire events while typing. |
 | `choice` | `id` (required), `label`, `options` (1–500 strings, ≤ 8 KiB each), `value` (one of `options`) | Single-choice picker. |
 | `toggle` | `id` (required), `label`, `value` (boolean) | On/off switch. |
