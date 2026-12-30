@@ -164,7 +164,7 @@ func plugin(dir string, before entry) (entry, error) {
 	}
 	if before.Version == man.Version {
 		if before.Content != content {
-			return entry{}, fmt.Errorf("version %s is published already and its files changed: raise the version", man.Version)
+			return entry{}, fmt.Errorf("version %s is published already and its files changed: raise the version (or revert index.json, if only your own trial run listed it)", man.Version)
 		}
 		e.release, e.Versions = before.release, before.Versions
 		return e, nil
