@@ -163,12 +163,16 @@ func TestPackHoldsTheLimits(t *testing.T) {
 		"data/a.txt":         {1, ""},
 		"plugin.wasm":        {maxModule + 1, "plugin.wasm has"},
 		"tool.wasm":          {maxModule + 1, "tool.wasm has"},
+		"other.wasm":         {maxModule + 1, "other.wasm has"},
 		"data/big":           {maxUnpacked + 1, "more than the"},
 		"data/.hidden/a.txt": {1, "not hidden"},
 	} {
 		path, module := filepath.Join(t.TempDir(), file), "plugin.wasm"
 		if file == "tool.wasm" {
 			module = file
+		}
+		if file == "other.wasm" {
+			module = "./" + file
 		}
 		if err := errors.Join(os.MkdirAll(filepath.Dir(path), 0o755), os.WriteFile(path, nil, 0o644), os.Truncate(path, tc.size)); err != nil {
 			t.Fatal(err)

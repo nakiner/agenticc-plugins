@@ -16,8 +16,10 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.base_ref }}
         run: |
-          git fetch --depth 1 origin "${{ github.base_ref }}"
+          git fetch --depth 1 origin "$BASE"
           git diff --exit-code FETCH_HEAD -- index.json || { echo "index.json is written only by the publish job: revert index.json in this pull request."; exit 1; }
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with: {go-version-file: go.mod, cache: false}
@@ -35,7 +37,11 @@ jobs:
     steps:
       # The commit that was checked, with the list as the last run left it.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - run: git fetch --depth 1 origin main && { git checkout FETCH_HEAD -- index.json || true; }
+      # Without a list it is the first run. Any other fault ends the job: the earlier versions are only there.
+      - run: |
+          git fetch --depth 1 origin main
+          list=$(git ls-tree --name-only FETCH_HEAD index.json)
+          if [ -n "$list" ]; then git checkout FETCH_HEAD -- index.json; fi
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with: {go-version-file: go.mod, cache: false}
       - run: go run ./tools/check

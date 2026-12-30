@@ -446,7 +446,7 @@ func pack(dir, module string) ([]byte, error) {
 			return nil, err
 		}
 		rel, _ := filepath.Rel(dir, file)
-		if filepath.ToSlash(rel) == module && info.Size() > maxModule {
+		if rel == filepath.Clean(filepath.FromSlash(module)) && info.Size() > maxModule {
 			return nil, fmt.Errorf("%s has %d bytes, and agenticc takes %d", rel, info.Size(), maxModule)
 		}
 		if unpacked += info.Size(); unpacked > maxUnpacked {
