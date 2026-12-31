@@ -86,6 +86,8 @@ type program struct {
 	Command   string   `json:"command"`
 	Find      []string `json:"find,omitempty"`
 	Platforms []string `json:"platforms,omitempty"`
+	// When: it is another way to run what has its name, and is not in the list.
+	When *struct{} `json:"when,omitempty"`
 }
 
 type named struct {
@@ -138,6 +140,10 @@ func run() error {
 		last document
 	)
 	next := index{Plugins: []entry{}} // agenticc refuses null
+	retired := map[string]string{}
+	if err := read("retired.json", &retired); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
 	raw, err := os.ReadFile("index.json")
 	if err == nil {
 		if err = json.Unmarshal(raw, &last); err == nil {
@@ -154,6 +160,9 @@ func run() error {
 	}
 	folders, err := filepath.Glob("plugins/*/plugin.json")
 	if err != nil {
+		return err
+	}
+	if err := old.gone(folders, retired); err != nil {
 		return err
 	}
 	for _, file := range folders {
@@ -177,6 +186,28 @@ func run() error {
 	}
 	raw = document{Plugins: list}.text()
 	return os.WriteFile("index.json", raw, 0o644)
+}
+
+// gone holds what is no longer in the list to retired.json, which has a sentence for each name.
+// Whoever has such a plugin keeps it, without updates. Were a folder lost by mistake, all its
+// versions would leave the list; were its name given to another plugin, those people would get
+// that one as an update.
+func (x index) gone(folders []string, retired map[string]string) error {
+	for _, file := range folders {
+		if name := filepath.Base(filepath.Dir(file)); retired[name] != "" {
+			return fmt.Errorf("plugins/%s: the name is in retired.json, and who still has that plugin would get this one as its update: choose another name", name)
+		}
+	}
+	for _, e := range x.Plugins {
+		if slices.Contains(folders, filepath.Join("plugins", e.Name, "plugin.json")) {
+			continue
+		}
+		if retired[e.Name] == "" {
+			return fmt.Errorf("plugins/%s is not there, and the list has the plugin: bring the folder back, or say in retired.json what takes its place, and all its versions leave the list", e.Name)
+		}
+		fmt.Printf("gone: %s %s, by retired.json\n", e.Name, e.Version)
+	}
+	return nil
 }
 
 // list is the value of "plugins". agenticc refuses the whole list past these limits.
@@ -222,6 +253,7 @@ func plugin(dir string, before entry) (entry, error) {
 	if man.Agenticc != "" && !leastRE.MatchString(man.Agenticc) {
 		return entry{}, fmt.Errorf("plugin.json: agenticc: %q must be a version such as 0.9.7", man.Agenticc)
 	}
+	man.Programs = slices.DeleteFunc(man.Programs, func(p program) bool { return p.When != nil })
 	e := entry{Name: man.Name, Title: man.Title, Description: man.About, Author: store.Author, Category: store.Category,
 		Homepage: man.Homepage, Needs: store.Needs, Permissions: man.Permissions, Parts: &man.parts}
 	if e.Homepage == "" {

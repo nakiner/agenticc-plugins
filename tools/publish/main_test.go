@@ -83,7 +83,8 @@ func TestTheListNamesTheParts(t *testing.T) {
 		"plugin.json": `{"api": 2, "name": "demo", "version": "1.0.0", "speech": {"label": "x"}, "skills": ["use"],
 			"ui": [{"place": "panel", "id": "p", "title": "x"}], "tools": [{"name": "t", "description": "x"}], "mcp": [{"name": "s", "command": "x"}],
 			"connections": [{"id": "a", "title": "Agent", "command": "agent", "args": ["acp"], "install": "Get it.", "host_tools": {"prefix": "p"}}, {"id": "b", "url": "https://a.example"}],
-			"programs": [{"id": "c", "title": "C", "command": "c", "find": [".c/bin"], "args": [{"args": ["x"]}], "says": {"type": ["user"]}, "platforms": ["linux"]}]}`,
+			"programs": [{"id": "c", "title": "C", "command": "c", "find": [".c/bin"], "args": [{"args": ["x"]}], "says": {"type": ["user"]}, "platforms": ["linux"]},
+				{"id": "a", "when": {"key": "how", "values": ["x"]}, "args": [{"args": ["y"]}]}]}`,
 		"store.json": "{}", "icon.png": "x",
 	} {
 		if err := errors.Join(os.MkdirAll(dir, 0o755), os.WriteFile(filepath.Join(dir, file), []byte(text), 0o644)); err != nil {
@@ -103,6 +104,50 @@ func TestTheListNamesTheParts(t *testing.T) {
 		`"programs":[{"id":"c","title":"C","command":"c","find":[".c/bin"],"platforms":["linux"]}]}`
 	if string(got) != want || e.API != 2 {
 		t.Errorf("api %d, parts %s", e.API, got)
+	}
+}
+
+// A plugin leaves the list only when retired.json says so, and its name is not given away.
+func TestAPluginThatIsGone(t *testing.T) {
+	t.Chdir(t.TempDir())
+	write := func(file, text string) {
+		t.Helper()
+		if err := errors.Join(os.MkdirAll(filepath.Dir(file), 0o755), os.WriteFile(file, []byte(text), 0o644)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add := func(name string) {
+		write("plugins/"+name+"/plugin.json", `{"api": 2, "name": "`+name+`", "version": "1.0.0", "skills": ["use"]}`)
+		write("plugins/"+name+"/store.json", "{}")
+		write("plugins/"+name+"/icon.png", "x")
+	}
+	add("old")
+	if err := run(); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := os.ReadFile("index.json")
+	if err := os.RemoveAll("plugins/old"); err != nil {
+		t.Fatal(err)
+	}
+	add("new")
+	if err := run(); err == nil || !strings.Contains(err.Error(), "plugins/old is not there") {
+		t.Errorf("a folder that is lost: %v", err)
+	}
+	if now, _ := os.ReadFile("index.json"); string(now) != string(before) {
+		t.Errorf("the list changed: %s", now)
+	}
+	write("retired.json", `{"old": "new takes its place"}`)
+	for range 2 { // the second time the list has it no more
+		if err := run(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if now, _ := os.ReadFile("index.json"); strings.Contains(string(now), `"old"`) || !strings.Contains(string(now), `"new"`) {
+		t.Errorf("the list: %s", now)
+	}
+	add("old")
+	if err := run(); err == nil || !strings.Contains(err.Error(), "choose another name") {
+		t.Errorf("the name of a plugin that is gone: %v", err)
 	}
 }
 
