@@ -67,7 +67,7 @@ A plugin must have `code` or at least one part (`tools`, `settings`, `actions`, 
 
 ### When to write `agenticc`
 
-This documentation describes the format of agenticc **0.9.7**. An older version takes many of these manifests too and then fails while the plugin works, because it knows other names of actions and elements. So write `"agenticc": "0.9.7"` whenever the plugin
+This documentation describes the format of agenticc **0.9.7**. An older version takes many of these manifests too and then fails while the plugin works, because it knows other names of actions and elements. So write `"agenticc": "0.9.7"`, which `tools/check` holds you to, whenever the plugin
 
 - has a script, or a module that answers events,
 - has `speech`, `connections`, `programs`, `pass_env`, `platforms`, or `min`/`max` of a `number`.

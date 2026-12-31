@@ -30,7 +30,7 @@ Everything you need to write, test and publish a plugin for agenticc.
 - `sdk/sdk.go` — the same for a Go module, with the loop that reads requests and ends every answer
 - `templates/` — starting points for new plugins
 - `tools/check` — local checker (`go run ./tools/check [folder]`): both JSON files, the pictures, the size, that every named file is there, the headers of skills and agents, and the syntax of `main.js` where `node` is installed. It cannot run agenticc's own checks, and leaves out what changes with agenticc or needs its tables: whether a hook's `matcher` names a tool there is, whether an agent's `effort` and `tools` exist, whether the plugin's name is a built-in command, and file names that differ only in how an accent is written. agenticc refuses those when the plugin is installed or used
-- `tools/try.mjs` — runs a script without agenticc (`node tools/try.mjs plugins/<name> '<event>'`) and prints its actions, or what it says to [a program](connections.md#test-it); it stops where agenticc would refuse one
+- `tools/try.mjs` — runs a script without agenticc (`node tools/try.mjs plugins/<name> '<event>'`) and prints its actions, or what it says to [a program](connections.md#test-it); it stops at an answer that agenticc would refuse for its form
 
 All of it describes the plugin format of agenticc **0.9.7** (`"api": 2`). See [When to write `agenticc`](manifest.md#when-to-write-agenticc).
 

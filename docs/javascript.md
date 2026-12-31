@@ -93,7 +93,7 @@ node tools/try.mjs plugins/weather '{"event": "open", "panel": "today"}' \
   '{"event": "http.done", "error": "no network", "with": {"step": "place", "city": "Berlin", "action": "show"}}'
 ```
 
-It stops with an error where agenticc would: at an unknown action, a field that an action or an element does not have, a missing permission, a secret where none may stand, an error in a handler, the 101st action. Of the answer with the error it prints no action, and beside `done` with an `error` only [what stays](lifecycle-and-errors.md#errors). It sees a number where a text belongs, but checks no other values and no sizes, and its limits of time and memory are not those of agenticc.
+It stops with an error where agenticc would: at an unknown action, a field that an action or an element does not have, a missing permission, a secret where none may stand, a `chat.send` or `login` that no click or command began, an error in a handler, the 101st action. Of the answer with the error it prints no action, and beside `done` with an `error` only [what stays](lifecycle-and-errors.md#errors). It sees a number where a text belongs, but checks no other values and no sizes, and its limits of time and memory are not those of agenticc.
 
 ## Limits
 

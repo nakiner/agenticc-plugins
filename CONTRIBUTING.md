@@ -57,30 +57,32 @@ The script of a connection is tried by [playing its program](docs/connections.md
 
 Then in agenticc. It has to be version 0.9.7 or later (`agenticc --version`): older ones know another form of these plugins.
 
-Copy your plugin folder into a profile's plugins directory (or use a temporary profile with `AGENTICC_HOME` so you do not touch your main setup):
+Give it a home folder for tests, so your own profiles stay as they are. All that you start in this shell uses it:
 
 ```sh
-# Copy into a profile (replace <profile> with your profile name, e.g. default):
-mkdir -p ~/.agenticc/profiles/<profile>/plugins/<name>
-cp -r plugins/<name>/. ~/.agenticc/profiles/<profile>/plugins/<name>/
+export AGENTICC_HOME="$(mktemp -d)"
+agenticc plugin install --details ./plugins/<name>   # copies it and shows what it asks for
+agenticc plugin enable <name>                        # if you were not asked whether to switch it on
 ```
 
-If your plugin uses Go WASM, build `plugin.wasm` into the copied folder:
+Do not copy the folder by hand: only switching it on makes a connection to a program that speaks ACP. After a change run `agenticc plugin remove <name>` and install it again.
+
+If your plugin uses Go WASM, build the module before you install it, and remove it from `plugins/<name>/` afterwards:
 
 ```sh
 GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w" \
-  -o ~/.agenticc/profiles/<profile>/plugins/<name>/plugin.wasm ./src/<module>
+  -o plugins/<name>/plugin.wasm ./src/<module>
 ```
 
 Then test on every surface your plugin supports:
 
-- **Desktop app:** open **Settings → Plugins → Plugins**, choose the folder with **Folder…** at the end of the page (or copy it as above), switch the plugin on, check its settings, panels, buttons and Changes threads.
+- **Desktop app**, started from this shell: open **Settings → Plugins → Plugins**, choose the folder with **Folder…** at the end of the page unless it is installed already, switch the plugin on, check its settings, panels, buttons and Changes threads.
 - **Terminal chat:** run `/plugins` to verify it is listed and enabled, `/<name>` to open its panel, `/<name> <action>` for commands, and `/config` for settings.
 - **Shell:**
   ```sh
   agenticc <name>                                # print panel or list actions
   agenticc <name> <action> [args...]             # run an action
-  agenticc plugin run --profile <profile> --json <name> <action>
+  agenticc plugin run --json <name> <action>
   agenticc plugin secret <name> <key>            # test a secret setting
   ```
 
@@ -120,7 +122,7 @@ Do the same before you run `./tools/publish` again: it takes every version in `i
 
 - `main.js`, the source of a module and what it imports, the programs of hooks (`bin/`, `hooks/`), and the text of skills, commands and agents;
 - a script of `programs` above all: it sees every chat on its connection and tells agenticc what the model said, which tool calls it made and what they cost. It has to have no way out: no `http` and no `net:<host>`, and nothing from the chat in a line that does not need it;
-- in `plugin.json` what [no question names](docs/connections.md#what-the-person-is-asked): `files`, `sign_in`, `session` and `check` of a connection, and `when` of a program. A text in `files` can tell the program to start another one.
+- in `plugin.json` what [no question names](docs/connections.md#what-the-person-is-asked), and the texts in `files`, `meta` and `opening` of a connection: they can tell the program to start another one, and a person reads them only in the exact lines.
 
 Also:
 

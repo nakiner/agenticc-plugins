@@ -18,8 +18,8 @@ This repository is the public plugin store for agenticc (`https://github.com/nak
 2. Copy a starter from `templates/` into `plugins/<name>/` (and `src/<module>/` if Go WASM).
 3. Write `plugin.json` (with `"agenticc": "0.9.7"`, see [docs/manifest.md](docs/manifest.md#when-to-write-agenticc)), code/data, `store.json`, `icon.png` (256×256 PNG, ≤ 256 KiB) and `README.md`.
 4. Add Go tests in `src/<module>/` if writing a WASM module. Tests of a script stay outside `plugins/<name>/`.
-5. Try a script with `node tools/try.mjs plugins/<name> '<event>'` ([one of a connection](docs/connections.md#test-it)) and a module with `echo '<request>' | go run ./src/<module>`. Then test locally in agenticc (copy into a temporary `AGENTICC_HOME` profile and run `agenticc plugin run --profile <p> <name> ...`).
-6. Run every check below, then remove generated files (`dist/`, `index.json`, and a `plugin.wasm` you built yourself).
+5. Try a script with `node tools/try.mjs plugins/<name> '<event>'` ([one of a connection](docs/connections.md#test-it)) and a module with `echo '<request>' | go run ./src/<module>`. Then test it in agenticc with a home folder of its own ([CONTRIBUTING.md](CONTRIBUTING.md#3-try-it-locally)).
+6. Run every check below, and remove a `plugin.wasm` you built yourself.
 
 ## Commands to check
 
@@ -31,7 +31,7 @@ go test ./...
 go run ./tools/publish
 ```
 
-Each time after `go run ./tools/publish`, delete `dist/` and revert/remove `index.json`.
+Each time after `go run ./tools/publish`, delete `dist/` and revert `index.json`.
 
 ## Hard rules
 
@@ -65,5 +65,3 @@ Each time after `go run ./tools/publish`, delete `dist/` and revert/remove `inde
 | Using `"http"` permission with `${secret.key}` | Secrets require an explicit `"net:<host>"` permission ([docs/permissions.md](docs/permissions.md)). |
 | Writing `null` in WASM tool `kv_set` expecting key deletion | Tool `kv_set` merges keys as-is; only event `store.set` deletes on `null` ([docs/tools-and-wasm.md](docs/tools-and-wasm.md)). |
 | Answering `start` or `audio` of a `speech` module with `done`, or leaving `/in/...` open | End with `{"do": "end"}`; `done` ends the work and loses the recording that waits. Close the audio file first ([docs/speech-and-files.md](docs/speech-and-files.md)). |
-| Changing files of an already-published plugin without bumping `version` | Raise `version` in `plugin.json` and update `changes` in `store.json` ([docs/publishing.md](docs/publishing.md)). |
-| Committing `index.json` or `dist/` | Revert `index.json` and delete `dist/`; CI updates them on push to `main`. |

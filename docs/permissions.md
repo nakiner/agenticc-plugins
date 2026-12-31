@@ -2,7 +2,7 @@
 
 Permissions control what a plugin's `code` may ask agenticc to do. They are declared in `plugin.json` under `"permissions"` (up to 64 unique entries; requires `code`).
 
-Before a plugin is enabled, agenticc shows the user every permission, host, login address, external program, hook, memory limit above 64 MB, file to download, and environment variable that a program gets (`pass_env`). An update that asks for more waits for a yes: see [lifecycle-and-errors.md](lifecycle-and-errors.md).
+Before a plugin is enabled, agenticc says in a few plain sentences what it asks for: permissions, hosts, sign-ins, programs with the variables they get, hooks, what the model is offered, memory above 64 MB, files to download. The exact lines, with every argument, address and text, are behind them (`--details` in the shell). An update that asks for more waits for a yes: see [lifecycle-and-errors.md](lifecycle-and-errors.md).
 
 ## Available permissions
 
@@ -36,7 +36,7 @@ No permission grants any of the following to plugin code (`js` or `wasm`):
 - Reading arbitrary files on the computer (only files the user explicitly passes to a `file` or `place` argument, audio files in `audio`, or declared `files` under `/files/` for a module)
 - Writing files on the computer (only the 1 MiB `kv` store)
 - Starting programs or spawning processes from plugin code (external programs can only be declared up front in `mcp`, `hooks`, `connections` or `programs`, where the user sees them before enabling)
-- Reading the chat history or other messages (only the single message whose `message` button was clicked)
+- Reading the chat history or other messages (only the single message whose `message` button was clicked). **A script of [`programs`](connections.md#a-program-that-the-script-speaks-to) is the exception:** it gets the whole chats on its connection, with the tool calls and their results. The person is told so, and such a plugin can reach no network
 - Reading a secret or login token (agenticc substitutes `${secret.<key>}` on the host and redacts it from responses)
 - Approving tool calls or permissions
 - Changing agenticc's own settings or other plugins' data
