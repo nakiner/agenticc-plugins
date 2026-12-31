@@ -45,10 +45,11 @@ let held = [];            // tool calls it asked about before their message ende
 let todo = {};            // what this round brings
 let results = new Map();  // results it has not asked for yet
 let openCall = null;      // the transcript left this call pending
-let m = null;             // the message being read
+let m = message();        // the message being read
 let streamed = sum(), hour = 0;               // use of the messages since the last result line
 let reported = {}, costs = {}, total = 0;     // the last result line's running totals
-let limit = null, skipped = 0, waiting = false, replied = false, stopping = false, opening = false;
+let limit = null, skipped = 0, replied = false, stopping = false, opening = false;
+let waiting = 0;          // until when complete waits for a call's arguments, 0 for not
 
 // --- The transcript a new process resumes from. -----------------------------
 
@@ -207,12 +208,13 @@ on("resume_at", () => {
 
 on("stop", () => {
   stopping = true;
+  waiting = 0;
   send({type: "control_request", request_id: "req_interrupt", request: {subtype: "interrupt"}});
 });
 
 on("turn", text => {
   todo = JSON.parse(text);
-  limit = null; skipped = 0; waiting = replied = false;
+  limit = null; skipped = 0; waiting = 0; replied = false;
   m = message();
   results = new Map((todo.results || []).filter(r => !openCall || r.id === openCall).map(r => [r.id, r]));
   todo.last = todo.results?.at(-1).id;
@@ -229,13 +231,20 @@ on("turn", text => {
 
 on("line", text => {
   const e = JSON.parse(text);
+  if (waiting) { // the time of within begins anew with each line
+    const left = waiting - Date.now();
+    if (left <= 0) return late();
+    program.within(left);
+  }
   switch (e.type) {
     case "stream_event": return e.event && event(e.event);
     case "control_request": return e.request && answer({id: e.request_id, request: e.request, input: undefined});
     case "control_response": return opened(e.response);
     case "assistant":
-      for (const [i, c] of (Array.isArray(e.message?.content) ? e.message.content : []).entries())
-        if (c.type === "tool_use" && c.id && m) m.read.set(c.id, program.raw(`message.content.${i}.input`));
+      for (const [i, c] of (Array.isArray(e.message?.content) ? e.message.content : []).entries()) {
+        const input = c.type === "tool_use" && c.id ? program.raw(`message.content.${i}.input`) : null;
+        if (input !== null) m.read.set(c.id, input);
+      }
       return waiting && complete();
     case "system": return e.subtype === "init" && accept(e);
     case "rate_limit_event": {
@@ -244,7 +253,7 @@ on("line", text => {
       if (!replied) limit = l;
       return program.limit(JSON.stringify({status: l.status, resetsAt: l.resetsAt, rateLimitType: l.rateLimitType, utilization: l.utilization}));
     }
-    case "result": return result(e);
+    case "result": return waiting ? late() : result(e);
   }
 });
 
@@ -267,7 +276,6 @@ function models(answer) {
 
 // accept checks what the program says it runs with, before any of its output is used.
 function accept(e) {
-  if (!m) m = message(); // before the first round
   for (const name of e.tools || []) {
     if (!offered.has(bare(name))) return fail("plain", "the binary reports a tool agenticc did not offer: " + name, {shown: "billed"});
     if (bare(name) !== name) program.mark();
@@ -280,7 +288,7 @@ function accept(e) {
   checked = true;
 }
 
-const message = () => ({blocks: new Map(), read: new Map(), usage: {}, started: false, stopped: false, stop: ""});
+function message() { return {blocks: new Map(), read: new Map(), usage: {}, started: false, stopped: false, stop: ""}; }
 
 function event(e) {
   if (replied) return program.broken(); // a further message nobody asked for
@@ -377,7 +385,7 @@ function complete() {
       if (!program.object(args)) {
         const read = m.read.get(x.id);
         if (read === undefined) {
-          if (!waiting) { waiting = true; program.within(10000); }
+          if (!waiting) { waiting = Date.now() + 10000; program.within(10000); }
           return;
         }
         if (program.object(read) && Object.keys(JSON.parse(read)).join() === "__unparsedToolInput") { own.push(tool); continue; }
@@ -389,7 +397,7 @@ function complete() {
       keep.push({type: "tool_use", id: x.id, name: x.name, input: raw(args)});
     }
   }
-  if (waiting) { waiting = false; program.within(0); }
+  if (waiting) { waiting = 0; program.within(0); }
   for (const one of held) if (!take(one, new Map(calls.map(c => [c.id, c])), true)) return;
   if (own.length && !calls.length) {
     if (skipped + 1 >= 3) return rejected(own[0], "");

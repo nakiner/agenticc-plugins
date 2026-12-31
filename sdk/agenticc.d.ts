@@ -563,7 +563,7 @@ declare const program: {
   /** JSON: {"status", "resetsAt", "rateLimitType", "utilization"}. */
   limit(limit: string): void;
   window(model: string, window: number, maxOutput: number): void;
-  /** late is called if no line comes in this time; 0 ends it. */
+  /** late is called if no line comes in this time, which begins anew with each line; 0 ends it. */
   within(ms: number): void;
   /** The id of the program's session file. */
   own(id: string): void;
