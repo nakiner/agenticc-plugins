@@ -24,7 +24,7 @@ A person picks a connection by its full name, `<plugin>_<id>:<kind>`. If `id` is
 
 - The plugin's name begins with a letter and is not `custom`. The part before the colon has at most 64 characters. No full name is there twice, and no `id` twice among programs that speak ACP.
 - **Keep the `id` and what makes the kind.** Profiles and chats hold the full name: under another one their turns are refused.
-- A connection with the full name of one built into agenticc takes its place while the plugin is on. Of those that speak ACP only `agy:sdk` can be replaced; `openai`, `anthropic`, `claude`, `gemini`, `gemini-cli`, `copilot`, `bedrock` and `vertex` are refused there.
+- A connection may not have the name of one built into agenticc, such as `openai:key` or `gemini:acp`. For ACP the ids `openai`, `anthropic`, `claude`, `gemini`, `gemini-cli`, `copilot`, `bedrock` and `vertex` are refused.
 - Once the plugin is on in one profile, its program is there in every profile of that agenticc home that has not switched the plugin off. An address is there only in the profile that has the plugin on.
 
 ## All programs
@@ -272,7 +272,7 @@ A program that is not installed is named with its `install` text, and the plugin
    agenticc run --provider <full name> 'Say hi'
    ```
 
-   Try a chat with a tool call, a stop in the middle of a reply, a chat that goes on after a restart, and the same without a sign-in and without the program. Switch the plugin off: a built-in connection of that name is back.
+   Try a chat with a tool call, a stop in the middle of a reply, a chat that goes on after a restart, and the same without a sign-in and without the program.
 4. Say in `store.json` what was not tried with the live program or service.
 
 Start from [templates/connection](../templates/connection/) (ACP), [templates/program](../templates/program/) (script) or [templates/address](../templates/address/).

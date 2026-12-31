@@ -14,10 +14,8 @@ an API key in its file is not used.
 about the addresses, the login and what is sent. For `openai:oauth` choose "Sign in" in the plugin's settings, or run
 `agenticc auth login openai`. Then choose one of the two in the settings or with `/connections openai:oauth`.
 
-**Different from the connections built into agenticc.** While the plugin is on it takes the place of both; switch it off and
-they are back. `openai:oauth` does not know the login you gave agenticc before: sign in once more. The plugin has two
-switches, **Daybreak Blue**, one for each connection and off at first. They ask for OpenAI's Trusted Access for Cyber, and
-are there only if your account has it for the chosen model. OpenAI decides at each request, and the chat says what it
-applied. A refused request is not sent again without it.
+**Before 0.9.7** agenticc kept a ChatGPT login of its own. It is not used any more: sign in once more.
 
-The plugin is not tried with the live service.
+**Daybreak Blue** is a switch in the plugin's settings, one for each connection, off at first. It asks for OpenAI's Trusted
+Access for Cyber, and is there only if your account has it for the chosen model. OpenAI decides at each request, and the
+chat says what it applied. A refused request is not sent again without it.
