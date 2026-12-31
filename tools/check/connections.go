@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"fmt"
@@ -47,10 +48,7 @@ type AgentSpec struct {
 		LogDone    []string `json:"log_done"`
 		LogShow    []string `json:"log_show"`
 	} `json:"sign_in"`
-	Files []struct {
-		Path string `json:"path"`
-		Text string `json:"text"`
-	} `json:"files"`
+	Files []programFile `json:"files"`
 	Tools *struct {
 		Prefix          string         `json:"prefix"`
 		ResultBytes     int            `json:"result_bytes"`
@@ -63,6 +61,7 @@ type AgentSpec struct {
 		Mode     string         `json:"mode"`
 		Meta     jsontext.Value `json:"meta"`
 		Titles   bool           `json:"titles"`
+		Counts   bool           `json:"counts"`
 		Commands []string       `json:"commands"`
 	} `json:"session"`
 	Check *struct {
@@ -74,6 +73,27 @@ type AgentSpec struct {
 		Delete []string `json:"delete"`
 		Rest   string   `json:"rest"`
 	} `json:"history"`
+	Print *printMode `json:"print"`
+}
+
+// printMode is a second way to run a program with host_tools, which a setting chooses.
+type printMode struct {
+	When     condition     `json:"when"`
+	Args     []programArgs `json:"args"`
+	Agent    string        `json:"agent"`
+	Efforts  []string      `json:"efforts"`
+	Thinking string        `json:"thinking"`
+}
+
+// programArgs are arguments that are given When a value is there.
+type programArgs struct {
+	When string   `json:"when"`
+	Args []string `json:"args"`
+}
+
+type programFile struct {
+	Path string `json:"path"`
+	Text string `json:"text"`
 }
 
 // Service is what an address has.
@@ -100,13 +120,13 @@ type Service struct {
 		At   jsontext.Pointer `json:"at"`
 	} `json:"version"`
 	Models *struct {
-		URL           string            `json:"url"`
-		Headers       map[string]string `json:"headers"`
-		List          jsontext.Pointer  `json:"list"`
-		ID            jsontext.Pointer  `json:"id"`
-		Window        jsontext.Pointer  `json:"window"`
-		WindowPercent int               `json:"window_percent"`
-		Hidden        *match            `json:"hidden"`
+		URL           string             `json:"url"`
+		Headers       map[string]string  `json:"headers"`
+		List          []jsontext.Pointer `json:"list"`
+		ID            []jsontext.Pointer `json:"id"`
+		Window        jsontext.Pointer   `json:"window"`
+		WindowPercent int                `json:"window_percent"`
+		Hidden        *match             `json:"hidden"`
 	} `json:"models"`
 	Additions []addition `json:"additions"`
 }
@@ -144,11 +164,8 @@ type installedProgram struct {
 		Tested string   `json:"tested"`
 		Broken []string `json:"broken"`
 	} `json:"versions"`
-	Args []struct {
-		When string   `json:"when"`
-		Args []string `json:"args"`
-	} `json:"args"`
-	Env []struct {
+	Args []programArgs `json:"args"`
+	Env  []struct {
 		When  string `json:"when"`
 		Name  string `json:"name"`
 		Value string `json:"value"`
@@ -171,7 +188,8 @@ type programHome struct {
 }
 
 var (
-	numbersRE    = regexp.MustCompile(`^\d{1,9}(\.\d{1,9})*$`)
+	numbersRE    = regexp.MustCompile(`^\d{1,9}(\.\d{1,9}){0,7}$`)
+	versionRE    = regexp.MustCompile(`^[0-9A-Za-z][0-9A-Za-z.+_-]{0,63}$`)
 	suffixRE     = regexp.MustCompile(`^\.[A-Za-z0-9.]{1,20}$`)
 	secretNameRE = regexp.MustCompile(`(?i)token|secret|password|api_?key|credential`)
 	agentUseRE   = regexp.MustCompile(`\$\{([a-z_]+)(/[^}:]*)?(:json)?\}`) // ${files/<path>} and ${…:json} too
@@ -250,6 +268,7 @@ func (m manifest) checkGives(c *checker) {
 			c.plain(fmt.Sprintf("%s.args[%d]", f, j), arg)
 		}
 		c.agent(f, cn.AgentSpec, cn.Args)
+		m.checkPrint(c, f+".print", cn.AgentSpec)
 	}
 	if len(m.Programs) == 0 {
 		return
@@ -340,12 +359,26 @@ func (c *checker) agentUses(f, val string, allowed ...string) {
 	}), allowed...)
 }
 
+// inFiles fails on a ${files/<path>} that is neither one of files nor a folder they lie in:
+// agenticc fills in the path and does not look whether something is there.
+func (c *checker) inFiles(f, val string, p AgentSpec) {
+	for _, use := range agentUseRE.FindAllStringSubmatch(val, -1) {
+		name := strings.TrimPrefix(use[2], "/")
+		if use[1] != "files" || !validRelPath(name) {
+			continue
+		}
+		if !slices.ContainsFunc(p.Files, func(file programFile) bool { return file.Path == name || strings.HasPrefix(file.Path, name+"/") }) {
+			c.fail(f, "%s is not in files: add a file with this path", use[0])
+		}
+	}
+}
+
 // below checks a path below the home folder or in the program's own one. Its parts may
 // begin with a dot. agenticc would look for ~/x in a folder called ~.
 func (c *checker) below(f, val string) {
 	plain := strings.NewReplacer("${session}", "id", "${name}", "name", "${work}", "work").Replace(val)
 	for part := range strings.SplitSeq(plain, "/") {
-		if strings.HasPrefix(val, "~/") || strings.Contains(part, "$") || !validRelPath(strings.TrimPrefix(part, ".")) {
+		if val == "~" || strings.HasPrefix(val, "~/") || strings.Contains(part, "$") || !validRelPath(strings.TrimPrefix(part, ".")) {
 			c.fail(f, "%q must be a plain path with /, below the program's own folder or the home folder, without ~/ before it: .tool/bin", val)
 			return
 		}
@@ -388,6 +421,7 @@ func (c *checker) agent(f string, p AgentSpec, args []string) {
 	hasLog := false
 	for i, arg := range args {
 		c.agentUses(fmt.Sprintf("%s.args[%d]", f, i), arg, "files", "name", "log")
+		c.inFiles(fmt.Sprintf("%s.args[%d]", f, i), arg, p)
 		hasLog = hasLog || strings.Contains(arg, "${log}")
 	}
 	const noLog = "reads a log, and no argument has ${log}: add the argument that names the program's log file"
@@ -441,6 +475,9 @@ func (c *checker) agent(f string, p AgentSpec, args []string) {
 			c.name(fmt.Sprintf("%s.session.commands[%d]", f, i), name, toolNameRE, "the name of a command, without /")
 		}
 	}
+	if p.Tools != nil && (p.Session == nil || !takesSystem(p.Session.Meta)) {
+		c.fail(f+".session.meta", "has ${system} in none of its texts: a program with host_tools gets agenticc's instructions, and what was said before in the conversation, only there")
+	}
 	if l := p.Check; l != nil {
 		if !hasLog {
 			c.fail(f+".check", noLog)
@@ -476,6 +513,76 @@ func (c *checker) agent(f string, p AgentSpec, args []string) {
 	}
 }
 
+// takesSystem reports a text in meta that agenticc's instructions are put into.
+func takesSystem(meta jsontext.Value) bool {
+	for dec := jsontext.NewDecoder(bytes.NewReader(meta)); ; {
+		token, err := dec.ReadToken()
+		if err != nil {
+			return false
+		}
+		// Every second one in an object is a name, which stays as it is.
+		in, n := dec.StackIndex(dec.StackDepth())
+		if token.Kind() == jsontext.KindString && !(in == jsontext.KindBeginObject && n%2 == 1) && strings.Contains(token.String(), "${system}") {
+			return true
+		}
+	}
+}
+
+func (m manifest) checkPrint(c *checker, f string, a AgentSpec) {
+	p := a.Print
+	if p == nil {
+		return
+	}
+	if a.Tools == nil {
+		c.fail(f, "needs host_tools: agenticc's loop drives the program")
+	}
+	m.checkWhen(c, f+".when", p.When)
+	c.count(f+".args", len(p.Args), 64)
+	always := ""
+	for i, group := range p.Args {
+		at := fmt.Sprintf("%s.args[%d]", f, i)
+		if group.When != "" {
+			c.oneOf(at+".when", group.When, []string{"model", "effort", "session"})
+		} else {
+			always += strings.Join(group.Args, "\n") + "\n"
+		}
+		c.argsOf(at, group, []string{"name", "log", "chat", "model", "effort", "session"})
+	}
+	if !strings.Contains(always, "${chat}") || a.Check != nil && !strings.Contains(always, "${log}") {
+		c.fail(f+".args", "need ${chat}, and ${log} where check reads it, in a group without when")
+	}
+	if !slices.ContainsFunc(a.Files, func(file programFile) bool { return file.Path == p.Agent }) {
+		c.fail(f+".agent", "%q is not the path of one of files", p.Agent)
+	}
+	for i, effort := range p.Efforts {
+		c.name(fmt.Sprintf("%s.efforts[%d]", f, i), effort, pluginNameRE, slugWords)
+	}
+	if p.Thinking == "" {
+		return
+	}
+	c.agentUses(f+".thinking", p.Thinking, "session")
+	c.below(f+".thinking", p.Thinking)
+	switch {
+	case a.Home == nil || len(a.Home.Folders) == 0:
+		c.fail(f+".thinking", "is in the first folder of home, and there is none")
+	case !slices.Contains(strings.Split(p.Thinking, "/"), "${session}"):
+		c.fail(f+".thinking", "needs ${session} as a folder of its own, for the person's own conversations are beside it: logs/${session}/log.jsonl")
+	default:
+		if why := programPart(a.Home.Folders[0], p.Thinking); why != "" {
+			c.fail(f+".thinking", "%s", why)
+		}
+	}
+}
+
+// argsOf checks the arguments of a group; allowed are the ${…} filled in there.
+func (c *checker) argsOf(at string, group programArgs, allowed []string) {
+	c.count(at+".args", len(group.Args), 64)
+	for j, arg := range group.Args {
+		c.plain(fmt.Sprintf("%s.args[%d]", at, j), arg)
+		c.uses(fmt.Sprintf("%s.args[%d]", at, j), arg, allowed...)
+	}
+}
+
 func (c *checker) programFiles(f string, p AgentSpec) {
 	c.count(f+".files", len(p.Files), 16)
 	seen := map[string]bool{"name": true} // agenticc keeps ${name} there
@@ -493,6 +600,7 @@ func (c *checker) programFiles(f string, p AgentSpec) {
 			c.fail(at+".text", "must be text of at most 32 KiB")
 		}
 		c.agentUses(at+".text", file.Text, "files", "name", "relay", "relay_arg")
+		c.inFiles(at+".text", file.Text, p)
 		if p.Tools == nil && strings.Contains(file.Text, "${relay") {
 			c.fail(at+".text", "${relay} serves agenticc's tools and needs host_tools")
 		}
@@ -514,11 +622,7 @@ func (p installedProgram) check(c *checker, f string) {
 	for i, group := range p.Args {
 		at := fmt.Sprintf("%s.args[%d]", f, i)
 		when(at, group.When)
-		c.count(at+".args", len(group.Args), 64)
-		for j, arg := range group.Args {
-			c.plain(fmt.Sprintf("%s.args[%d]", at, j), arg)
-			c.uses(fmt.Sprintf("%s.args[%d]", at, j), arg, programValues...)
-		}
+		c.argsOf(at, group, programValues)
 	}
 	env, seen := map[string]string{}, map[string]bool{}
 	for i, e := range p.Env {
@@ -536,14 +640,17 @@ func (p installedProgram) check(c *checker, f string) {
 			c.fail(fmt.Sprintf("%s.pass_env[%d]", f, i), "%s names a credential: remove it, the program has its own sign-in", name)
 		}
 	}
-	// agenticc takes any text here, and then holds the program to nothing.
+	if v := p.Versions; len(p.VersionArgs) == 0 && !reflect.ValueOf(v).IsZero() {
+		c.fail(f+".versions", "need version_args: without them the program is not asked for its version")
+	}
 	for _, v := range [][2]string{{"min", p.Versions.Min}, {"tested", p.Versions.Tested}} {
 		if v[1] != "" && !numbersRE.MatchString(v[1]) {
-			c.fail(f+".versions."+v[0], "%q must be numbers with dots, such as 2.1.40", v[1])
+			c.fail(f+".versions."+v[0], "%q must be up to 8 numbers with dots, such as 2.1.40", v[1])
 		}
 	}
+	c.count(f+".versions.broken", len(p.Versions.Broken), 64)
 	for i, version := range p.Versions.Broken {
-		c.plain(fmt.Sprintf("%s.versions.broken[%d]", f, i), version)
+		c.name(fmt.Sprintf("%s.versions.broken[%d]", f, i), version, versionRE, "one version as the program prints it, such as 2.1.0 or 2.1.0-beta")
 	}
 	p.checkSays(c, f)
 	p.checkHome(c, f+".home")
@@ -574,6 +681,9 @@ func (p installedProgram) checkSays(c *checker, f string) {
 		c.text(f+".says", member, true, 200)
 		c.exact(f+".says", member)
 		c.count(f+".says."+member, len(p.Says[member]), 64)
+		if len(p.Says[member]) == 0 && !strings.Contains(member, ".") {
+			c.fail(f+".says."+member, "has no texts, so no line could be written: name those the script writes")
+		}
 		for _, val := range p.Says[member] {
 			c.text(f+".says."+member, val, true, 200)
 			c.exact(f+".says."+member, val)
@@ -647,8 +757,17 @@ func (m manifest) checkService(c *checker, f string, s connection) {
 		c.filled(at+".url", l.URL, s.Service)
 		c.https(at+".url", strings.NewReplacer("${version}", "1", "${os}", "o", "${arch}", "a", "${account}", "").Replace(l.URL), true)
 		c.headers(at+".headers", l.Headers, s.Service)
-		c.pointer(at+".list", l.List, true)
-		c.pointer(at+".id", l.ID, true)
+		for _, places := range []struct {
+			name string
+			all  []jsontext.Pointer
+		}{{"list", l.List}, {"id", l.ID}} {
+			if c.count(at+"."+places.name, len(places.all), 8); len(places.all) == 0 {
+				c.fail(at+"."+places.name, "is missing")
+			}
+			for i, place := range places.all {
+				c.pointer(fmt.Sprintf("%s.%s[%d]", at, places.name, i), place, true)
+			}
+		}
 		c.pointer(at+".window", l.Window, false)
 		if l.WindowPercent < 0 || l.WindowPercent > 100 || l.WindowPercent > 0 && l.Window == "" {
 			c.fail(at+".window_percent", "must be from 1 to 100, and is for window")
@@ -656,7 +775,7 @@ func (m manifest) checkService(c *checker, f string, s connection) {
 		c.match(at+".hidden", l.Hidden)
 	}
 	c.count(f+".additions", len(s.Additions), 16)
-	given := map[string]*condition{}
+	given := map[string][]*condition{}
 	for i, a := range s.Additions {
 		m.checkAddition(c, fmt.Sprintf("%s.additions[%d]", f, i), a, s.Service, given)
 	}
@@ -753,13 +872,20 @@ func (c *checker) match(f string, one *match) {
 	}
 }
 
+// checkWhen checks what a person switches with a setting.
+func (m manifest) checkWhen(c *checker, f string, w condition) {
+	if len(w.Values) == 0 || !slices.ContainsFunc(m.Settings, func(st setting) bool {
+		return st.Key == w.Key && (st.Kind == "bool" || st.Kind == "choice")
+	}) {
+		c.fail(f, "must name a setting of kind bool or choice and its values")
+	}
+}
+
 // checkAddition checks what a request gets besides. given has the fields of the additions
 // before it: two give one field only for different values of the same setting.
-func (m manifest) checkAddition(c *checker, f string, a addition, s Service, given map[string]*condition) {
-	if w := a.When; w != nil && (len(w.Values) == 0 || !slices.ContainsFunc(m.Settings, func(st setting) bool {
-		return st.Key == w.Key && (st.Kind == "bool" || st.Kind == "choice")
-	})) {
-		c.fail(f+".when", "must name a setting of kind bool or choice and its values")
+func (m manifest) checkAddition(c *checker, f string, a addition, s Service, given map[string][]*condition) {
+	if a.When != nil {
+		m.checkWhen(c, f+".when", *a.When)
 	}
 	var fields map[string]jsontext.Value
 	if len(a.Body) > 1000 || json.Unmarshal(a.Body, &fields) != nil || len(fields) == 0 {
@@ -775,11 +901,13 @@ func (m manifest) checkAddition(c *checker, f string, a addition, s Service, giv
 		if slices.Contains(ownFields, k) {
 			c.fail(f+".body."+k, "is written by agenticc: an addition adds a field and changes none")
 		}
-		if other, twice := given[k]; twice && (other == nil || a.When == nil || other.Key != a.When.Key ||
-			slices.ContainsFunc(a.When.Values, func(v string) bool { return slices.Contains(other.Values, v) })) {
+		if slices.ContainsFunc(given[k], func(other *condition) bool {
+			return other == nil || a.When == nil || other.Key != a.When.Key ||
+				slices.ContainsFunc(a.When.Values, func(v string) bool { return slices.Contains(other.Values, v) })
+		}) {
 			c.fail(f+".body."+k, "is given by another addition too: give it once, or for different values of one setting")
 		}
-		given[k] = a.When
+		given[k] = append(given[k], a.When)
 	}
 	if c.match(f+".offered", a.Offered); a.Offered != nil && s.Models == nil {
 		c.fail(f+".offered", "is read in the list of models: say in models where that is")

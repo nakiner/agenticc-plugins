@@ -92,7 +92,7 @@
       "allOf": [{ "$ref": "#/$defs/connEnvName" }, { "not": { "pattern": "^[Pp][Aa][Tt][Hh]$" } }]
     },
     "below": {
-      "allOf": [{ "$ref": "#/$defs/exactLine" }, { "maxLength": 255, "pattern": "^(?!/)(?!~/)(?!.*(?:^|/)\\.\\.)(?!.*(?:^|/)\\.?(?:/|$))(?!.*[\\\\:*?\"<>|])(?!.*[. ](?:/|$))(?!.*\\$(?!\\{(?:session|name|work)\\}))(?!.*(?:^|/)\\.?(?:[Cc][Oo][Nn]|[Pp][Rr][Nn]|[Aa][Uu][Xx]|[Nn][Uu][Ll]|[Cc][Oo][Mm][1-9\\u00b9\\u00b2\\u00b3]|[Ll][Pp][Tt][1-9\\u00b9\\u00b2\\u00b3]|[Cc][Oo][Nn](?:[Ii][Nn]|[Oo][Uu][Tt])\\$) *(?:\\.|/|$))" }],
+      "allOf": [{ "$ref": "#/$defs/exactLine" }, { "maxLength": 255, "pattern": "^(?!/)(?!~(?:/|$))(?!.*(?:^|/)\\.\\.)(?!.*(?:^|/)\\.?(?:/|$))(?!.*[\\\\:*?\"<>|])(?!.*[. ](?:/|$))(?!.*\\$(?!\\{(?:session|name|work)\\}))(?!.*(?:^|/)\\.?(?:[Cc][Oo][Nn]|[Pp][Rr][Nn]|[Aa][Uu][Xx]|[Nn][Uu][Ll]|[Cc][Oo][Mm][1-9\\u00b9\\u00b2\\u00b3]|[Ll][Pp][Tt][1-9\\u00b9\\u00b2\\u00b3]|[Cc][Oo][Nn](?:[Ii][Nn]|[Oo][Uu][Tt])\\$) *(?:\\.|/|$))" }],
       "description": "A path with / below the person's home folder, or in the program's own folder. Its parts may begin with a dot."
     },
     "ownFolder": {
@@ -124,6 +124,7 @@
       "maxItems": 8,
       "items": { "$ref": "#/$defs/reqLine", "maxLength": 200 }
     },
+    "pointers": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "$ref": "#/$defs/pointer" } },
     "pointer": {
       "allOf": [{ "$ref": "#/$defs/exactLine" }, { "maxLength": 500, "pattern": "^(?:/(?:[^~/]|~[01])*)+$" }],
       "description": "A place in JSON (RFC 6901), such as /tokens/access_token."
@@ -157,13 +158,27 @@
       "additionalProperties": { "$ref": "#/$defs/exactLine", "maxLength": 4096, "not": { "pattern": "\\$\\{(?!(?:version|account|os|arch)\\})" } },
       "description": "More headers. A value may hold ${version}, ${account}, ${os} and ${arch}. agenticc writes Authorization itself."
     },
+    "settingWhen": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "values"],
+      "description": "Only while this setting of kind bool or choice has one of values.",
+      "properties": {
+        "key": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" },
+        "values": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+      }
+    },
     "agentConnection": {
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "title", "command"],
       "description": "A program that speaks ACP. Its name is <plugin>_<id>:acp, with host_tools :sdk.",
-      "dependentRequired": { "home": ["sign_in"], "history": ["home"], "check": ["args"] },
+      "dependentRequired": { "home": ["sign_in"], "history": ["home"], "check": ["args"], "host_tools": ["session"], "print": ["host_tools", "files"] },
       "allOf": [
+        {
+          "if": { "required": ["host_tools"] },
+          "then": { "properties": { "session": { "required": ["meta"] } } }
+        },
         {
           "if": { "required": ["home"] },
           "then": { "properties": { "sign_in": { "required": ["hint"], "properties": { "hint": { "$ref": "#/$defs/reqLine" } } } } }
@@ -260,8 +275,9 @@
           "additionalProperties": false,
           "properties": {
             "mode": { "$ref": "#/$defs/line", "maxLength": 64 },
-            "meta": { "type": "object" },
+            "meta": { "type": "object", "description": "The _meta of session/new. With host_tools one of its texts has ${system}." },
             "titles": { "type": "boolean" },
+            "counts": { "type": "boolean", "description": "It tells every request to its model with usage_update. A text without one is then its own message, and the turn fails with it." },
             "commands": { "type": "array", "maxItems": 100, "items": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" } }
           }
         },
@@ -284,6 +300,40 @@
             "file": { "allOf": [{ "$ref": "#/$defs/below" }, { "pattern": "\\$\\{session\\}[^/]*$" }] },
             "delete": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "$ref": "#/$defs/plainArg" } },
             "rest": { "allOf": [{ "$ref": "#/$defs/below" }, { "pattern": "\\$\\{session\\}[^/]*$" }] }
+          }
+        },
+        "print": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["when", "args", "agent"],
+          "description": "A second way to run a program with host_tools, which a setting chooses: a process for each chat that prints the events of agy --print.",
+          "properties": {
+            "when": { "$ref": "#/$defs/settingWhen" },
+            "args": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 64,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["args"],
+                "properties": {
+                  "when": { "enum": ["model", "effort", "session"] },
+                  "args": {
+                    "type": "array",
+                    "maxItems": 64,
+                    "items": { "allOf": [{ "$ref": "#/$defs/plainArg" }, { "not": { "pattern": "\\$\\{(?!(?:name|log|chat|model|effort|session)\\})" } }] }
+                  }
+                }
+              },
+              "description": "May hold ${name}, ${log}, ${chat}, ${model}, ${effort} and ${session}. ${chat}, and with check ${log}, stand in a group without when."
+            },
+            "agent": { "$ref": "#/$defs/below", "description": "The path of one of files. Each chat gets it with agenticc's instructions after its text." },
+            "efforts": { "type": "array", "items": { "$ref": "#/$defs/slug" }, "description": "The levels it takes, the least first." },
+            "thinking": {
+              "allOf": [{ "$ref": "#/$defs/below" }, { "pattern": "(?:^|/)\\$\\{session\\}(?:/|$)" }],
+              "description": "The program's record of a conversation in the first folder of home, where agenticc reads what the model thought."
+            }
           }
         }
       }
@@ -359,8 +409,8 @@
           "properties": {
             "url": { "allOf": [{ "$ref": "#/$defs/httpsOrLocalUrl" }, { "not": { "pattern": "\\$\\{(?!(?:version|os|arch)\\})" } }] },
             "headers": { "$ref": "#/$defs/serviceHeaders" },
-            "list": { "$ref": "#/$defs/pointer" },
-            "id": { "$ref": "#/$defs/pointer" },
+            "list": { "$ref": "#/$defs/pointers", "description": "Where the entries are. Those of all lists that are there count." },
+            "id": { "$ref": "#/$defs/pointers", "description": "Where an entry has its id. The first one counts." },
             "window": { "$ref": "#/$defs/pointer" },
             "window_percent": { "type": "integer", "minimum": 0, "maximum": 100 },
             "hidden": { "$ref": "#/$defs/match" }
@@ -375,16 +425,7 @@
             "additionalProperties": false,
             "required": ["body"],
             "properties": {
-              "when": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": ["key", "values"],
-                "description": "Only while this setting of kind bool or choice has one of values.",
-                "properties": {
-                  "key": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" },
-                  "values": { "type": "array", "minItems": 1, "items": { "type": "string" } }
-                }
-              },
+              "when": { "$ref": "#/$defs/settingWhen" },
               "body": {
                 "type": "object",
                 "minProperties": 1,
@@ -416,6 +457,8 @@
       "additionalProperties": false,
       "required": ["id", "title", "command", "says"],
       "description": "A program that the plugin's script speaks to in lines of JSON. Its name is <plugin>_<id>:sdk.",
+      "if": { "required": ["versions"], "properties": { "versions": { "minProperties": 1 } } },
+      "then": { "required": ["version_args"], "properties": { "version_args": { "minItems": 1 } } },
       "properties": {
         "id": { "$ref": "#/$defs/slug" },
         "title": { "$ref": "#/$defs/reqLine", "maxLength": 100 },
@@ -429,11 +472,11 @@
         "versions": {
           "type": "object",
           "additionalProperties": false,
-          "description": "The range the plugin was tested with. An older or broken one is refused.",
+          "description": "The range the plugin was tested with. An older or broken one is refused. Needs version_args.",
           "properties": {
-            "min": { "type": "string", "pattern": "^[0-9]{1,9}(?:\\.[0-9]{1,9})*$" },
-            "tested": { "type": "string", "pattern": "^[0-9]{1,9}(?:\\.[0-9]{1,9})*$" },
-            "broken": { "type": "array", "items": { "$ref": "#/$defs/plainArg" } }
+            "min": { "type": "string", "pattern": "^[0-9]{1,9}(?:\\.[0-9]{1,9}){0,7}$" },
+            "tested": { "type": "string", "pattern": "^[0-9]{1,9}(?:\\.[0-9]{1,9}){0,7}$" },
+            "broken": { "type": "array", "maxItems": 64, "items": { "type": "string", "pattern": "^[0-9A-Za-z][0-9A-Za-z.+_-]{0,63}$" } }
           }
         },
         "args": {

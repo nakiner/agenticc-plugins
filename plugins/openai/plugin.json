@@ -48,8 +48,8 @@
           "version": "${version}",
           "User-Agent": "codex_cli_rs/${version} (${os}; ${arch})"
         },
-        "list": "/models",
-        "id": "/slug",
+        "list": ["/models", "/data"],
+        "id": ["/slug", "/id", "/model"],
         "window": "/context_window",
         "window_percent": 95,
         "hidden": {"at": "/visibility", "values": ["hide", "hidden"]}
@@ -90,8 +90,8 @@
           "version": "${version}",
           "User-Agent": "codex_cli_rs/${version} (${os}; ${arch})"
         },
-        "list": "/models",
-        "id": "/slug",
+        "list": ["/models", "/data"],
+        "id": ["/slug", "/id", "/model"],
         "window": "/context_window",
         "window_percent": 95,
         "hidden": {"at": "/visibility", "values": ["hide", "hidden"]}

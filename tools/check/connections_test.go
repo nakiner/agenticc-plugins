@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	agentManifest = `{"api":2,"name":"demo","version":"1","connections":[{"id":"demo","title":"D","command":"demo","args":["--log","${log}","${files/a.json:json}"],
+	agentManifest = `{"api":2,"name":"demo","version":"1","connections":[{"id":"demo","title":"D","command":"demo","args":["--log","${log}","${files/agents:json}"],
  "find":[".demo/bin"],"version_args":["--version"],"home":{"folders":[".demo"],"keychain_without":".demo/login"},"sign_in":{"hint":"h","log_missing":"none"},
  "files":[{"path":"agents/${name}.md","text":"${name} ${relay:json}"}],"host_tools":{"prefix":"p_","conversation_key":"k","result_bytes":9500},
  "session":{"meta":{"demo":"${system}"}},"check":{"each_session":"${name} is there"},"history":{"file":"c/${session}.db","delete":["rm"],"rest":"r/${session}"}}]}`
@@ -23,7 +23,7 @@ const (
  "auth":{"authorize":"https://login.example/a","token":"https://login.example/t","client_id":"c","params":{"a":"b"},"code":"https://login.example","check":"https://login.example/me"},
  "settings":[{"key":"token","label":"Key","kind":"secret"},{"key":"careful","label":"Careful","kind":"bool"}],
  "connections":[{"id":"acme","title":"Acme","url":"https://llm.example/v1","format":"responses","chatgpt":true,"secret":"login","headers":{"X-Team":"a"},
-  "version":{"min":"1.0.0","file":"~/.tool/version.json","at":"/v"},"models":{"url":"https://llm.example/list?v=${version}","list":"/data","id":"/id","window":"/w","window_percent":95},
+  "version":{"min":"1.0.0","file":"~/.tool/version.json","at":"/v"},"models":{"url":"https://llm.example/list?v=${version}","list":["/data","/models"],"id":["/id"],"window":"/w","window_percent":95},
   "additions":[{"when":{"key":"careful","values":["true"]},"body":{"safety":"high"},"offered":{"at":"/safety","values":["high"]},"applied":"/safety","refused":["no_safety"]}]}]}`
 	loginFile = `"login_file":{"program":"Tool","path":"~/.tool/auth.json","access_token":"/a","refresh_token":"/r","token":"https://login.example/t","client_id":"c"}`
 )
@@ -36,6 +36,12 @@ func TestConnections(t *testing.T) {
 		return [2]string{`"folders":[".demo"],"keychain_without":".demo/login"`, `"folders":["` + name + `"]`}
 	}
 	const seen, unseen = true, false // by the schema
+	// print is the second way to run the program, with the setting that chooses it.
+	print := [2]string{`"version":"1","connections":[{"id":"demo",`, `"version":"1","settings":[{"key":"how","label":"How","kind":"choice","options":["a","b"]},{"key":"token","label":"T","kind":"text"}],
+ "connections":[{"print":{"when":{"key":"how","values":["b"]},"args":[{"args":["-p","${chat}","${log}"]},{"when":"model","args":["-m","${model}"]}],"agent":"agents/${name}.md","efforts":["low"],"thinking":"logs/${session}/log"},"id":"demo",`}
+	printWith := func(old, new string) [2]string {
+		return [2]string{print[0], strings.Replace(print[1], old, new, 1)}
+	}
 	type wrong struct {
 		change [2]string
 		want   string // "" is right
@@ -45,6 +51,21 @@ func TestConnections(t *testing.T) {
 		agentManifest: {
 			{[2]string{`"find":[".demo/bin"]`, `"find":["../bin"]`}, "find[0]: \"../bin\" must be a plain path", seen},
 			{[2]string{`"find":[".demo/bin"]`, `"find":["~/bin"]`}, "without ~/", seen},
+			{[2]string{`"find":[".demo/bin"]`, `"find":["~"]`}, "without ~/", seen},
+			{[2]string{`"${files/agents:json}"`, `"${files/missing.json}"`}, "${files/missing.json} is not in files", unseen},
+			{[2]string{`"${name} ${relay:json}"`, `"${files/agent}"`}, "${files/agent} is not in files", unseen},
+			{[2]string{`"session":{"meta":{"demo":"${system}"}},`, ``}, "session.meta: has ${system} in none", seen},
+			{[2]string{`{"demo":"${system}"}`, `{"${system}":"demo"}`}, "session.meta: has ${system} in none", unseen},
+			{[2]string{`{"demo":"${system}"}`, `{"demo":["${system}"]}`}, "", seen},
+			{[2]string{`"session":{`, `"session":{"counts":true,`}, "", seen},
+			{print, "", seen},
+			{printWith(`"key":"how","values"`, `"key":"token","values"`), "print.when: must name a setting", unseen},
+			{printWith(`"${chat}"`, `"chat"`), "print.args: need ${chat}", unseen},
+			{printWith(`"${log}"`, `"log"`), "${log} where check reads it", unseen},
+			{printWith(`"${model}"`, `"${system_file}"`), "print.args[1].args[1]: ${system_file} is nothing", seen},
+			{printWith(`"when":"model"`, `"when":"list"`), "is not one of model, effort, session", seen},
+			{printWith(`"agent":"agents/${name}.md"`, `"agent":"other.md"`), "is not the path of one of files", unseen},
+			{printWith(`"logs/${session}/log"`, `"logs/${session}.log"`), "a folder of its own", seen},
 			{[2]string{`["--version"]`, `["a\u200b"]`}, "invisible", seen},
 			{[2]string{`"command":"demo"`, `"command":"bin/demo"`}, "never a path", seen},
 			{[2]string{`"command":"demo"`, `"command":"/opt/demo"`}, "", seen},
@@ -103,6 +124,10 @@ func TestConnections(t *testing.T) {
 			{[2]string{`"suffix":".jsonl"`, `"suffix":"*"`}, "the end of a file's name", seen},
 			{[2]string{`{"type":["user"],"request.kind":["stop"]}`, `{}`}, "says: is missing", seen},
 			{[2]string{`{"type":["user"],"request.kind":["stop"]}`, `{"request.kind":["stop"]}`}, "without a dot", seen},
+			{[2]string{`"type":["user"]`, `"type":[]`}, "says.type: has no texts", unseen},
+			{[2]string{`"version_args":["-v"],`, ``}, "need version_args", seen},
+			{[2]string{`"broken":["1.3"]`, `"broken":["1.3 or so"]`}, "one version as the program prints it", seen},
+			{[2]string{`"min":"1.2"`, `"min":"1.2.3.4.5.6.7.8.9"`}, "numbers with dots", seen},
 			{[2]string{`{"hello": {"plugins": []}}`, `"hello"`}, "must be a JSON object", seen},
 			{[2]string{`"min":"1.2"`, `"min":"v1"`}, "numbers with dots", seen},
 			{[2]string{`"id":"tool","title"`, `"id":"tool","extra":1,"title"`}, "unknown field", seen},
@@ -130,7 +155,9 @@ func TestConnections(t *testing.T) {
 			{[2]string{`"X-Team":"a"`, `"X-Team":"${secret.token}"`}, "nothing agenticc fills in", seen},
 			{[2]string{`"X-Team":"a"`, `"X-Team":"${account}"`}, "nothing agenticc fills in", unseen},
 			{[2]string{`"min":"1.0.0"`, `"min":"1.0"`}, "a version such as", seen},
-			{[2]string{`"list":"/data"`, `"list":"data"`}, "a JSON pointer", seen},
+			{[2]string{`["/data","/models"]`, `["data"]`}, "list[0]: \"data\" must be a JSON pointer", seen},
+			{[2]string{`["/data","/models"]`, `"/data"`}, "wrong value type", seen},
+			{[2]string{`["/id"]`, `[]`}, "models.id: is missing", seen},
 			{[2]string{`"window":"/w",`, ``}, "is for window", seen},
 			{[2]string{`{"safety":"high"}`, `{"safety":"high","input":[]}`}, "changes none", seen},
 			{[2]string{`{"safety":"high"}`, `{"safety":"high","reasoning":{}}`}, "changes none", seen},
@@ -138,6 +165,8 @@ func TestConnections(t *testing.T) {
 			{[2]string{`"key":"careful","values"`, `"key":"token","values"`}, "bool or choice", unseen},
 			{[2]string{`"applied":"/safety"`, `"applied":"/other"`}, "what was asked for", unseen},
 			{[2]string{`"additions":[`, `"additions":[{"body":{"safety":"low"}},`}, "another addition", unseen},
+			{[2]string{`"additions":[`, `"additions":[{"when":{"key":"careful","values":["true"]},"body":{"safety":"a"}},{"when":{"key":"careful","values":["false"]},"body":{"safety":"b"}},`}, "additions[2].body.safety: is given by another addition", unseen},
+			{[2]string{`"additions":[`, `"additions":[{"when":{"key":"careful","values":["false"]},"body":{"safety":"b"}},`}, "", seen},
 			{[2]string{`"refused":["no_safety"]`, `"refused":["no safety"]`}, "an error code", seen},
 			{[2]string{`"code":"https://login.example"`, `"code":"http://login.example"`}, "auth.code", seen},
 			{[2]string{`"params":{"a":"b"}`, `"params":{"state":"b"}`}, "auth.params.state", seen},

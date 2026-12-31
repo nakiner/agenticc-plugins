@@ -5,6 +5,15 @@
   "version": "1.0.0",
   "title": "Antigravity",
   "about": "The models of the Antigravity CLI (agy) you have installed, with your own sign-in.",
+  "settings": [
+    {
+      "key": "processes",
+      "label": "How agy runs",
+      "about": "\"One agy for all chats\" speaks to it in the Agent Client Protocol (agy acp). \"An agy for each chat\" uses its print mode (agy --print): calls made at once run at once and tokens are known for each request, but a chat starts about 2 seconds later, each open chat takes memory of its own, thinking is shown only after each step, and agy's telemetry cannot be switched off. It counts from your next message, which starts agy anew; a chat that is open is then sent to it again.",
+      "kind": "choice",
+      "options": ["One agy for all chats", "An agy for each chat"]
+    }
+  ],
   "connections": [
     {
       "id": "agy",
@@ -45,6 +54,7 @@
       "session": {
         "mode": "default",
         "titles": true,
+        "counts": true,
         "meta": {"antigravity": {"systemPrompt": {"append": "${system}"}}},
         "commands": ["goal", "compact", "schedule", "browser", "plan", "grill-me", "teamwork", "learn", "boost", "agy-customizations", "antigravity-guide", "run-workflow", "swarm"]
       },
@@ -56,6 +66,18 @@
         "file": "conversations/${session}.db",
         "delete": ["conversations", "clean", "-y"],
         "rest": "brain/${session}"
+      },
+      "print": {
+        "when": {"key": "processes", "values": ["An agy for each chat"]},
+        "args": [
+          {"args": ["--print=", "--agent", "${name}", "--add-dir", "${chat}", "--disable-slash-commands", "--input-format", "stream-json", "--output-format", "stream-json", "--settings", "{\"permissions\":{\"allow\":[\"mcp(ag_ag/*)\"]}}", "--log-file", "${log}"]},
+          {"when": "model", "args": ["--model", "${model}"]},
+          {"when": "effort", "args": ["--effort", "${effort}"]},
+          {"when": "session", "args": ["--conversation", "${session}"]}
+        ],
+        "agent": ".agents/agents/${name}.md",
+        "efforts": ["low", "medium", "high", "xhigh"],
+        "thinking": "brain/${session}/.system_generated/logs/transcript_full.jsonl"
       }
     }
   ]
