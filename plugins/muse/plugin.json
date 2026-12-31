@@ -23,6 +23,7 @@
       "command": "muse",
       "args": ["acp", "--preset", "empty", "--trust-workspace", "-c", "run.system_prompt=\"You are the model of agenticc, a coding agent; the first message of each conversation begins with its instructions, which are yours.\"", "-c", "skills.activation.default=\"off\"", "-c", "skills.activation.bundled=\"off\"", "-c", "skills.activation.user=\"off\"", "-c", "run.reminder_roster=[]", "-c", "run.context_usage_message_enabled=false"],
       "env": {"MUSE_NO_AUTO_UPDATE": "1"},
+      "pass_env": ["MUSE_REGION"],
       "install": "Install Muse Code, run muse once in a terminal and sign in.",
       "version_args": ["--version"],
       "home": {"folders": [".config/muse", ".local/share/muse"]},
