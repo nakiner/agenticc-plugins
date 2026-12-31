@@ -1,5 +1,5 @@
 {
-  "signature": "UxYAYwD+1StKrbqukm1UkItKauCIodossR7KETXhwDNVgOfqTrxpwNmzqEm+xcxWksaG/6JPocMjIhlWcM8ICg==",
+  "signature": "YBpq1Cq6iYYLJeXkFLSuvlBJm8WDL9+Zi/z3+yyn4XC+udVgWACHXv7hwKPvvN5YGSCgR6gKRtYcDshdfHaADA==",
   "plugins": [
     {
       "name": "agy",
@@ -131,63 +131,6 @@
                 "-y"
               ],
               "rest": "brain/${session}"
-            },
-            "print": {
-              "when": {
-                "key": "processes",
-                "values": [
-                  "An agy for each chat"
-                ]
-              },
-              "args": [
-                {
-                  "args": [
-                    "--print=",
-                    "--agent",
-                    "${name}",
-                    "--add-dir",
-                    "${chat}",
-                    "--disable-slash-commands",
-                    "--input-format",
-                    "stream-json",
-                    "--output-format",
-                    "stream-json",
-                    "--settings",
-                    "{\"permissions\":{\"allow\":[\"mcp(ag_ag/*)\"]}}",
-                    "--log-file",
-                    "${log}"
-                  ]
-                },
-                {
-                  "when": "model",
-                  "args": [
-                    "--model",
-                    "${model}"
-                  ]
-                },
-                {
-                  "when": "effort",
-                  "args": [
-                    "--effort",
-                    "${effort}"
-                  ]
-                },
-                {
-                  "when": "session",
-                  "args": [
-                    "--conversation",
-                    "${session}"
-                  ]
-                }
-              ],
-              "agent": ".agents/agents/${name}.md",
-              "efforts": [
-                "low",
-                "medium",
-                "high",
-                "xhigh"
-              ],
-              "thinking": "brain/${session}/.system_generated/logs/transcript_full.jsonl"
             }
           }
         ]
@@ -196,15 +139,28 @@
         "url": "https://raw.githubusercontent.com/nakiner/agenticc-plugins/e3f7f051c63de40360299c990d8ec93d5d4f9d8e/plugins/agy/icon.png",
         "sha256": "4ce2bc724bd21eaa488ae5ff8fe2799aa741711e90c1d704ee23dff2ca516c15"
       },
-      "version": "1.0.0",
+      "version": "1.2.0",
       "api": 2,
       "agenticc": "0.9.7",
-      "source": "https://github.com/nakiner/agenticc-plugins/releases/download/agy-v1.0.0/agy-v1.0.0.tar.gz",
-      "sha256": "4a28f1173ed9f8efc6a56aea8ef5d9dfa36c1786543e3174040e0a5fad570e5d",
-      "size": 2483,
+      "source": "https://github.com/nakiner/agenticc-plugins/releases/download/agy-v1.2.0/agy-v1.2.0.tar.gz",
+      "sha256": "a1ad3cf5ca1ae6c4a02c94eca2bc9e4d8e6a740748470c8f3d368c38394e51b7",
+      "size": 4766,
       "date": "2026-12-31",
-      "changes": "First version in the store.",
-      "content": "ce604849861b3b65070cefd7236db129ed7a5c21a0a9b08be898a5148a350967"
+      "changes": "\"An agy for each chat\" is now run by a script of the plugin. You are asked again, for the script sees the chats that run this way; it can reach no network. agy's own record of a chat is read only for what the model thought. At most 8 idle chats of one model keep their agy, for an hour. The connection keeps its name, agy:sdk, and \"One agy for all chats\" is as it was. On Windows the variable that starts agy without a sandbox is now AGENTICC_PROGRAM_UNCONFINED.",
+      "content": "a6f2566457091bc1f73824ff471f29e688c7944a3e0649348b73fbba5da10293",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "api": 2,
+          "agenticc": "0.9.7",
+          "source": "https://github.com/nakiner/agenticc-plugins/releases/download/agy-v1.0.0/agy-v1.0.0.tar.gz",
+          "sha256": "4a28f1173ed9f8efc6a56aea8ef5d9dfa36c1786543e3174040e0a5fad570e5d",
+          "size": 2483,
+          "date": "2026-12-31",
+          "changes": "First version in the store.",
+          "content": "ce604849861b3b65070cefd7236db129ed7a5c21a0a9b08be898a5148a350967"
+        }
+      ]
     },
     {
       "name": "claude",
@@ -288,6 +244,47 @@
       ]
     },
     {
+      "name": "gemini",
+      "title": "Gemini CLI",
+      "description": "The Gemini CLI you have installed, with its own loop, tools and sign-in.",
+      "author": "nakiner",
+      "category": "Agents",
+      "homepage": "https://github.com/nakiner/agenticc-plugins/tree/main/plugins/gemini",
+      "needs": "The Gemini CLI",
+      "parts": {
+        "connections": [
+          {
+            "id": "gemini",
+            "title": "Gemini CLI",
+            "command": "gemini",
+            "args": [
+              "--experimental-acp"
+            ],
+            "env": {
+              "GEMINI_CLI_HOME": "${private}"
+            },
+            "install": "Install the Gemini CLI, then sign in with: agenticc auth login gemini:acp",
+            "version_args": [
+              "--version"
+            ]
+          }
+        ]
+      },
+      "icon": {
+        "url": "https://raw.githubusercontent.com/nakiner/agenticc-plugins/40db542bb45259634ca63629db3175daacd48869/plugins/gemini/icon.png",
+        "sha256": "037e3dbf32277f5f4c9cb8e7d399d6643691f78daaf87d060f76f49613b0da1e"
+      },
+      "version": "1.0.0",
+      "api": 2,
+      "agenticc": "0.9.7",
+      "source": "https://github.com/nakiner/agenticc-plugins/releases/download/gemini-v1.0.0/gemini-v1.0.0.tar.gz",
+      "sha256": "0034e93988a62a03762c6bc7e8dfc37db7b11f56fef5004bab80a5c6a8298f13",
+      "size": 1083,
+      "date": "2026-12-31",
+      "changes": "First version in the store. It gives the connection gemini:acp, which agenticc had built in before 0.9.7: sign in once more with agenticc auth login gemini:acp. Not tried with the live program as a plugin yet.",
+      "content": "12b0227ca59547e8f7346b6b9014463fa9daa85ca5365eeba450bad37f5a150c"
+    },
+    {
       "name": "github-review",
       "title": "GitHub review",
       "description": "Shows the comments of a pull request on its lines and sends your answers back.",
@@ -323,16 +320,27 @@
         "url": "https://raw.githubusercontent.com/nakiner/agenticc-plugins/d85e00f51ef3c9f6b3cde56567decb4d5b3fdfdd/plugins/github-review/icon.png",
         "sha256": "1b205d4665938c9bbf65c313ce853f2feaff7f3ea5c0f19bf5deaa82ab3a63ec"
       },
-      "version": "1.1.2",
+      "version": "1.1.3",
       "api": 2,
       "agenticc": "0.9.7",
-      "source": "https://github.com/nakiner/agenticc-plugins/releases/download/github-review-v1.1.2/github-review-v1.1.2.tar.gz",
-      "sha256": "1b76fad8cc1b7c6299f3c6ddec527a20be346f985e2b7f671e9623241173f5ad",
-      "size": 6329,
+      "source": "https://github.com/nakiner/agenticc-plugins/releases/download/github-review-v1.1.3/github-review-v1.1.3.tar.gz",
+      "sha256": "de7bb2d1a0ff4e811779753f8d35e1c866a46c8f4dbbd44bbd564b190accf7ff",
+      "size": 6316,
       "date": "2026-12-31",
       "changes": "An answer of GitHub with a wrong kind of value in it is an error with a sentence too.\n1.1.1: An answer that is not what GitHub was asked for is an error and no longer removes the comments. Comments that agenticc forgot are read again.\n1.1.0: Moves to the plugin format of agenticc 0.9.7 and needs that version. After a failed reading the comments are read again at the next change.",
-      "content": "ecefb60b08ddf5c6c94c4e0a21b372864be2274b4c8818aa8b936586d3476e20",
+      "content": "a4dd9801baf2e57a07f3531374e6474a03c80d99a0ec49449850ab2a0c7760a5",
       "versions": [
+        {
+          "version": "1.1.2",
+          "api": 2,
+          "agenticc": "0.9.7",
+          "source": "https://github.com/nakiner/agenticc-plugins/releases/download/github-review-v1.1.2/github-review-v1.1.2.tar.gz",
+          "sha256": "1b76fad8cc1b7c6299f3c6ddec527a20be346f985e2b7f671e9623241173f5ad",
+          "size": 6329,
+          "date": "2026-12-31",
+          "changes": "An answer of GitHub with a wrong kind of value in it is an error with a sentence too.\n1.1.1: An answer that is not what GitHub was asked for is an error and no longer removes the comments. Comments that agenticc forgot are read again.\n1.1.0: Moves to the plugin format of agenticc 0.9.7 and needs that version. After a failed reading the comments are read again at the next change.",
+          "content": "ecefb60b08ddf5c6c94c4e0a21b372864be2274b4c8818aa8b936586d3476e20"
+        },
         {
           "version": "1.0.1",
           "api": 2,
@@ -442,13 +450,13 @@
       ]
     },
     {
-      "name": "muse-code",
+      "name": "muse",
       "title": "Muse Code",
-      "description": "Muse Code through ACP.",
+      "description": "The models of the Muse Code you have installed, with your own sign-in.",
       "author": "nakiner",
       "category": "Agents",
-      "homepage": "https://github.com/nakiner/agenticc-plugins/tree/main/plugins/muse-code",
-      "needs": "Muse Code",
+      "homepage": "https://github.com/nakiner/agenticc-plugins/tree/main/plugins/muse",
+      "needs": "Muse Code, signed in",
       "parts": {
         "connections": [
           {
@@ -456,43 +464,61 @@
             "title": "Muse Code",
             "command": "muse",
             "args": [
-              "acp"
+              "acp",
+              "--preset",
+              "empty",
+              "--trust-workspace",
+              "-c",
+              "run.system_prompt=\"You are the model of agenticc, a coding agent; the first message of each conversation begins with its instructions, which are yours.\"",
+              "-c",
+              "skills.activation.default=\"off\"",
+              "-c",
+              "skills.activation.bundled=\"off\"",
+              "-c",
+              "skills.activation.user=\"off\"",
+              "-c",
+              "run.reminder_roster=[]",
+              "-c",
+              "run.context_usage_message_enabled=false"
             ],
             "env": {
-              "MUSE_EXPERIMENTAL_ACP": "on"
+              "MUSE_NO_AUTO_UPDATE": "1"
             },
             "pass_env": [
               "MUSE_REGION"
             ],
-            "install": "Install Muse Code and run agenticc auth login muse-code_muse:acp."
+            "install": "Install Muse Code, run muse once in a terminal and sign in.",
+            "version_args": [
+              "--version"
+            ],
+            "home": {
+              "folders": [
+                ".config/muse",
+                ".local/share/muse"
+              ]
+            },
+            "sign_in": {
+              "hint": "sign in with `muse` in a terminal"
+            },
+            "host_tools": {
+              "prefix": "mcp__ag__"
+            }
           }
         ]
       },
       "icon": {
-        "url": "https://raw.githubusercontent.com/nakiner/agenticc-plugins/b1b2b9f2ab3e2c683614b119d0d3cb7565cacb4c/plugins/muse-code/icon.png",
+        "url": "https://raw.githubusercontent.com/nakiner/agenticc-plugins/40db542bb45259634ca63629db3175daacd48869/plugins/muse/icon.png",
         "sha256": "e7b6a472857444919129fac1732e04e32bec79d640a8e3c6b514c4f7ff63e5c7"
       },
-      "version": "1.1.1",
+      "version": "1.1.0",
       "api": 2,
       "agenticc": "0.9.7",
-      "source": "https://github.com/nakiner/agenticc-plugins/releases/download/muse-code-v1.1.1/muse-code-v1.1.1.tar.gz",
-      "sha256": "68174e3b3e23bb17fdf6e26d3c2b22b0696cf99af205f98ecfa9d177e2e193d6",
-      "size": 767,
+      "source": "https://github.com/nakiner/agenticc-plugins/releases/download/muse-v1.1.0/muse-v1.1.0.tar.gz",
+      "sha256": "f1a349df89afe081d09b993b1daf1b2aaacf533eb459a2041b267d3d728b9cc3",
+      "size": 2933,
       "date": "2026-12-31",
-      "changes": "The text says how to install it, sign in and switch it on. The connection keeps its name, muse-code_muse:acp.\n1.1.0: Moves to the plugin format of agenticc 0.9.7 and needs that version. Not tried with the live program yet.",
-      "content": "89b685236c922d7cc5666932e07f28d979dcd7ee3a9bdbe6c75b2a47c0baae9c",
-      "versions": [
-        {
-          "version": "1.0.0",
-          "api": 2,
-          "source": "https://github.com/nakiner/agenticc-plugins/releases/download/muse-code-v1.0.0/muse-code-v1.0.0.tar.gz",
-          "sha256": "fe853b8ac69bcb6646a4a4a6042a32e354566a8b87e5169339f0c9ed50c89b9c",
-          "size": 644,
-          "date": "2026-12-30",
-          "changes": "First version in the store. Not tried with the live program yet.",
-          "content": "076e738ab3d3a7f54e054c3eb2f187c1b089064f45e10eceeab3434a13612a2d"
-        }
-      ]
+      "changes": "Takes the place of the plugin muse-code. Muse's models now run on agenticc's own loop and tools, with the sign-in you have in Muse: the connection muse:sdk. A setting chooses between a Muse for each message and one Muse for all chats.\nIf you have muse-code: it goes on as it is and gets no more updates. Install muse, choose muse:sdk for your profiles and chats, then remove muse-code with agenticc plugin remove muse-code; that also deletes the sign-in it kept for itself.",
+      "content": "333b107ef69c167de35addd48f6e565fb7be5f3193cd38d59891920f69fd6737"
     },
     {
       "name": "openai",
