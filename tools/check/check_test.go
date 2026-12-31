@@ -138,6 +138,15 @@ func TestCheckDirImagesAndArchive(t *testing.T) {
 	if len(probs) < 2 {
 		t.Fatalf("expected problems for bad icon and disallowed file, got %v", probs)
 	}
+	// What is only for the store is not packed, so the script may not be there.
+	if err := os.Mkdir(filepath.Join(dir, "screenshots"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	mustWrite(t, filepath.Join(dir, "screenshots/main.js"), "")
+	mustWrite(t, filepath.Join(dir, "plugin.json"), `{"api":2,"name":"demo","version":"1.0.0","code":{"js":"screenshots/main.js"}}`)
+	if probs := strings.Join(checkDir(dir), "\n"); !strings.Contains(probs, "code.js: screenshots/main.js is not packed") {
+		t.Errorf("a script that is only for the store: %s", probs)
+	}
 }
 
 func TestCheckDirNamesTheFault(t *testing.T) {
@@ -155,6 +164,9 @@ func TestCheckDirNamesTheFault(t *testing.T) {
 		{"return outside a function", "main.js", "return;", "syntax error"},
 		{"file of an MCP server that is not there", "plugin.json", `{"api":2,"name":"demo","version":"1.0.0","mcp":[{"name":"s","command":"sh","args":["${plugin}/bin/none"]}]}`, "plugin.json: mcp[0].args[0]: the plugin has no file bin/none"},
 		{"file of a hook that is not there", "plugin.json", `{"api":2,"name":"demo","version":"1.0.0","hooks":[{"event":"SessionStart","command":"\"${plugin}\"/bin/none"}]}`, "plugin.json: hooks[0].command: the plugin has no file bin/none"},
+		{"script without agenticc", "plugin.json", `{"api":2,"name":"demo","version":"1.0.0","code":{"js":"main.js"}}`, `plugin.json: agenticc: write "0.9.7" or later: an older agenticc runs a plugin with a script wrongly`},
+		{"connection of an old agenticc", "plugin.json", `{"api":2,"agenticc":"0.8.12","name":"demo","version":"1.0.0","connections":[{"id":"a","title":"A","command":"a"}]}`, "a plugin with connections wrongly"},
+		{"later agenticc", "plugin.json", `{"api":2,"agenticc":"0.10.0","name":"demo","version":"1.0.0","code":{"js":"main.js"}}`, ""},
 		{"skill without a header", "skills/write/SKILL.md", "Write.", "skills/write/SKILL.md: must begin with a header"},
 		{"agent of another name", "agents/helper.md", strings.Replace(agent, "helper", "other", 1), "must be the file's name"},
 		{"author that turns the text round", "store.json", `{"category":"Examples","author":"A\u202e","changes":"First version."}`, "store.json: author: must have no control characters"},
@@ -181,7 +193,7 @@ func TestCheckDirNamesTheFault(t *testing.T) {
 			}
 			dir := filepath.Join(t.TempDir(), "demo")
 			for file, text := range map[string]string{
-				"plugin.json":           `{"api":2,"name":"demo","version":"1.0.0","code":{"js":"main.js"},"skills":["write"],"agents":["helper"]}`,
+				"plugin.json":           `{"api":2,"agenticc":"0.9.7","name":"demo","version":"1.0.0","code":{"js":"main.js"},"skills":["write"],"agents":["helper"]}`,
 				"store.json":            `{"category":"Examples","author":"A","changes":"First version."}`,
 				"icon.png":              string(icon),
 				"main.js":               "",
@@ -280,6 +292,32 @@ func TestTryRefusesWhatAgenticcRefuses(t *testing.T) {
 	}
 }
 
+// A message and a login come only after a person's click or command, once.
+func TestTryKnowsWhoBeganTheWork(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("needs node")
+	}
+	dir := t.TempDir()
+	mustWrite(t, filepath.Join(dir, "plugin.json"), `{"api":2,"name":"demo","version":"1.0.0","code":{"js":"main.js"},"permissions":["chat.send","kv"]}`)
+	mustWrite(t, filepath.Join(dir, "main.js"), `on(e => emit({do: "chat.send", text: e.event}))`)
+	for _, tc := range []struct {
+		events []string
+		want   string
+	}{
+		{[]string{`{"event":"open"}`}, "comes only after a click or a command"},
+		{[]string{`{"event":"click"}`, `{"event":"open"}`, `{"event":"store.value"}`}, "comes only after a click or a command"},
+		{[]string{`{"event":"click"}`, `{"event":"http.done"}`}, "only one for a click or a command"},
+		{[]string{`{"event":"click"}`, `{"event":"command"}`}, ""},
+		{[]string{`{"event":"store.value"}`}, ""},
+	} {
+		out, err := exec.Command(node, append([]string{"../try.mjs", dir}, tc.events...)...).CombinedOutput()
+		if (err == nil) != (tc.want == "") || !strings.Contains(string(out), tc.want) {
+			t.Errorf("%s: %v\n%s", tc.events, err, out)
+		}
+	}
+}
+
 // An error in done drops what agenticc held back until then, and nothing after done counts.
 func TestTryDropsWhatAnErrorDrops(t *testing.T) {
 	node, err := exec.LookPath("node")
@@ -350,6 +388,9 @@ func TestTryTellsOfALateRejection(t *testing.T) {
 // A review too long for one chat.send goes in parts. The texts grow in the script, for no
 // argument of a program may be that long.
 func TestAReviewGoesInParts(t *testing.T) {
+	if !inThisStore("local-review") {
+		t.Skip("another store")
+	}
 	node, err := exec.LookPath("node")
 	if err != nil {
 		t.Skip("needs node")
@@ -494,6 +535,9 @@ func TestPluginsOfTheStoreGoOn(t *testing.T) {
 		{"local-review", `{"do":"done","error":"a comment holds up to 64 KiB of text; shorten it"}`, []string{
 			`{"event":"command","action":"edit","args":{"id":"a","text":"` + long + `"}}`}},
 	} {
+		if !inThisStore(tc.plugin) {
+			continue
+		}
 		out, err := exec.Command(node, append([]string{"../try.mjs", "../../plugins/" + tc.plugin}, tc.events...)...).Output()
 		lines := strings.Split(strings.TrimSpace(string(out)), "\n")
 		if err != nil || lines[len(lines)-1] != tc.last || tc.plugin == "local-review" && len(lines) != 1 {
@@ -516,6 +560,12 @@ func TestRepoPluginsAndTemplates(t *testing.T) {
 			}
 		}
 	}
+}
+
+// inThisStore is false in a store begun from a copy of this repository without its plugins.
+func inThisStore(plugin string) bool {
+	_, err := os.Stat("../../plugins/" + plugin)
+	return err == nil
 }
 
 func mustWrite(t *testing.T, path, content string) {

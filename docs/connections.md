@@ -99,18 +99,29 @@ With more fields it uses the person's own sign-in (`home`) or becomes the model 
 | `sign_in` | `hint` says what to do, and is required with `home`. `link_after` stands before a link the program prints. In its log: `log_missing` means no sign-in, `log_done` signed in after all, lines with `log_show` (small letters) are shown. |
 | `files` | Up to 16 texts of at most 32 KiB, written before each start into a folder the program can read and not write. |
 | `host_tools` | The program has no tools of its own: its model gets agenticc's over MCP. `prefix` is what the program puts before their names, `conversation_key` the `_meta` entry of `tools/call` that names the session. Optional: `list_meta` (the `_meta` of each tool, up to 4 KiB), `call_seconds` (10 to 3,600, how long the program waits for a call; 170), `extra_args` (up to 16 arguments the program adds by itself). |
-| `session` | `mode` to hold sessions in, `meta` (up to 4 KiB) as `_meta` of `session/new`, `titles`: `true` if the program names its conversations, `commands`: its slash commands that it does not advertise. |
+| `session` | `mode` to hold sessions in, `meta` (up to 4 KiB) as `_meta` of `session/new`, `titles`: `true` if the program names its conversations, `commands`: its slash commands that it does not advertise. With `host_tools`, `meta` needs `${system}` in one of its texts. `counts`: `true` only if the program tells every request to its model with `usage_update`: a text for which it told none is then its own message, such as that of a used-up quota, and the turn fails with it. |
 | `check` | The log must say `each_session` once for every session, and nothing of `never`; else the program is not used. With `host_tools` write one: it is the proof that the program's own tools are off. |
 | `history` | agenticc deletes the conversations it opened and no others, in the first of `folders`: with the program's `delete` arguments and the ids for which `file` exists, then the folder `rest`. `file` and `rest` have `${session}` in their last part. Needs `home`. |
+| `print` | A second way to run a program with `host_tools`, see below. |
 
 | Placeholder | Where | What |
 | --- | --- | --- |
-| `${files}`, `${files/<path>}`, `${name}` | `args`, `files` | The folder of `files`, a path in it; a random name made once for this computer |
+| `${files}`, `${files/<path>}`, `${name}` | `args`, `files` | The folder of `files`; one of them or a folder they lie in; a random name made once for this computer |
 | `${log}` | `args` | A new log for each start. `check`, `log_missing` and `log_show` need it |
 | `${relay}`, `${relay_arg}` | text of `files` | The program and its argument that serve agenticc's tools; needs `host_tools` |
 | `${name}`, `${system}`, `${session}` | `check`, `session.meta`, `history` | The same name, agenticc's instructions, a conversation |
 
 `${…:json}` is the value as it stands inside a JSON string.
+
+**`print`** starts a process for each chat instead of one that speaks ACP for all. agenticc knows the events that `agy --print` prints, and no others. A setting of the plugin chooses it; [plugins/agy](../plugins/agy/plugin.json) shows it whole.
+
+| Field | Meaning and limits |
+| --- | --- |
+| `when` | `{"key", "values"}`: a setting of kind `bool` or `choice`, and the values that choose this way. |
+| `args` | Groups `{"when", "args"}`, up to 64; `when` is `model`, `effort` or `session`. They may hold these three, `${name}`, `${log}` and `${chat}`, a folder of the chat's own that the program can only read. `${chat}`, and with `check` also `${log}`, has to be in a group without `when`. |
+| `agent` | The `path` of one of `files`. Each chat gets it in `${chat}`, with agenticc's instructions and what was said before after its text. |
+| `efforts` | The levels it takes, the least first. |
+| `thinking` | The program's record of a conversation in the first folder of `home`, where agenticc reads what the model thought. `${session}` is a folder of its own in it. |
 
 Windows has no sandbox for such a program: it starts there only with `AGENTICC_ACP_UNCONFINED=1`, and the person is told so.
 
@@ -145,13 +156,14 @@ agenticc starts the program, keeps the processes and the history, runs the tools
 let text = "";
 on("turn", step => {                                     // what the round brings
   text = "";
-  program.send(JSON.stringify({kind: "ask", text: JSON.parse(step).prompt.at(-1).text}));
+  const {prompt} = JSON.parse(step);                     // one message or more
+  program.send(JSON.stringify({kind: "ask", text: prompt.map(p => p.text).join("\n\n")}));
 });
 on("line", line => {                                     // one line of the program
   const m = JSON.parse(line);
   if (m.hello) program.ready("{}");
-  if (m.say) program.text(text = m.say);
-  if (m.end) program.reply(JSON.stringify({text, usage: {input: 1, output: 2}}));
+  if (m.say) { text += m.say; program.text(m.say); }     // a piece of the reply
+  if (m.end) program.reply(JSON.stringify({text, usage: {input: m.input, output: m.output}}));
 });
 on("cut", () => JSON.stringify({text, partial: true}));  // the reply broke off: what there is of it
 ```
@@ -161,8 +173,8 @@ on("cut", () => JSON.stringify({text, partial: true}));  // the reply broke off:
 | `args`, `env` | Lists, for what is started depends on the round: groups `{"when", "args"}` and variables `{"when", "name", "value"}`, up to 64 each. One is there if the value `when` is there, or with `"!name"` if it is not. |
 | `pass_env` | Here also no name with `TOKEN`, `SECRET`, `PASSWORD`, `API_KEY` or `CREDENTIAL` in it. |
 | `opening` | Up to 16 JSON objects, the lines the program is sent first. |
-| `says` | Required: what the script may write. For each member of a line, a path with dots, its allowed texts. One without a dot has to be in every line. |
-| `versions` | `min` and `tested` as numbers with dots, and a list `broken`. An older or broken program is refused. Works only with `version_args`. |
+| `says` | Required: what the script may write. For each member of a line, a path with dots, its allowed texts. One without a dot has to be in every line; what a path leads through is an object or not there. |
+| `versions` | `min` and `tested` as up to 8 numbers with dots, and up to 64 `broken` ones as the program prints them. An older or broken program is refused. Needs `version_args`. |
 | `home` | `folders` has one, and `env` names the variable that puts another in its place; it is passed by itself. `transcripts` with `suffix` is where its sessions lie in it. The path needs the folder `${work}`, which only agenticc's own chats have, for old ones are deleted there. `leftovers` has files that begin with the number of a process. |
 | `label`, `provider` | What begins its errors, without it the title. Whose models it runs, such as `anthropic`: their prices and levels apply. |
 | `shared_system` | `true`: the part of the system text that is the workspace's own opens the chat instead, so that the program can cache the rest. |
@@ -219,41 +231,41 @@ agenticc runs its own loop, tools and prompts and talks to the address itself. T
 | `headers` | Up to 32 more headers. Those agenticc writes itself, such as `Authorization` and `Content-Type`, are refused. |
 | `account` | Where the claims of the login's token hold what `${account}` stands for. |
 | `version` | What `${version}` stands for: `min`, three numbers, or a later one that another program noted `at` a place of its `file`. |
-| `models` | Where the models are listed: `url`, `headers`; in the answer the `list`, in an entry the `id` and the `window` in tokens, `window_percent` of it to use, and `hidden`. Without it `<url>/models` as OpenAI lists them. |
+| `models` | Where the models are listed: `url`, `headers`; in the answer the `list`, in an entry the `id`, both as up to 8 places (the entries of all lists count, and the first id), the `window` in tokens, `window_percent` of it to use, and `hidden`. Without it `<url>/models` as OpenAI lists them. |
 | `additions` | Up to 16 things a request gets besides, see below. |
 
 - **A place in JSON** is a pointer: `/tokens/access_token`. `hidden` and `offered` are `{"at": "/visibility", "values": ["hide"]}`: an entry fits if it has one of the values there, as a text or in a list.
 - **Headers** and the address of `models` may hold `${version}`, `${os}` and `${arch}`, a header `${account}` too.
 - **A file of another program** (`login_file.path`, `version.file`) is a `.json` file in the folder of that program: `~/.tool/…`, or `~/.config/tool/…` and the like in `~/.cache`, `~/.local`, `~/.local/share`, `~/.local/state`, `~/Library/Application Support`, `~/AppData/Roaming` and `~/AppData/Local`. A file that lies loose there is refused, and so are the folders of agenticc and of Claude Code.
-- **An addition** has a `body` of at most 1,000 bytes. It adds fields and never changes one that agenticc writes, such as `model`, `input`, `tools` or `reasoning`. With `when` it is sent only while a setting of kind `bool` or `choice` has one of `values`; with `offered` only to models whose entry in the list fits, which needs `models`. For `responses` alone: `applied` is where the response says what the service did, and names a text of `body`; `refused` lists error codes after which agenticc does not send the request again.
+- **An addition** has a `body` of at most 1,000 bytes. It adds fields and never changes one that agenticc writes, such as `model`, `input`, `tools` or `reasoning`. Two may give one field only for different values of one setting. With `when` it is sent only while a setting of kind `bool` or `choice` has one of `values`; with `offered` only to models whose entry in the list fits, which needs `models`. For `responses` alone: `applied` is where the response says what the service did, and names a text of `body`; `refused` lists error codes after which agenticc does not send the request again.
 
 ## What the person is asked
 
-Before the plugin is on, and again at an update that changes one of these:
+Before the plugin is on, and again at an update that changes one of these. agenticc writes a few plain sentences, and behind them the exact lines: folded in the window, with `--details` in the shell (`agenticc plugin list --details`).
 
 | Kind | Asked about |
 | --- | --- |
 | every one | the full name, and that it takes the place of agenticc's own of that name |
-| both programs | the command line with `find`, the variables, `version_args` |
-| ACP | with `home` the folders, the sign-in and the keychain; that the model gets agenticc's tools; what `history` deletes |
-| script | the lines of `opening`, what `says` allows, the sessions and leftovers that are written and deleted |
-| address | the addresses, which login is read from where, headers, `format`, `account`, `version`, each addition |
+| both programs | the command line with `find`, the variables, `version_args`, `platforms` |
+| ACP | the folders of `home`, the sign-in and the keychain; path and text of `files`; that the model gets agenticc's tools, and `list_meta`; `mode` and `meta` of `session`; `check`, also that there is none; what `history` deletes; of `print` all but `efforts` |
+| script | each `when`, the lines of `opening`, what `says` allows, the sessions and leftovers that are written and deleted |
+| address | the addresses, which login is read from where and renewed as which app, headers, `format`, `chatgpt`, `account`, `version`, of each addition `body`, `when` and `offered`, and a `default` that switches one on |
 
-**Nobody is asked** about the script itself, nor about `files`, `sign_in`, `session` and `check` of an ACP program, `when` in `args` and `env`, or how a list of models is read. [Reviewers](../CONTRIBUTING.md#6-what-reviewers-look-at) read those.
+**Nobody is asked** about the script itself, titles and other words for people, `versions`, `efforts`, `provider`, `shared_system`, or how an answer, a log or a tool call is read: `sign_in`, the rest of `host_tools` and `session`, `history.file`, the places in a list of models, `applied` and `refused`. [Reviewers](../CONTRIBUTING.md#6-what-reviewers-look-at) read those.
 
 A program that is not installed is named with its `install` text, and the plugin is still enabled.
 
 ## Test it
 
 1. `go run ./tools/check plugins/<name>` names every field that agenticc would refuse.
-2. A script: play the program with [`tools/try.mjs`](../tools/try.mjs). It prints the command line, what the script sends and what it tells, and stops where agenticc would. No program is started. For the example above:
+2. A script: play the program with [`tools/try.mjs`](../tools/try.mjs). It prints the command line, what the script sends and what it tells, and stops at what agenticc refuses of these. No program is started, and it does not look at time, sizes and the order in which agenticc reads. For the example above:
 
    ```sh
    node tools/try.mjs plugins/echo '{"begin": {"model": "small"}}' '{"line": {"hello": true}}' \
-     '{"turn": {"prompt": [{"text": "Hi"}]}}' '{"line": {"say": "Hi"}}' '{"cut": null}' '{"line": {"end": true}}'
+     '{"turn": {"prompt": [{"text": "Hi"}]}}' '{"line": {"say": "Hi"}}' '{"cut": null}' '{"line": {"end": true, "input": 3, "output": 2}}'
    ```
 
-3. Then in agenticc, in a home folder for tests ([CONTRIBUTING.md](../CONTRIBUTING.md#3-try-it-locally)). This starts the real program or asks the real service, and may use up what the account allows; an agent asks the person first.
+3. Then in agenticc, installed and switched on in a home folder for tests ([CONTRIBUTING.md](../CONTRIBUTING.md#3-try-it-locally)): a folder that is only copied gives no connection that speaks ACP, and a built-in one of the same name would answer. This starts the real program or asks the real service, and may use up what the account allows; an agent asks the person first.
 
    ```sh
    agenticc connections                             # is it there, under the right name?

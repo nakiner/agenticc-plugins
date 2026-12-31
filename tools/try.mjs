@@ -88,6 +88,11 @@ function check({do: name, ...rest}) {
   const granted = manifest.permissions ?? [];
   if (needs[name] && !granted.includes(needs[name])) throw new Error(`needs "${needs[name]}" in permissions`);
   if (name === "login" && !manifest.auth) throw new Error('needs "auth" in plugin.json');
+  if (["chat.send", "login"].includes(name)) {
+    if (person === false) throw new Error("comes only after a click or a command of a person");
+    if (once.has(name)) throw new Error("only one for a click or a command");
+    once.add(name);
+  }
   if (name === "panel" && !(manifest.ui ?? []).some(u => u.id === rest.id && ["panel", "settings"].includes(u.place))) {
     throw new Error(`id: plugin.json has no panel "${rest.id}" in ui`);
   }
@@ -140,7 +145,9 @@ function counting(answer) {
 }
 
 let answer = [];
-const state = {}; // of a script that speaks to a program
+let person;             // whether a click or a command began the work; undefined: only its answers were given
+const once = new Set(); // what the work may do one time, and did
+const state = {inputs: {}}; // of a script that speaks to a program
 const handlers = [];
 const log = (...args) => console.error("log:", ...args);
 const world = vm.createContext({
@@ -200,6 +207,10 @@ else for (const one of given) {
   const event = {agenticc: "0.9.7", surface: "window", locale: "en", workspace: "w5f1c2a9b3d8e4f01", chat: "main", ...one, settings: {...settings, ...one.settings}};
   const named = handlers.filter(h => h.type === event.event);
   const always = handlers.filter(h => !h.type);
+  if (!["http.done", "login.done", "store.value"].includes(event.event)) { // an answer goes on with the work
+    person = ["click", "command"].includes(event.event);
+    once.clear();
+  }
   answer = [];
   let over = false;
   try {
@@ -231,33 +242,48 @@ function programFunctions() {
     return value;
   };
   const say = (name, value) => console.log(JSON.stringify({[name]: value}));
+  const counts = {input: "integer", output: "integer", read: "integer", write: "integer", write_long: "integer"};
   const kinds = {
-    ready: {models: "object", plan: "string"},
-    reply: {text: "string", thinking: "string", calls: "object", usage: "object", partial: "boolean", keep: "string", cause: "string"},
-    end: {unmetered: "string", priced: "object"},
-    fail: {kind: "string", message: "string", shown: "string", status: "number", resets_at: "number", retry: "boolean", never_sent: "boolean",
-      reason: "string", tokens: "number", tool: "string", arguments: "string", unmetered: "string"},
-    limit: {status: "string", resetsAt: "number", rateLimitType: "string", utilization: "number"},
+    ready: {models: [{id: "string", name: "string", about: "string", efforts: ["string"], thinking_off: "boolean"}], plan: "string"},
+    reply: {text: "string", thinking: "string", calls: [{id: "string", tool: "string", args: "string"}], usage: {...counts, reasoning: "integer"},
+      partial: "boolean", keep: "string", cause: "string"},
+    end: {unmetered: "string", priced: {...counts, usd: "number"}},
+    fail: {kind: "string", message: "string", shown: "string", status: "integer", resets_at: "integer", retry: "boolean", never_sent: "boolean",
+      reason: "string", tokens: "integer", tool: "string", arguments: "string", unmetered: "string"},
+    limit: {status: "string", resetsAt: "integer", rateLimitType: "string", utilization: "number"},
   };
   kinds.skipped = kinds.reply;
+  const fits = (value, kind, at) => {
+    if (value === null) return; // agenticc takes it as not there
+    const list = Array.isArray(kind), object = !list && typeof kind === "object";
+    const right = list ? Array.isArray(value) : object ? typeof value === "object" && !Array.isArray(value)
+      : kind === "integer" ? Number.isInteger(value) : typeof value === kind;
+    if (!right) throw new Error(`${at}: must be of the kind ${list ? "list" : object ? "object" : kind}`);
+    if (list) value.forEach((one, i) => fits(one, kind[0], `${at}[${i}]`));
+    if (object) for (const [field, one] of Object.entries(value)) {
+      if (Object.hasOwn(kind, field)) fits(one, kind[field], `${at}: ${field}`);
+      else console.error(`${at}: agenticc knows no field ${field}`);
+    }
+  };
   const told = (name, value) => { // what the script tells as JSON text
     const object = JSON.parse(text(value));
-    for (const [field, one] of Object.entries(object)) {
-      const kind = kinds[name][field];
-      if (!kind) console.error(`${name}: agenticc knows no field ${field}`);
-      else if (one !== null && typeof one !== kind) throw new Error(`${name}: ${field}: must be of the kind ${kind}`);
-    }
+    fits(object, kinds[name], name);
     for (const call of object.calls ?? []) if (typeof call.args !== "string") throw new Error(`${name}: calls: args must be a text, the JSON as the model wrote it`);
     say(name, object);
   };
   const at = (value, steps) => steps.reduce((v, step) => v !== null && typeof v === "object" && Object.hasOwn(v, step) ? v[step] : undefined, value);
-  const inputs = {};
   let file = null;
   return {
     send(line) {
       const value = JSON.parse(text(line));
       for (const [member, allowed] of Object.entries(spoken().says)) {
-        const found = at(value, member.split("."));
+        const steps = member.split(".");
+        let found = value;
+        for (const [i, step] of steps.entries()) {
+          if (found === undefined) break;
+          if (found === null || typeof found !== "object" || Array.isArray(found)) throw new Error(`send: ${steps.slice(0, i).join(".") || "a line"} has to be an object, for says in plugin.json has ${member}`);
+          found = at(found, [step]);
+        }
         if (found === undefined && member.includes(".")) continue;
         if (!allowed.includes(found)) throw new Error(`send: the plugin may not write ${member} ${JSON.stringify(found) ?? "(nothing)"} to the program; says in plugin.json has: ${allowed.join(", ")}`);
       }
@@ -266,12 +292,12 @@ function programFunctions() {
     ready(answer) { told("ready", answer); state.ready = true; },
     text(t) { say("text", text(t)); },
     thinking(t) { say("thinking", text(t)); },
-    input(key, tool, piece) { inputs[key] = (inputs[key] ?? "") + text(piece); say("input", {key, tool, piece}); },
-    input_text: key => inputs[key] ?? "",
+    input(key, tool, piece) { state.inputs[key] = (state.inputs[key] ?? "") + text(piece); say("input", {key, tool, piece}); },
+    input_text: key => state.inputs[key] ?? "",
     reply(r, more) { told("reply", r); if (more === true) say("more", "agenticc waits for program.end"); },
     skipped(r) { told("skipped", r); },
     end(x) { told("end", x); },
-    fail(f) { told("fail", f); },
+    fail(f) { told("fail", f); state.failed = true; },
     limit(l) { told("limit", l); },
     window(model, window, max_output) { say("window", {model, window, max_output}); },
     within(ms) { say("within", ms); },
@@ -314,15 +340,21 @@ function runProgram() {
   for (const one of given) {
     for (const [name, value] of Object.entries(one)) {
       try {
-        if (name === "program") { state.id = value; continue; }
+        if (name === "program") {
+          if (!manifest.programs.some(p => p.id === value)) throw new Error(`plugin.json has no program with the id ${JSON.stringify(value)}; it has: ${manifest.programs.map(p => p.id).join(", ")}`);
+          state.id = value;
+          continue;
+        }
         if (name === "file") { state.file = value.map(line => JSON.stringify(line)); continue; } // the program's session file
         if (!names.includes(name)) throw new Error(`agenticc calls no such function; it is one of ${names.join(", ")}. "file" gives the lines of the session file, "program" the id of one of programs`);
+        if (state.failed && !["cut", "rest", "unreadable"].includes(name)) throw new Error("program.fail has ended the round, and agenticc ends the process then: only cut, rest and unreadable follow");
         if (name === "begin") Object.assign(begin, value);
         if (!begun) call("begin", JSON.stringify(begin));
         begun = true;
         if (name === "begin") continue;
         if (name !== "restore" && !started) { start(); started = true; }
         if (name === "turn" && !state.ready) throw new Error("agenticc waits for program.ready before it: give the line at which the script calls that first");
+        if (name === "turn") state.inputs = {}; // each round begins with none
         state.line = name === "line" ? JSON.stringify(value) : undefined;
         const result = call(name, ...["restore", "turn", "line"].includes(name) ? [JSON.stringify(value)] : name === "unreadable" ? [value] : []);
         if (name === "restore") {

@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -99,6 +100,9 @@ func checkDir(dir string) []string {
 		probs = append(probs, fmt.Sprintf("plugin.json: name: %q must be the folder's name, %q", m.Name, filepath.Base(full)))
 	}
 
+	if what := m.needsFormat(); what != "" && (!leastRE.MatchString(m.Agenticc) || newer(formatVersion, m.Agenticc)) {
+		probs = append(probs, fmt.Sprintf("plugin.json: agenticc: write %q or later: an older agenticc runs a plugin with %s wrongly", formatVersion, what))
+	}
 	if m.Code.WASM != "" && validRelPath(m.Code.WASM) {
 		probs = append(probs, checkBlob(dir, m.Code.WASM, wasmLimit, wasmMagic, "a WebAssembly module", isTemplate || store.Build != "")...)
 	}
@@ -165,6 +169,11 @@ func checkDir(dir string) []string {
 		}
 		return nil
 	})
+	for _, code := range [][2]string{{"code.js", m.Code.JS}, {"code.wasm", m.Code.WASM}} {
+		if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(code[1]))); err == nil && validRelPath(code[1]) && !slices.Contains(files, code[1]) {
+			probs = append(probs, fmt.Sprintf("plugin.json: %s: %s is not packed, for screenshots/, store.json and icon.png are only for the store: move it", code[0], code[1]))
+		}
+	}
 	if size > maxUnpack {
 		probs = append(probs, fmt.Sprintf("archive: unpacks to %d bytes, the limit is %d", size, maxUnpack))
 	}
@@ -172,6 +181,47 @@ func checkDir(dir string) []string {
 		probs = append(probs, fmt.Sprintf("archive: has %d files and %d entries with the folders, the limits are %d and %d", len(files), entries, maxFiles, maxEntries))
 	}
 	return append(probs, m.missingFiles(files)...)
+}
+
+// formatVersion is the least agenticc that knows the format these documents describe.
+const formatVersion = "0.9.7"
+
+// needsFormat names what an older agenticc takes too and then runs wrongly, or ""
+// (docs/manifest.md, "When to write agenticc").
+func (m manifest) needsFormat() string {
+	for i, s := range m.MCP {
+		if len(s.PassEnv)+len(s.Platforms) > 0 {
+			return fmt.Sprintf("pass_env or platforms (mcp[%d])", i)
+		}
+	}
+	for i, s := range m.Settings {
+		if s.Kind == "number" && (s.Min != nil || s.Max != nil) {
+			return fmt.Sprintf("min or max of a number (settings[%d])", i)
+		}
+	}
+	switch {
+	case m.Code.JS != "":
+		return "a script"
+	case m.Speech != nil:
+		return "speech"
+	case len(m.Connections)+len(m.Programs) > 0:
+		return "connections"
+	case len(m.Actions)+len(m.UI) > 0:
+		return "a module that answers events"
+	}
+	return ""
+}
+
+// newer compares two versions of three numbers.
+func newer(a, b string) bool {
+	numbers := func(version string) (list []int) {
+		for part := range strings.SplitSeq(version, ".") {
+			n, _ := strconv.Atoi(part) // leastRE leaves only what fits
+			list = append(list, n)
+		}
+		return list
+	}
+	return slices.Compare(numbers(a), numbers(b)) > 0
 }
 
 // ownFileRE finds the files of the plugin that a command names, not one whose name a

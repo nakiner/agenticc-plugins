@@ -26,15 +26,23 @@ func TestTryPlaysTheProgram(t *testing.T) {
 	}
 	manifest, script := string(found[1]), string(found[2])
 	const hello, ask, begin = `{"line":{"hello":true}}`, `{"turn":{"prompt":[{"text":"Hi"}]}}`, `{"begin":{"model":"small"}}`
+	const end = `{"line":{"end":true,"input":3,"output":2}}`
 	for _, tc := range []struct {
 		script string
 		args   []string
 		want   string
 		ok     bool
 	}{
-		{script, []string{begin, hello, ask, `{"line":{"say":"Hi"}}`, `{"cut":null}`, `{"line":{"end":true}}`},
+		{script, []string{begin, hello, ask, `{"line":{"say":"Hi"}}`, `{"cut":null}`, end},
 			"agenticc would start: echo-model chat --system-file <system_file> --model small\n" + `{"ready":{}}` + "\n" + `{"send":{"kind":"ask","text":"Hi"}}` + "\n" +
-				`{"text":"Hi"}` + "\n" + `{"cut":{"text":"Hi","partial":true}}` + "\n" + `{"reply":{"text":"Hi","usage":{"input":1,"output":2}}}`, true},
+				`{"text":"Hi"}` + "\n" + `{"cut":{"text":"Hi","partial":true}}` + "\n" + `{"reply":{"text":"Hi","usage":{"input":3,"output":2}}}`, true},
+		{script, []string{hello, `{"turn":{"prompt":[{"text":"a"},{"text":"b"}]}}`, `{"line":{"say":"one"}}`, `{"line":{"say":" two"}}`, end},
+			`{"send":{"kind":"ask","text":"a\n\nb"}}` + "\n" + `{"text":"one"}` + "\n" + `{"text":" two"}` + "\n" + `{"reply":{"text":"one two","usage":`, true},
+		{script, []string{hello, ask, `{"line":{"end":true,"input":"5"}}`}, "reply: usage: input: must be of the kind integer", false},
+		{script, []string{`{"program":"other"}`, hello}, `no program with the id "other"; it has: echo`, false},
+		{`on("line", l => program.fail('{"kind":"turn"}')); on("cut", () => "{}");`, []string{hello, `{"cut":null}`, hello}, `{"cut":{}}` + "\n" + "agenticc would stop here: line: program.fail has ended the round", false},
+		{`on("line", l => { program.ready("{}"); program.input("k", "t", "{"); }); on("turn", () => program.trace("now " + program.input_text("k") + "."));`,
+			[]string{hello, ask}, "trace: now .", true},
 		{script, []string{ask}, "waits for program.ready", false},
 		{script, []string{hello, `{"tick":null}`}, "calls no such function", false},
 		{script, []string{hello, `{"event":"open"}`}, "in a run without events", false},
@@ -42,7 +50,7 @@ func TestTryPlaysTheProgram(t *testing.T) {
 		{strings.Replace(script, `on("cut"`, `on("cat"`, 1), []string{hello, `{"cut":null}`}, `has no on("cut", …)`, false},
 		{strings.Replace(script, `on("line", line`, `on("line", async line`, 1), []string{hello}, "is async", false},
 		{strings.Replace(script, `if (m.hello)`, `if (m.hello) emit({do: "done"}); if (m.hello)`, 1), []string{hello}, "has no actions", false},
-		{strings.Replace(script, `usage: {`, `text: 5, usage: {`, 1), []string{hello, ask, `{"line":{"end":true}}`}, "text: must be of the kind string", false},
+		{strings.Replace(script, `usage: {`, `text: 5, usage: {`, 1), []string{hello, ask, end}, "text: must be of the kind string", false},
 		{`on("line", l => program.reply(JSON.stringify({text: program.raw("a.0.b") + program.object("[]")})));`, []string{`{"line":{"a":[{"b":{"c":1}}]}}`}, `{"reply":{"text":"{\"c\":1}false"}}`, true},
 		{`on("restore", t => t); on("rest", () => "n" + (program.own("x"), program.file()) + program.next() + program.next());`,
 			[]string{`{"file":[{"a":1}]}`, `{"restore":{"role":"user"}}`, `{"rest":null}`}, `{"transcript":{"role":"user"}}` + "\n" + "agenticc would start: echo-model chat --system-file <system_file>\n" + `{"own":"x"}` + "\n" + `{"rest":"ntrue{\"a\":1}null"}`, true},
@@ -64,9 +72,60 @@ func TestTryPlaysTheProgram(t *testing.T) {
 			`{"line":{"type":"stream_event","event":{"type":"content_block_start","content_block":{"type":"text","text":"Hi"}}}}`,
 			`{"line":{"type":"stream_event","event":{"type":"message_stop"}}}`},
 	} {
+		if name, plugin := strings.CutPrefix(dir, "plugins/"); plugin && !inThisStore(name) {
+			continue
+		}
 		out, err := exec.Command(node, append([]string{"../try.mjs", "../../" + dir}, lines...)...).CombinedOutput()
 		if err != nil || !strings.Contains(string(out), `{"reply":{"text":"Hi"`) {
 			t.Errorf("%s: %v\n%s", dir, err, out)
+		}
+	}
+}
+
+// What Claude Code sends out of order ends the round as in the connection built into agenticc.
+func TestClaudeEndsWhatDoesNotCome(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("needs node")
+	}
+	if !inThisStore("claude") {
+		t.Skip("another store")
+	}
+	event := func(text string) string { return `{"line":{"type":"stream_event","event":` + text + `}}` }
+	block := func(input string) string {
+		return `{"line":{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"look"` + input + `}]}}}`
+	}
+	const other = `{"line":{"type":"system","subtype":"status"}}`
+	// The arguments of the call broke off, so the script waits for the program's own reading.
+	broken := func(then ...string) []string {
+		return append([]string{`{"begin":{"tools":[{"name":"look"}]}}`, `{"line":{"type":"control_response","response":{"subtype":"success","request_id":"req_init"}}}`,
+			`{"turn":{"prompt":[{"text":"Hi"}]}}`, `{"line":{"type":"system","subtype":"init","tools":["look"],"apiKeySource":"none","model":"m"}}`,
+			event(`{"type":"message_start","message":{"id":"x"}}`), event(`{"type":"content_block_start","content_block":{"type":"tool_use","id":"t1","name":"look"}}`),
+			event(`{"type":"content_block_delta","delta":{"type":"input_json_delta","partial_json":"{\"a\":"}}`), event(`{"type":"message_stop"}`)}, then...)
+	}
+	for name, tc := range map[string]struct {
+		lines []string
+		want  string
+	}{
+		"other lines give no more time":     {broken(other, other, other), `{"fail":{"kind":"call"`},
+		"its turn ends":                     {broken(`{"line":{"type":"result","result":"no"}}`), `{"fail":{"kind":"call"`},
+		"a block without input, then whole": {broken(block(""), block(`,"input":{"a":1}`)), `"calls":[{"id":"t1","tool":"look","args":"{\"a\":1}"}]`},
+		"an error before the first round":   {[]string{`{"line":{"type":"result","is_error":true,"api_error_status":401,"result":"Unauthorized"}}`}, `{"fail":{"kind":"login"`},
+	} {
+		dir := t.TempDir()
+		for _, file := range []string{"plugin.json", "main.js"} {
+			raw, err := os.ReadFile("../../plugins/claude/" + file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if file == "main.js" { // four seconds pass between two looks at the clock
+				raw = append([]byte("let clock = 0; Date.now = () => clock += 4000;"), raw...)
+			}
+			mustWrite(t, filepath.Join(dir, file), string(raw))
+		}
+		out, err := exec.Command(node, append([]string{"../try.mjs", dir}, tc.lines...)...).CombinedOutput()
+		if err != nil || !strings.Contains(string(out), tc.want) {
+			t.Errorf("%s: %v\n%s", name, err, out)
 		}
 	}
 }
