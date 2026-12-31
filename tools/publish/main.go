@@ -94,11 +94,10 @@ type named struct {
 	Place string `json:"place,omitempty"`
 }
 
-type index struct {
-	Plugins []entry `json:"plugins"`
-}
+type index struct{ Plugins []entry }
 
 var (
+	signing    = flag.Bool("sign", false, "only sign index.json with the key in PLUGIN_STORE_KEY")
 	repo       = flag.String("repo", "nakiner/agenticc-plugins", "GitHub repository")
 	commit     = flag.String("commit", "main", "the commit whose files the list names")
 	nameRE     = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
@@ -124,17 +123,26 @@ const (
 func main() {
 	log.SetFlags(0)
 	flag.Parse()
-	if err := run(); err != nil {
+	do := run
+	if *signing {
+		do = sign
+	}
+	if err := do(); err != nil {
 		log.Fatal(err)
 	}
 }
 
 func run() error {
-	var old index
+	var (
+		old  index
+		last document
+	)
 	next := index{Plugins: []entry{}} // agenticc refuses null
 	raw, err := os.ReadFile("index.json")
 	if err == nil {
-		err = json.Unmarshal(raw, &old)
+		if err = json.Unmarshal(raw, &last); err == nil {
+			err = errors.Join(last.verify(), json.Unmarshal(last.Plugins, &old.Plugins))
+		}
 	} else if errors.Is(err, fs.ErrNotExist) {
 		err = nil
 	}
@@ -160,25 +168,29 @@ func run() error {
 		}
 		next.Plugins = append(next.Plugins, e)
 	}
-	if raw, err = next.text(); err != nil {
+	list, err := next.list()
+	if err != nil {
 		return err
 	}
+	if bytes.Equal(list, last.Plugins) {
+		return nil
+	}
+	raw = document{Plugins: list}.text()
 	return os.WriteFile("index.json", raw, 0o644)
 }
 
-// text is index.json. agenticc refuses the whole list past these limits.
-func (x index) text() ([]byte, error) {
+// list is the value of "plugins". agenticc refuses the whole list past these limits.
+func (x index) list() ([]byte, error) {
 	if len(x.Plugins) > maxEntries {
 		return nil, fmt.Errorf("index.json: %d plugins, and agenticc takes %d", len(x.Plugins), maxEntries)
 	}
-	raw, err := json.MarshalIndent(x, "", "  ")
+	raw, err := json.MarshalIndent(x.Plugins, "  ", "  ")
 	if err != nil {
 		return nil, err
 	}
-	raw = append(raw, '\n')
-	if len(raw) > maxIndex {
+	if len(raw) > maxIndex-200 { // the rest is for the signature and the braces
 		largest := slices.MaxFunc(x.Plugins, func(a, b entry) int { return a.weight() - b.weight() })
-		return nil, fmt.Errorf("index.json: %d bytes, and agenticc takes %d. Connections are in it whole: shorten those with long texts in files; the largest entry is %s with about %d bytes",
+		return nil, fmt.Errorf("index.json: %d bytes, and agenticc takes %d with the signature. Connections are in it whole: shorten those with long texts in files; the largest entry is %s with about %d bytes",
 			len(raw), maxIndex, largest.Name, largest.weight())
 	}
 	return raw, nil

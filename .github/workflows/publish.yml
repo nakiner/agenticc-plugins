@@ -13,6 +13,8 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.list.outputs.changed }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - if: github.event_name == 'pull_request'
@@ -26,12 +28,24 @@ jobs:
       - run: files=$(gofmt -l .) && test -z "$files" || { echo "not formatted, run gofmt -w:" $files; exit 1; }
       - run: go vet ./... && go test ./...
       - run: go run ./tools/check
-      - run: go run ./tools/publish -repo "$GITHUB_REPOSITORY"
+      # Whether the list changes, so that nobody is asked to approve a run that publishes nothing.
+      - if: github.event_name == 'push'
+        run: |
+          git fetch --depth 1 origin main
+          list=$(git ls-tree --name-only FETCH_HEAD index.json)
+          if [ -n "$list" ]; then git checkout FETCH_HEAD -- index.json; fi
+      - id: list
+        run: |
+          cp index.json "$RUNNER_TEMP/before.json" 2>/dev/null || true
+          go run ./tools/publish -repo "$GITHUB_REPOSITORY"
+          cmp -s index.json "$RUNNER_TEMP/before.json" || echo changed=true >> "$GITHUB_OUTPUT"
 
   publish:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && needs.check.outputs.changed == 'true'
     needs: check
     runs-on: ubuntu-latest
+    # The key that signs the list is only in this environment, and each run waits there for the owner's approval.
+    environment: store
     permissions:
       contents: write
     steps:
@@ -46,6 +60,10 @@ jobs:
         with: {go-version-file: go.mod, cache: false}
       - run: go run ./tools/check
       - run: go run ./tools/publish -repo "$GITHUB_REPOSITORY" -commit "$GITHUB_SHA"
+      - if: hashFiles('store.pub') != ''
+        env:
+          PLUGIN_STORE_KEY: ${{ secrets.PLUGIN_STORE_KEY }}
+        run: go run ./tools/publish -sign
       # The archives go first: the list never names one that is not there. A release that
       # exists came from a run that was cut; it is taken only if it holds the same bytes.
       - name: Publish the new versions

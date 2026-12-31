@@ -75,11 +75,15 @@ Symlinks, hidden files, names that are not valid on Windows (`a?b`, `CON.txt`), 
 
 ## What CI does
 
-`.github/workflows/publish.yml` runs the checks of [CONTRIBUTING.md](../CONTRIBUTING.md#4-run-the-checks) on every pull request and push, and fails a pull request that changes `index.json`. After a push to `main` it packs the new versions, uploads each archive to a GitHub release `<name>-v<version>`, and then commits `index.json`: the list never names an archive that is not there. Do **not** commit `index.json` or `dist/` yourself.
+`.github/workflows/publish.yml` runs the checks of [CONTRIBUTING.md](../CONTRIBUTING.md#4-run-the-checks) on every pull request and push, and fails a pull request that changes `index.json`. After a push to `main` it packs the new versions, uploads each archive to a GitHub release `<name>-v<version>`, and then commits `index.json`: the list never names an archive that is not there. A run that changes the list waits for the approval of the store's owner (environment `store`), then signs it. Do **not** commit `index.json` or `dist/` yourself.
 
 ## `index.json` format
 
-`{"plugins": [ ... ]}`, written by `tools/publish`; [index.json](../index.json) is an example. agenticc accepts up to **1 MiB** and **2,000** entries, so `tools/publish` writes no more; one invalid entry rejects the whole list. You need the fields only for a list of your own that you write by hand:
+`{"signature": "...", "plugins": [ ... ]}`, written by `tools/publish`; [index.json](../index.json) is an example. agenticc accepts up to **1 MiB** and **2,000** entries, so `tools/publish` writes no more; one invalid entry rejects the whole list.
+
+`signature` is base64 of an Ed25519 signature over the line `agenticc plugin index 1` with its line feed and then the value of `plugins`, byte for byte as it stands in the file. agenticc has the public keys of the built-in store ([store.pub](../store.pub)) and takes that list only with a valid signature; what comes from it is shown as **Verified**. A list of your own needs none, and what comes from it is shown as **Unverified**. `tools/publish` goes on only from a list that a key of `store.pub` signed. Never edit `index.json` by hand: a changed space ends the signature.
+
+You need the other fields only for a list of your own that you write by hand:
 
 | Field | Meaning |
 | --- | --- |
@@ -95,7 +99,7 @@ Symlinks, hidden files, names that are not valid on Windows (`a?b`, `CON.txt`), 
 
 ## Hosting your own plugin repository
 
-1. Begin your own GitHub repository with a copy of this one without `plugins/` and `index.json`.
+1. Begin your own GitHub repository with a copy of this one without `plugins/`, `index.json` and `store.pub`. Without `store.pub` nothing is signed and no key is needed.
 2. Add your plugins under `plugins/<name>/` and push to `main`. GitHub Actions publishes releases and updates `index.json`.
 3. Add `https://raw.githubusercontent.com/<owner>/<repo>/main/index.json` (or a local absolute file path to an `index.json` for local testing) to `plugin_indexes` in your agenticc profile:
    - In the desktop app: **Plugins** → add source.

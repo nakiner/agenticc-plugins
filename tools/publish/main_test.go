@@ -166,7 +166,7 @@ func TestTheListHoldsTheLimits(t *testing.T) {
 		"too many": {index{Plugins: make([]entry, maxEntries+1)}, "2001 plugins"},
 		"too long": {index{Plugins: []entry{{Name: "a"}, {Name: "b", Parts: &parts{Connections: []json.RawMessage{json.RawMessage(`"` + strings.Repeat("x", maxIndex) + `"`)}}}}}, "the largest entry is b"},
 	} {
-		raw, err := tc.list.text()
+		raw, err := tc.list.list()
 		if (err == nil) != (tc.want == "") || err != nil && !strings.Contains(err.Error(), tc.want) || len(raw) > maxIndex {
 			t.Errorf("%s: %d bytes, %v", name, len(raw), err)
 		}
