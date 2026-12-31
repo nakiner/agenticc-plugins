@@ -1,6 +1,248 @@
 {
   "plugins": [
     {
+      "name": "agy",
+      "title": "Antigravity",
+      "description": "The models of the Antigravity CLI (agy) you have installed, with your own sign-in.",
+      "author": "nakiner",
+      "category": "Agents",
+      "homepage": "https://github.com/nakiner/agenticc-plugins/tree/main/plugins/agy",
+      "needs": "The Antigravity CLI, signed in",
+      "parts": {
+        "connections": [
+          {
+            "id": "agy",
+            "title": "Antigravity",
+            "command": "agy",
+            "args": [
+              "acp",
+              "--agent",
+              "${name}",
+              "--add-dir",
+              "${files}",
+              "--include-default-customizations=false",
+              "--disable-telemetry",
+              "--log-file",
+              "${log}"
+            ],
+            "env": {
+              "AGY_CLI_DISABLE_AUTO_UPDATE": "true",
+              "PYTHONUNBUFFERED": "1"
+            },
+            "install": "Install the Antigravity CLI, run agy once in a terminal and sign in.",
+            "find": [
+              ".local/bin",
+              ".antigravity/bin",
+              ".npm-global/bin",
+              ".bun/bin"
+            ],
+            "version_args": [
+              "--version"
+            ],
+            "home": {
+              "folders": [
+                ".gemini/antigravity-cli"
+              ],
+              "keychain_without": ".gemini/antigravity-cli/antigravity-oauth-token"
+            },
+            "sign_in": {
+              "hint": "sign in with `agy` in a terminal",
+              "link_after": "Open the following link to authenticate the ACP server: ",
+              "log_missing": "You are not logged into Antigravity",
+              "log_done": [
+                "authenticated successfully",
+                "ChainedAuth: authenticated via"
+              ],
+              "log_show": [
+                "keyring",
+                "keychain",
+                "sign-in failed"
+              ]
+            },
+            "files": [
+              {
+                "path": ".agents/agents/${name}.md",
+                "text": "---\nname: ${name}\ndescription: The model harness agenticc drives over ACP; agenticc runs every tool.\nmainAgent: true\nsubagent: false\ninheritCustomizations: false\ninheritMcp: false\nexcludeDefaultComponents: true\ntools: []\nskills: []\nplugins: [\"${files/ag:json}\"]\nrules: []\nagents: []\n---\nYou are the model of agenticc, a coding agent that runs you over the Agent Client Protocol for its owner.\nagenticc's instructions follow; its tools are your only tools, and agenticc runs each call you make.\n"
+              },
+              {
+                "path": "ag/plugin.json",
+                "text": "{\"name\":\"ag\"}\n"
+              },
+              {
+                "path": "ag/mcp_config.json",
+                "text": "{\"mcpServers\":{\"ag\":{\"args\":[\"${relay_arg}\"],\"command\":\"${relay:json}\"}}}\n"
+              }
+            ],
+            "host_tools": {
+              "prefix": "mcp_ag_ag_",
+              "result_bytes": 9500,
+              "call_seconds": 170,
+              "list_meta": {
+                "antigravity/alwaysLoad": true
+              },
+              "conversation_key": "antigravity.google/conversation_id",
+              "extra_args": [
+                "explanation",
+                "toolSummary",
+                "toolAction",
+                "waitForPreviousTools"
+              ]
+            },
+            "session": {
+              "mode": "default",
+              "titles": true,
+              "counts": true,
+              "meta": {
+                "antigravity": {
+                  "systemPrompt": {
+                    "append": "${system}"
+                  }
+                }
+              },
+              "commands": [
+                "goal",
+                "compact",
+                "schedule",
+                "browser",
+                "plan",
+                "grill-me",
+                "teamwork",
+                "learn",
+                "boost",
+                "agy-customizations",
+                "antigravity-guide",
+                "run-workflow",
+                "swarm"
+              ]
+            },
+            "check": {
+              "each_session": "agentScript=true",
+              "never": [
+                "Agent \"${name}\" not found",
+                "failed to resolve components"
+              ]
+            },
+            "history": {
+              "file": "conversations/${session}.db",
+              "delete": [
+                "conversations",
+                "clean",
+                "-y"
+              ],
+              "rest": "brain/${session}"
+            },
+            "print": {
+              "when": {
+                "key": "processes",
+                "values": [
+                  "An agy for each chat"
+                ]
+              },
+              "args": [
+                {
+                  "args": [
+                    "--print=",
+                    "--agent",
+                    "${name}",
+                    "--add-dir",
+                    "${chat}",
+                    "--disable-slash-commands",
+                    "--input-format",
+                    "stream-json",
+                    "--output-format",
+                    "stream-json",
+                    "--settings",
+                    "{\"permissions\":{\"allow\":[\"mcp(ag_ag/*)\"]}}",
+                    "--log-file",
+                    "${log}"
+                  ]
+                },
+                {
+                  "when": "model",
+                  "args": [
+                    "--model",
+                    "${model}"
+                  ]
+                },
+                {
+                  "when": "effort",
+                  "args": [
+                    "--effort",
+                    "${effort}"
+                  ]
+                },
+                {
+                  "when": "session",
+                  "args": [
+                    "--conversation",
+                    "${session}"
+                  ]
+                }
+              ],
+              "agent": ".agents/agents/${name}.md",
+              "efforts": [
+                "low",
+                "medium",
+                "high",
+                "xhigh"
+              ],
+              "thinking": "brain/${session}/.system_generated/logs/transcript_full.jsonl"
+            }
+          }
+        ]
+      },
+      "icon": {
+        "url": "https://raw.githubusercontent.com/nakiner/agenticc-plugins/e3f7f051c63de40360299c990d8ec93d5d4f9d8e/plugins/agy/icon.png",
+        "sha256": "4ce2bc724bd21eaa488ae5ff8fe2799aa741711e90c1d704ee23dff2ca516c15"
+      },
+      "version": "1.0.0",
+      "api": 2,
+      "agenticc": "0.9.7",
+      "source": "https://github.com/nakiner/agenticc-plugins/releases/download/agy-v1.0.0/agy-v1.0.0.tar.gz",
+      "sha256": "4a28f1173ed9f8efc6a56aea8ef5d9dfa36c1786543e3174040e0a5fad570e5d",
+      "size": 2483,
+      "date": "2026-12-31",
+      "changes": "First version in the store.",
+      "content": "ce604849861b3b65070cefd7236db129ed7a5c21a0a9b08be898a5148a350967"
+    },
+    {
+      "name": "claude",
+      "title": "Claude Code",
+      "description": "Your chats through the Claude Code installed on this computer, with the sign-in it already has.",
+      "author": "nakiner",
+      "category": "Agents",
+      "homepage": "https://github.com/nakiner/agenticc-plugins/tree/main/plugins/claude",
+      "needs": "Claude Code 2.1.311 or later, signed in",
+      "parts": {
+        "programs": [
+          {
+            "id": "claude",
+            "title": "Claude Code",
+            "command": "claude",
+            "find": [
+              ".claude/local",
+              ".local/bin",
+              ".npm-global/bin",
+              ".bun/bin"
+            ]
+          }
+        ]
+      },
+      "icon": {
+        "url": "https://raw.githubusercontent.com/nakiner/agenticc-plugins/e3f7f051c63de40360299c990d8ec93d5d4f9d8e/plugins/claude/icon.png",
+        "sha256": "fa33a1c1d8d67116774e6a37f9540ee1e87d001a725c74f72d5fdf5736dcc9e3"
+      },
+      "version": "1.0.0",
+      "api": 2,
+      "agenticc": "0.9.7",
+      "source": "https://github.com/nakiner/agenticc-plugins/releases/download/claude-v1.0.0/claude-v1.0.0.tar.gz",
+      "sha256": "4a95e9608b191852a06456315198e353a3af2221aa3483863da9a0f80fd27fbc",
+      "size": 12342,
+      "date": "2026-12-31",
+      "changes": "First version in the store.",
+      "content": "eb0577af2844b016a3c6807b1f5454a84bb74e4edeb544ee55c1f9020ebb662e"
+    },
+    {
       "name": "cua-driver",
       "title": "Cua Driver",
       "description": "Sees the screen and uses the mouse and keyboard.",
@@ -8,7 +250,6 @@
       "category": "Computer use",
       "homepage": "https://github.com/nakiner/agenticc-plugins/tree/main/plugins/cua-driver",
       "needs": "Cua Driver",
-      "api": 2,
       "parts": {
         "mcp": [
           {
@@ -23,13 +264,27 @@
         "url": "https://raw.githubusercontent.com/nakiner/agenticc-plugins/b1b2b9f2ab3e2c683614b119d0d3cb7565cacb4c/plugins/cua-driver/icon.png",
         "sha256": "f235a53d5f686f6e2e25b892f23739321c72476aa9eb1e6eb62a976b99493b06"
       },
-      "version": "1.0.0",
-      "source": "https://github.com/nakiner/agenticc-plugins/releases/download/cua-driver-v1.0.0/cua-driver-v1.0.0.tar.gz",
-      "sha256": "59f2a5af0754ea674335b282db55136367860dfbe61496d072c44291cb7ce1a4",
-      "size": 1031,
-      "date": "2026-12-30",
-      "changes": "First version in the store. Not tried with the live program yet.",
-      "content": "ab4a9888094316e79be38af034af710bbab33f631b8baa390f4b12d4939d9d9d"
+      "version": "1.1.0",
+      "api": 2,
+      "agenticc": "0.9.7",
+      "source": "https://github.com/nakiner/agenticc-plugins/releases/download/cua-driver-v1.1.0/cua-driver-v1.1.0.tar.gz",
+      "sha256": "71b265ab07242eaa0558640c053b7d21f7f588ceb3e5a74a437c1572890bce03",
+      "size": 1141,
+      "date": "2026-12-31",
+      "changes": "On Linux the program gets DISPLAY, WAYLAND_DISPLAY and XAUTHORITY, so that it finds the screen. Needs agenticc 0.9.7. Not tried with the live program yet.",
+      "content": "4c3ca20ae6b13a5dd8e086ce59d0476f6e234c0e09d69f241d1ebbd062e72f83",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "api": 2,
+          "source": "https://github.com/nakiner/agenticc-plugins/releases/download/cua-driver-v1.0.0/cua-driver-v1.0.0.tar.gz",
+          "sha256": "59f2a5af0754ea674335b282db55136367860dfbe61496d072c44291cb7ce1a4",
+          "size": 1031,
+          "date": "2026-12-30",
+          "changes": "First version in the store. Not tried with the live program yet.",
+          "content": "ab4a9888094316e79be38af034af710bbab33f631b8baa390f4b12d4939d9d9d"
+        }
+      ]
     },
     {
       "name": "github-review",
@@ -44,7 +299,6 @@
         "changes",
         "net:api.github.com"
       ],
-      "api": 2,
       "parts": {
         "ui": [
           {
@@ -68,16 +322,29 @@
         "url": "https://raw.githubusercontent.com/nakiner/agenticc-plugins/d85e00f51ef3c9f6b3cde56567decb4d5b3fdfdd/plugins/github-review/icon.png",
         "sha256": "1b205d4665938c9bbf65c313ce853f2feaff7f3ea5c0f19bf5deaa82ab3a63ec"
       },
-      "version": "1.0.1",
-      "source": "https://github.com/nakiner/agenticc-plugins/releases/download/github-review-v1.0.1/github-review-v1.0.1.tar.gz",
-      "sha256": "f1373189650db1989d434eb8e8e06a15d557725898c85846c24589245a4524a7",
-      "size": 5688,
-      "date": "2026-12-30",
-      "changes": "Stops refetching on every update when a pull request has no comments, and handles unreadable GitHub responses.",
-      "content": "d33e039eb4d07c908099d9e7b3bb3b97c5197cd24c358a4d611faefeb5d68743",
+      "version": "1.1.2",
+      "api": 2,
+      "agenticc": "0.9.7",
+      "source": "https://github.com/nakiner/agenticc-plugins/releases/download/github-review-v1.1.2/github-review-v1.1.2.tar.gz",
+      "sha256": "1b76fad8cc1b7c6299f3c6ddec527a20be346f985e2b7f671e9623241173f5ad",
+      "size": 6329,
+      "date": "2026-12-31",
+      "changes": "An answer of GitHub with a wrong kind of value in it is an error with a sentence too.\n1.1.1: An answer that is not what GitHub was asked for is an error and no longer removes the comments. Comments that agenticc forgot are read again.\n1.1.0: Moves to the plugin format of agenticc 0.9.7 and needs that version. After a failed reading the comments are read again at the next change.",
+      "content": "ecefb60b08ddf5c6c94c4e0a21b372864be2274b4c8818aa8b936586d3476e20",
       "versions": [
         {
+          "version": "1.0.1",
+          "api": 2,
+          "source": "https://github.com/nakiner/agenticc-plugins/releases/download/github-review-v1.0.1/github-review-v1.0.1.tar.gz",
+          "sha256": "f1373189650db1989d434eb8e8e06a15d557725898c85846c24589245a4524a7",
+          "size": 5688,
+          "date": "2026-12-30",
+          "changes": "Stops refetching on every update when a pull request has no comments, and handles unreadable GitHub responses.",
+          "content": "d33e039eb4d07c908099d9e7b3bb3b97c5197cd24c358a4d611faefeb5d68743"
+        },
+        {
           "version": "1.0.0",
+          "api": 2,
           "source": "https://github.com/nakiner/agenticc-plugins/releases/download/github-review-v1.0.0/github-review-v1.0.0.tar.gz",
           "sha256": "217d3cbb04657a33d645c87dadbdbd2b6ec55655f3c702f20136cb4ede7d1fb4",
           "size": 5656,
@@ -99,7 +366,6 @@
         "changes",
         "chat.send"
       ],
-      "api": 2,
       "parts": {
         "ui": [
           {
@@ -132,16 +398,29 @@
         "url": "https://raw.githubusercontent.com/nakiner/agenticc-plugins/b1b2b9f2ab3e2c683614b119d0d3cb7565cacb4c/plugins/local-review/icon.png",
         "sha256": "332240aebf44e16b7fedd17bccaa602abbad3748bea800a00583ff0fd62a111e"
       },
-      "version": "1.1.1",
-      "source": "https://github.com/nakiner/agenticc-plugins/releases/download/local-review-v1.1.1/local-review-v1.1.1.tar.gz",
-      "sha256": "5fa26aab7a92b0e6d43d55516acabacf69a2f09fb906dd468ce22962ca55caf0",
-      "size": 2881,
-      "date": "2026-12-30",
-      "changes": "Comments made in Branch stay in Branch instead of also appearing in workspace and chat views.",
-      "content": "99e4819593e9dda21c98b99703987061b1ba9ec249091646c296532e576ed563",
+      "version": "1.2.2",
+      "api": 2,
+      "agenticc": "0.9.7",
+      "source": "https://github.com/nakiner/agenticc-plugins/releases/download/local-review-v1.2.2/local-review-v1.2.2.tar.gz",
+      "sha256": "ae5769962834eb07b774dff83b40a9bd497d83bf2c02396930231bdfc59dfbb9",
+      "size": 3554,
+      "date": "2026-12-31",
+      "changes": "Comments of the same moment keep their order, and no empty review is handed over.\n1.2.1: A review too long for one message is handed over in parts, and very long lines of code are cut in it.\n1.2.0: A submitted comment says \"Handed to the chat\" and no longer \"Sent to the agent\": the plugin cannot know whether the message was removed from the queue. A comment over 64 KiB is refused at once and no longer stops the others from being shown. Needs agenticc 0.9.7.",
+      "content": "3440c79edc071c962432853fad5901d490507e1a21b2782e419372aa0f13d434",
       "versions": [
         {
+          "version": "1.1.1",
+          "api": 2,
+          "source": "https://github.com/nakiner/agenticc-plugins/releases/download/local-review-v1.1.1/local-review-v1.1.1.tar.gz",
+          "sha256": "5fa26aab7a92b0e6d43d55516acabacf69a2f09fb906dd468ce22962ca55caf0",
+          "size": 2881,
+          "date": "2026-12-30",
+          "changes": "Comments made in Branch stay in Branch instead of also appearing in workspace and chat views.",
+          "content": "99e4819593e9dda21c98b99703987061b1ba9ec249091646c296532e576ed563"
+        },
+        {
           "version": "1.1.0",
+          "api": 2,
           "source": "https://github.com/nakiner/agenticc-plugins/releases/download/local-review-v1.1.0/local-review-v1.1.0.tar.gz",
           "sha256": "762b39ee226d044a12894ca4c1f8b8be3d7b9d76f7a797c0c90e876fee1812cd",
           "size": 2854,
@@ -151,6 +430,7 @@
         },
         {
           "version": "1.0.0",
+          "api": 2,
           "source": "https://github.com/nakiner/agenticc-plugins/releases/download/local-review-v1.0.0/local-review-v1.0.0.tar.gz",
           "sha256": "7b9c540e4f8d3247766ff9232f3149c54021b3255cf420f91247dbac8090ba27",
           "size": 2729,
@@ -168,19 +448,235 @@
       "category": "Agents",
       "homepage": "https://github.com/nakiner/agenticc-plugins/tree/main/plugins/muse-code",
       "needs": "Muse Code",
-      "api": 2,
-      "parts": {},
+      "parts": {
+        "connections": [
+          {
+            "id": "muse",
+            "title": "Muse Code",
+            "command": "muse",
+            "args": [
+              "acp"
+            ],
+            "env": {
+              "MUSE_EXPERIMENTAL_ACP": "on"
+            },
+            "pass_env": [
+              "MUSE_REGION"
+            ],
+            "install": "Install Muse Code and run agenticc auth login muse-code_muse:acp."
+          }
+        ]
+      },
       "icon": {
         "url": "https://raw.githubusercontent.com/nakiner/agenticc-plugins/b1b2b9f2ab3e2c683614b119d0d3cb7565cacb4c/plugins/muse-code/icon.png",
         "sha256": "e7b6a472857444919129fac1732e04e32bec79d640a8e3c6b514c4f7ff63e5c7"
       },
+      "version": "1.1.1",
+      "api": 2,
+      "agenticc": "0.9.7",
+      "source": "https://github.com/nakiner/agenticc-plugins/releases/download/muse-code-v1.1.1/muse-code-v1.1.1.tar.gz",
+      "sha256": "68174e3b3e23bb17fdf6e26d3c2b22b0696cf99af205f98ecfa9d177e2e193d6",
+      "size": 767,
+      "date": "2026-12-31",
+      "changes": "The text says how to install it, sign in and switch it on. The connection keeps its name, muse-code_muse:acp.\n1.1.0: Moves to the plugin format of agenticc 0.9.7 and needs that version. Not tried with the live program yet.",
+      "content": "89b685236c922d7cc5666932e07f28d979dcd7ee3a9bdbe6c75b2a47c0baae9c",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "api": 2,
+          "source": "https://github.com/nakiner/agenticc-plugins/releases/download/muse-code-v1.0.0/muse-code-v1.0.0.tar.gz",
+          "sha256": "fe853b8ac69bcb6646a4a4a6042a32e354566a8b87e5169339f0c9ed50c89b9c",
+          "size": 644,
+          "date": "2026-12-30",
+          "changes": "First version in the store. Not tried with the live program yet.",
+          "content": "076e738ab3d3a7f54e054c3eb2f187c1b089064f45e10eceeab3434a13612a2d"
+        }
+      ]
+    },
+    {
+      "name": "openai",
+      "title": "ChatGPT plan",
+      "description": "The models of your ChatGPT plan, with a login of its own or with the one the Codex CLI keeps.",
+      "author": "nakiner",
+      "category": "Agents",
+      "homepage": "https://chatgpt.com",
+      "needs": "A ChatGPT plan",
+      "parts": {
+        "connections": [
+          {
+            "id": "openai",
+            "title": "OpenAI — ChatGPT account",
+            "url": "https://chatgpt.com/backend-api/codex",
+            "format": "responses",
+            "chatgpt": true,
+            "secret": "login",
+            "account": "/https:~1~1api.openai.com~1auth/chatgpt_account_id",
+            "version": {
+              "min": "0.176.0",
+              "file": "~/.codex/models_cache.json",
+              "at": "/client_version"
+            },
+            "models": {
+              "url": "https://chatgpt.com/backend-api/codex/models?client_version=${version}",
+              "headers": {
+                "chatgpt-account-id": "${account}",
+                "originator": "codex_cli_rs",
+                "version": "${version}",
+                "User-Agent": "codex_cli_rs/${version} (${os}; ${arch})"
+              },
+              "list": [
+                "/models",
+                "/data"
+              ],
+              "id": [
+                "/slug",
+                "/id",
+                "/model"
+              ],
+              "window": "/context_window",
+              "window_percent": 95,
+              "hidden": {
+                "at": "/visibility",
+                "values": [
+                  "hide",
+                  "hidden"
+                ]
+              },
+              "entries": {
+                "/data": {
+                  "id": [
+                    "/id"
+                  ]
+                }
+              }
+            },
+            "additions": [
+              {
+                "when": {
+                  "key": "daybreak",
+                  "values": [
+                    "true"
+                  ]
+                },
+                "body": {
+                  "access_programs": {
+                    "cyber": "daybreak_blue"
+                  }
+                },
+                "offered": {
+                  "at": "/available_access_programs/cyber",
+                  "values": [
+                    "daybreak_blue"
+                  ]
+                },
+                "applied": "/access_programs/cyber",
+                "refused": [
+                  "access_program_not_enabled",
+                  "invalid_access_program",
+                  "unsupported_access_program"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "openai",
+            "title": "OpenAI — borrowed login",
+            "url": "https://chatgpt.com/backend-api/codex",
+            "format": "responses",
+            "chatgpt": true,
+            "login_file": {
+              "program": "Codex",
+              "path": "~/.codex/auth.json",
+              "access_token": "/tokens/access_token",
+              "refresh_token": "/tokens/refresh_token",
+              "id_token": "/tokens/id_token",
+              "account": "/tokens/account_id",
+              "token": "https://auth.openai.com/oauth/token",
+              "client_id": "app_EMoamEEZ73f0CkXaXp7hrann"
+            },
+            "account": "/https:~1~1api.openai.com~1auth/chatgpt_account_id",
+            "version": {
+              "min": "0.176.0",
+              "file": "~/.codex/models_cache.json",
+              "at": "/client_version"
+            },
+            "models": {
+              "url": "https://chatgpt.com/backend-api/codex/models?client_version=${version}",
+              "headers": {
+                "chatgpt-account-id": "${account}",
+                "originator": "codex_cli_rs",
+                "version": "${version}",
+                "User-Agent": "codex_cli_rs/${version} (${os}; ${arch})"
+              },
+              "list": [
+                "/models",
+                "/data"
+              ],
+              "id": [
+                "/slug",
+                "/id",
+                "/model"
+              ],
+              "window": "/context_window",
+              "window_percent": 95,
+              "hidden": {
+                "at": "/visibility",
+                "values": [
+                  "hide",
+                  "hidden"
+                ]
+              },
+              "entries": {
+                "/data": {
+                  "id": [
+                    "/id"
+                  ]
+                }
+              }
+            },
+            "additions": [
+              {
+                "when": {
+                  "key": "daybreak_borrowed",
+                  "values": [
+                    "true"
+                  ]
+                },
+                "body": {
+                  "access_programs": {
+                    "cyber": "daybreak_blue"
+                  }
+                },
+                "offered": {
+                  "at": "/available_access_programs/cyber",
+                  "values": [
+                    "daybreak_blue"
+                  ]
+                },
+                "applied": "/access_programs/cyber",
+                "refused": [
+                  "access_program_not_enabled",
+                  "invalid_access_program",
+                  "unsupported_access_program"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "icon": {
+        "url": "https://raw.githubusercontent.com/nakiner/agenticc-plugins/e3f7f051c63de40360299c990d8ec93d5d4f9d8e/plugins/openai/icon.png",
+        "sha256": "31250a703ac3f8b6c89c7e5524fd31a192288c58b2faee9024f6b6d447f7d4cc"
+      },
       "version": "1.0.0",
-      "source": "https://github.com/nakiner/agenticc-plugins/releases/download/muse-code-v1.0.0/muse-code-v1.0.0.tar.gz",
-      "sha256": "fe853b8ac69bcb6646a4a4a6042a32e354566a8b87e5169339f0c9ed50c89b9c",
-      "size": 644,
-      "date": "2026-12-30",
-      "changes": "First version in the store. Not tried with the live program yet.",
-      "content": "076e738ab3d3a7f54e054c3eb2f187c1b089064f45e10eceeab3434a13612a2d"
+      "api": 2,
+      "agenticc": "0.9.7",
+      "source": "https://github.com/nakiner/agenticc-plugins/releases/download/openai-v1.0.0/openai-v1.0.0.tar.gz",
+      "sha256": "8d78b080bd0354242867c7908476acbd25bac65874bfa4cca5af1a2d55af7aaa",
+      "size": 1774,
+      "date": "2026-12-31",
+      "changes": "First version in the store. Not tried with the live service yet.",
+      "content": "496aeae1611718583a7971ef69a2222770884417e29f3b720069bf4ce41c4a6c"
     },
     {
       "name": "weather",
@@ -193,7 +689,6 @@
         "net:geocoding-api.open-meteo.com",
         "net:api.open-meteo.com"
       ],
-      "api": 2,
       "parts": {
         "ui": [
           {
@@ -218,16 +713,29 @@
         "url": "https://raw.githubusercontent.com/nakiner/agenticc-plugins/b1b2b9f2ab3e2c683614b119d0d3cb7565cacb4c/plugins/weather/icon.png",
         "sha256": "d210c2601c0e4108a723c672faeba570101b84a226a4479332896cb5f3258275"
       },
-      "version": "1.0.2",
-      "source": "https://github.com/nakiner/agenticc-plugins/releases/download/weather-v1.0.2/weather-v1.0.2.tar.gz",
-      "sha256": "037bf6cc9d81801d07f0e2c70f8dd7c57f481a3d58c0b7570337ea5b8520e61d",
-      "size": 1873,
-      "date": "2026-12-30",
-      "changes": "Handles empty results, unreadable responses, errors during lookup, and missing precipitation values.",
-      "content": "dd18fc5e53e4ded581dd4ac2e8bc21464f915fd185bb7557bae4578c3841b28f",
+      "version": "1.1.2",
+      "api": 2,
+      "agenticc": "0.9.7",
+      "source": "https://github.com/nakiner/agenticc-plugins/releases/download/weather-v1.1.2/weather-v1.1.2.tar.gz",
+      "sha256": "569ad5b8c8eb9b777e68e8ba07c2f310a0b92879b5b7584706d77385263af49b",
+      "size": 2074,
+      "date": "2026-12-31",
+      "changes": "An answer of open-meteo.com with a wrong kind of value in it is an error with a sentence too, and agenticc shows errors above the panel.\n1.1.1: An answer of open-meteo.com with a part missing is an error with a sentence, or shows a dash for the missing number.\n1.1.0: Moves to the plugin format of agenticc 0.9.7 and needs that version. An answer of open-meteo.com without a forecast is an error with a sentence.",
+      "content": "a672ac87c0e09d88b76e5078a7416bc7f7a4f828669dd4253f2a52c962fea7bb",
       "versions": [
         {
+          "version": "1.0.2",
+          "api": 2,
+          "source": "https://github.com/nakiner/agenticc-plugins/releases/download/weather-v1.0.2/weather-v1.0.2.tar.gz",
+          "sha256": "037bf6cc9d81801d07f0e2c70f8dd7c57f481a3d58c0b7570337ea5b8520e61d",
+          "size": 1873,
+          "date": "2026-12-30",
+          "changes": "Handles empty results, unreadable responses, errors during lookup, and missing precipitation values.",
+          "content": "dd18fc5e53e4ded581dd4ac2e8bc21464f915fd185bb7557bae4578c3841b28f"
+        },
+        {
           "version": "1.0.1",
+          "api": 2,
           "source": "https://github.com/nakiner/agenticc-plugins/releases/download/weather-v1.0.1/weather-v1.0.1.tar.gz",
           "sha256": "036d203d938711eb077d6d57c168095b24d6e21c412a7bce511ce1ff2b9256f0",
           "size": 1782,
@@ -237,6 +745,7 @@
         },
         {
           "version": "1.0.0",
+          "api": 2,
           "source": "https://github.com/nakiner/agenticc-plugins/releases/download/weather-v1.0.0/weather-v1.0.0.tar.gz",
           "sha256": "93870fece05dd3ab86a00a856c9986ae26a88a59972e509b78bd68cc2722c420",
           "size": 1827,
@@ -257,7 +766,6 @@
       "permissions": [
         "net:api.search.brave.com"
       ],
-      "api": 2,
       "parts": {
         "tools": [
           {
@@ -269,13 +777,26 @@
         "url": "https://raw.githubusercontent.com/nakiner/agenticc-plugins/b1b2b9f2ab3e2c683614b119d0d3cb7565cacb4c/plugins/web-search-brave/icon.png",
         "sha256": "871d5aafdb61d7bc3b53951fb2442ae3233da2d16440afd993da6179f5cc4434"
       },
-      "version": "1.0.0",
-      "source": "https://github.com/nakiner/agenticc-plugins/releases/download/web-search-brave-v1.0.0/web-search-brave-v1.0.0.tar.gz",
-      "sha256": "6c4f32780488488465d6f00fe31a3c7e8c2be0fe59b0613d901fdbd1d00b04af",
-      "size": 1331712,
-      "date": "2026-12-30",
-      "changes": "First version in the store.",
-      "content": "a0b7fe3612832205bdc2c3bac387a97afb920d6aa068d31c236119e6a50b6da7"
+      "version": "1.0.1",
+      "api": 2,
+      "source": "https://github.com/nakiner/agenticc-plugins/releases/download/web-search-brave-v1.0.1/web-search-brave-v1.0.1.tar.gz",
+      "sha256": "1223d5571199e305aad29cac18a96abee21c1e39e1881be587043a80a6a187a6",
+      "size": 1330774,
+      "date": "2026-12-31",
+      "changes": "A result has only the fields of the contract: title, url and snippet.",
+      "content": "8ca94af7aa30cf0ae88565815e72b45f458f9b2521461986faee77e4ac41c8d9",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "api": 2,
+          "source": "https://github.com/nakiner/agenticc-plugins/releases/download/web-search-brave-v1.0.0/web-search-brave-v1.0.0.tar.gz",
+          "sha256": "6c4f32780488488465d6f00fe31a3c7e8c2be0fe59b0613d901fdbd1d00b04af",
+          "size": 1331712,
+          "date": "2026-12-30",
+          "changes": "First version in the store.",
+          "content": "a0b7fe3612832205bdc2c3bac387a97afb920d6aa068d31c236119e6a50b6da7"
+        }
+      ]
     },
     {
       "name": "web-search-exa",
@@ -284,11 +805,10 @@
       "author": "nakiner",
       "category": "Search",
       "homepage": "https://github.com/nakiner/agenticc-plugins/tree/main/plugins/web-search-exa",
-      "needs": "A Exa API key",
+      "needs": "An Exa API key",
       "permissions": [
         "net:api.exa.ai"
       ],
-      "api": 2,
       "parts": {
         "tools": [
           {
@@ -300,13 +820,26 @@
         "url": "https://raw.githubusercontent.com/nakiner/agenticc-plugins/b1b2b9f2ab3e2c683614b119d0d3cb7565cacb4c/plugins/web-search-exa/icon.png",
         "sha256": "465a4ed5b099cc8622c70bc9adbc5b0c4339a3a7d92df3173b165dbad4c3e69e"
       },
-      "version": "1.0.0",
-      "source": "https://github.com/nakiner/agenticc-plugins/releases/download/web-search-exa-v1.0.0/web-search-exa-v1.0.0.tar.gz",
-      "sha256": "a703ad552cccb30ee905fb3f75c8e462cb434e7d833d4d8ce3efd6a6bae26a13",
-      "size": 1331700,
-      "date": "2026-12-30",
-      "changes": "First version in the store.",
-      "content": "63d64a24fc3946e68bc78f99e69f5a920196a20e29885aab06a0bbbbc24b72b3"
+      "version": "1.0.1",
+      "api": 2,
+      "source": "https://github.com/nakiner/agenticc-plugins/releases/download/web-search-exa-v1.0.1/web-search-exa-v1.0.1.tar.gz",
+      "sha256": "6b9bb46e7a0d589b50136f750540d91eb93e50be66f9307c6af891feb527c955",
+      "size": 1330764,
+      "date": "2026-12-31",
+      "changes": "A result has only the fields of the contract: title, url and snippet.",
+      "content": "029501be44c46e16416248d6b18020d704c28c474378e4b086d298573cbe4105",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "api": 2,
+          "source": "https://github.com/nakiner/agenticc-plugins/releases/download/web-search-exa-v1.0.0/web-search-exa-v1.0.0.tar.gz",
+          "sha256": "a703ad552cccb30ee905fb3f75c8e462cb434e7d833d4d8ce3efd6a6bae26a13",
+          "size": 1331700,
+          "date": "2026-12-30",
+          "changes": "First version in the store.",
+          "content": "63d64a24fc3946e68bc78f99e69f5a920196a20e29885aab06a0bbbbc24b72b3"
+        }
+      ]
     }
   ]
 }
