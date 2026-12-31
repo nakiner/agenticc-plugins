@@ -52,7 +52,8 @@
         "id": ["/slug", "/id", "/model"],
         "window": "/context_window",
         "window_percent": 95,
-        "hidden": {"at": "/visibility", "values": ["hide", "hidden"]}
+        "hidden": {"at": "/visibility", "values": ["hide", "hidden"]},
+        "entries": {"/data": {"id": ["/id"]}}
       },
       "additions": [
         {
@@ -94,7 +95,8 @@
         "id": ["/slug", "/id", "/model"],
         "window": "/context_window",
         "window_percent": 95,
-        "hidden": {"at": "/visibility", "values": ["hide", "hidden"]}
+        "hidden": {"at": "/visibility", "values": ["hide", "hidden"]},
+        "entries": {"/data": {"id": ["/id"]}}
       },
       "additions": [
         {

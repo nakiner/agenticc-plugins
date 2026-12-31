@@ -413,7 +413,23 @@
             "id": { "$ref": "#/$defs/pointers", "description": "Where an entry has its id. The first one counts." },
             "window": { "$ref": "#/$defs/pointer" },
             "window_percent": { "type": "integer", "minimum": 0, "maximum": 100 },
-            "hidden": { "$ref": "#/$defs/match" }
+            "hidden": { "$ref": "#/$defs/match" },
+            "entries": {
+              "type": "object",
+              "description": "By a place in list: how the entries of that list are read, where they have another form. The fields beside it do not count for them.",
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["id"],
+                "dependentRequired": { "window_percent": ["window"] },
+                "properties": {
+                  "id": { "$ref": "#/$defs/pointers" },
+                  "window": { "$ref": "#/$defs/pointer" },
+                  "window_percent": { "type": "integer", "minimum": 0, "maximum": 100 },
+                  "hidden": { "$ref": "#/$defs/match" }
+                }
+              }
+            }
           }
         },
         "additions": {

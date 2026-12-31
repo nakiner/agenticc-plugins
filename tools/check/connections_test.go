@@ -23,7 +23,7 @@ const (
  "auth":{"authorize":"https://login.example/a","token":"https://login.example/t","client_id":"c","params":{"a":"b"},"code":"https://login.example","check":"https://login.example/me"},
  "settings":[{"key":"token","label":"Key","kind":"secret"},{"key":"careful","label":"Careful","kind":"bool"}],
  "connections":[{"id":"acme","title":"Acme","url":"https://llm.example/v1","format":"responses","chatgpt":true,"secret":"login","headers":{"X-Team":"a"},
-  "version":{"min":"1.0.0","file":"~/.tool/version.json","at":"/v"},"models":{"url":"https://llm.example/list?v=${version}","list":["/data","/models"],"id":["/id"],"window":"/w","window_percent":95},
+  "version":{"min":"1.0.0","file":"~/.tool/version.json","at":"/v"},"models":{"url":"https://llm.example/list?v=${version}","list":["/data","/models"],"id":["/id"],"window":"/w","window_percent":95,"entries":{"/data":{"id":["/name"],"hidden":{"at":"/v","values":["no"]}}}},
   "additions":[{"when":{"key":"careful","values":["true"]},"body":{"safety":"high"},"offered":{"at":"/safety","values":["high"]},"applied":"/safety","refused":["no_safety"]}]}]}`
 	loginFile = `"login_file":{"program":"Tool","path":"~/.tool/auth.json","access_token":"/a","refresh_token":"/r","token":"https://login.example/t","client_id":"c"}`
 )
@@ -159,6 +159,8 @@ func TestConnections(t *testing.T) {
 			{[2]string{`["/data","/models"]`, `"/data"`}, "wrong value type", seen},
 			{[2]string{`["/id"]`, `[]`}, "models.id: is missing", seen},
 			{[2]string{`"window":"/w",`, ``}, "is for window", seen},
+			{[2]string{`"entries":{"/data"`, `"entries":{"/other"`}, `"/other" is not in list`, unseen},
+			{[2]string{`{"/data":{"id":["/name"],`, `{"/data":{`}, "models.entries./data.id: is missing", seen},
 			{[2]string{`{"safety":"high"}`, `{"safety":"high","input":[]}`}, "changes none", seen},
 			{[2]string{`{"safety":"high"}`, `{"safety":"high","reasoning":{}}`}, "changes none", seen},
 			{[2]string{`{"safety":"high"}`, `{"safety":"` + strings.Repeat("x", 1000) + `"}`}, "at most 1000 bytes", unseen},

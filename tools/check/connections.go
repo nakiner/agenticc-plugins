@@ -120,15 +120,21 @@ type Service struct {
 		At   jsontext.Pointer `json:"at"`
 	} `json:"version"`
 	Models *struct {
-		URL           string             `json:"url"`
-		Headers       map[string]string  `json:"headers"`
-		List          []jsontext.Pointer `json:"list"`
-		ID            []jsontext.Pointer `json:"id"`
-		Window        jsontext.Pointer   `json:"window"`
-		WindowPercent int                `json:"window_percent"`
-		Hidden        *match             `json:"hidden"`
+		URL     string             `json:"url"`
+		Headers map[string]string  `json:"headers"`
+		List    []jsontext.Pointer `json:"list"`
+		modelEntry
+		Entries map[string]modelEntry `json:"entries"`
 	} `json:"models"`
 	Additions []addition `json:"additions"`
+}
+
+// modelEntry says how an entry of a list of models is read.
+type modelEntry struct {
+	ID            []jsontext.Pointer `json:"id"`
+	Window        jsontext.Pointer   `json:"window"`
+	WindowPercent int                `json:"window_percent"`
+	Hidden        *match             `json:"hidden"`
 }
 
 type match struct {
@@ -757,28 +763,38 @@ func (m manifest) checkService(c *checker, f string, s connection) {
 		c.filled(at+".url", l.URL, s.Service)
 		c.https(at+".url", strings.NewReplacer("${version}", "1", "${os}", "o", "${arch}", "a", "${account}", "").Replace(l.URL), true)
 		c.headers(at+".headers", l.Headers, s.Service)
-		for _, places := range []struct {
-			name string
-			all  []jsontext.Pointer
-		}{{"list", l.List}, {"id", l.ID}} {
-			if c.count(at+"."+places.name, len(places.all), 8); len(places.all) == 0 {
-				c.fail(at+"."+places.name, "is missing")
+		c.places(at+".list", l.List)
+		c.modelEntry(at, l.modelEntry)
+		for _, list := range slices.Sorted(maps.Keys(l.Entries)) {
+			if !slices.Contains(l.List, jsontext.Pointer(list)) {
+				c.fail(at+".entries", "%q is not in list", list)
 			}
-			for i, place := range places.all {
-				c.pointer(fmt.Sprintf("%s.%s[%d]", at, places.name, i), place, true)
-			}
+			c.modelEntry(at+".entries."+list, l.Entries[list])
 		}
-		c.pointer(at+".window", l.Window, false)
-		if l.WindowPercent < 0 || l.WindowPercent > 100 || l.WindowPercent > 0 && l.Window == "" {
-			c.fail(at+".window_percent", "must be from 1 to 100, and is for window")
-		}
-		c.match(at+".hidden", l.Hidden)
 	}
 	c.count(f+".additions", len(s.Additions), 16)
 	given := map[string][]*condition{}
 	for i, a := range s.Additions {
 		m.checkAddition(c, fmt.Sprintf("%s.additions[%d]", f, i), a, s.Service, given)
 	}
+}
+
+func (c *checker) places(f string, places []jsontext.Pointer) {
+	if c.count(f, len(places), 8); len(places) == 0 {
+		c.fail(f, "is missing")
+	}
+	for i, at := range places {
+		c.pointer(fmt.Sprintf("%s[%d]", f, i), at, true)
+	}
+}
+
+func (c *checker) modelEntry(f string, e modelEntry) {
+	c.places(f+".id", e.ID)
+	c.pointer(f+".window", e.Window, false)
+	if e.WindowPercent < 0 || e.WindowPercent > 100 || e.WindowPercent > 0 && e.Window == "" {
+		c.fail(f+".window_percent", "must be from 1 to 100, and is for window")
+	}
+	c.match(f+".hidden", e.Hidden)
 }
 
 func (m manifest) checkSignIn(c *checker, f string, s Service) {

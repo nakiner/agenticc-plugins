@@ -231,7 +231,7 @@ agenticc runs its own loop, tools and prompts and talks to the address itself. T
 | `headers` | Up to 32 more headers. Those agenticc writes itself, such as `Authorization` and `Content-Type`, are refused. |
 | `account` | Where the claims of the login's token hold what `${account}` stands for. |
 | `version` | What `${version}` stands for: `min`, three numbers, or a later one that another program noted `at` a place of its `file`. |
-| `models` | Where the models are listed: `url`, `headers`; in the answer the `list`, in an entry the `id`, both as up to 8 places (the entries of all lists count, and the first id), the `window` in tokens, `window_percent` of it to use, and `hidden`. Without it `<url>/models` as OpenAI lists them. |
+| `models` | Where the models are listed: `url`, `headers`; in the answer the `list`, in an entry the `id`, both as up to 8 places (the entries of all lists count, and the first id), the `window` in tokens, `window_percent` of it to use, and `hidden`. If one of the lists has entries of another form, `entries` says for its place how these are read, instead of the fields beside it: `{"/data": {"id": ["/id"]}}`. Without `models`, `<url>/models` as OpenAI lists them. |
 | `additions` | Up to 16 things a request gets besides, see below. |
 
 - **A place in JSON** is a pointer: `/tokens/access_token`. `hidden` and `offered` are `{"at": "/visibility", "values": ["hide"]}`: an entry fits if it has one of the values there, as a text or in a list.
