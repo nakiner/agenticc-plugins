@@ -12,12 +12,14 @@ again when Changes is opened after a pause.
 `agenticc plugin secret github-review token`. A fine-grained token needs "Pull requests: Read and write" for the repository (GitHub
 adds "Metadata: Read"); a classic one the scope `repo`, or `public_repo` for public repositories only.
 
-**Signing in** needs an app, which is **not registered yet**: `client_id` in `plugin.json` is a placeholder, and until it is
-replaced "Sign in" says so. To register one: github.com, Settings, Developer settings, OAuth Apps, "New OAuth App". The homepage and
-the callback address can be any address of yours, the device login does not use them. Turn on "Enable Device Flow" and put the
-Client ID into `plugin.json`; no client secret is needed. The scope is `repo`, because GitHub has no smaller one for private pull
-requests. A GitHub App works too: give it the repository permission "Pull requests: Read and write", leave `scopes` out and
-install it for the repositories.
+**Signing in** goes by a short code: "Sign in" in the plugin's settings, or `agenticc plugin run github-review login` in a terminal, shows it,
+and you type it at github.com/login/device. The scope is `repo`, because GitHub has no smaller one for private pull requests. An
+organisation may have to allow the app first.
+
+**For a copy of your own** register your own app: github.com, Settings, Developer settings, OAuth Apps, "New OAuth App". The homepage
+can be any address of yours and no redirect address is needed. Turn on "Enable Device Flow" and put the Client ID into `plugin.json`;
+no client secret is needed. A GitHub App works too: give it the repository permission "Pull requests: Read and write", leave `scopes`
+out and install it for the repositories.
 
 **What it does not do.** It begins no new comment and resolves none: GitHub's REST interface cannot resolve. Reviews without a
 line and the talk below the pull request are not shown. It shows the newest comments, up to 1,000 of them. Open the
