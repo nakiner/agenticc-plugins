@@ -59,11 +59,13 @@ var (
 		"PostToolUseFailure", "PermissionRequest", "PreCompact", "PostCompact",
 		"Stop", "SubagentStart", "SubagentStop", "Notification",
 	}
-	ownParams        = []string{"response_type", "client_id", "redirect_uri", "state", "code_challenge", "code_challenge_method", "scope"}
-	setForAgent      = []string{"HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "TMPDIR", "TEMP", "TMP", "BROWSER"}
-	withheldEnvExact = []string{
+	ownParams     = []string{"response_type", "client_id", "redirect_uri", "state", "code_challenge", "code_challenge_method", "scope"}
+	setForAgent   = []string{"HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "TMPDIR", "TEMP", "TMP", "BROWSER"}
+	credentialEnv = []string{
 		"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY",
 		"AWS_BEARER_TOKEN_BEDROCK", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN",
+	}
+	signInPlaceEnv = []string{ // they say where sign-ins are kept
 		"CODEX_HOME", "CLAUDE_CONFIG_DIR", "GEMINI_CLI_HOME", "GNUPGHOME",
 		"AWS_SHARED_CREDENTIALS_FILE", "AWS_CONFIG_FILE",
 		"DOCKER_CONFIG", "NPM_CONFIG_USERCONFIG", "npm_config_userconfig", "GH_CONFIG_DIR", "NETRC",
@@ -181,7 +183,9 @@ type setting struct {
 type checker struct{ probs []string }
 
 func (c *checker) fail(field, format string, args ...any) {
-	c.probs = append(c.probs, fmt.Sprintf("plugin.json: %s: %s", field, fmt.Sprintf(format, args...)))
+	if prob := fmt.Sprintf("plugin.json: %s: %s", field, fmt.Sprintf(format, args...)); !slices.Contains(c.probs, prob) {
+		c.probs = append(c.probs, prob)
+	}
 }
 
 func (c *checker) text(field, val string, req bool, limit int) {
@@ -282,18 +286,22 @@ func (c *checker) plain(field, val string) {
 }
 
 // program is what an MCP server and a connection have in common; filled are the ${…} that
-// agenticc fills in there.
+// agenticc fills in there, envFilled those of env alone.
 type program struct {
 	command, install string
 	args             []string
 	env              map[string]string
 	passEnv, filled  []string
+	envFilled        []string
 }
 
+// private is the private folder of a program that speaks ACP, in a value of its env.
+const private = "${private}"
+
 func (c *checker) process(field string, p program) {
-	value := func(at, val string) {
+	value := func(at, val string, more ...string) {
 		if c.plain(at, val); !secretUseRE.MatchString(val) {
-			c.uses(at, val, p.filled...)
+			c.uses(at, val, slices.Concat(p.filled, more)...)
 		}
 	}
 	env, passEnv := p.env, p.passEnv
@@ -314,7 +322,7 @@ func (c *checker) process(field string, p program) {
 		} else if env[first] != env[k] {
 			c.fail(field+".env."+k, "is the same variable as %s on Windows, with another value", first)
 		}
-		value(field+".env."+k, env[k])
+		value(field+".env."+k, env[k], p.envFilled...)
 		if slices.ContainsFunc(passEnv, func(passed string) bool { return strings.EqualFold(passed, k) }) {
 			c.fail(field+".env."+k, "is in pass_env too: keep it in pass_env to pass the person's own value, or in env to give one")
 		}
@@ -370,6 +378,9 @@ func parseManifest(raw []byte) (manifest, []string) {
 	}
 	var m manifest
 	if err := json.Unmarshal(raw, &m, json.RejectUnknownMembers(true)); err != nil {
+		return manifest{}, []string{"plugin.json: " + formatJSONErr(err)}
+	}
+	if err := m.inherit(raw); err != nil {
 		return manifest{}, []string{"plugin.json: " + formatJSONErr(err)}
 	}
 	return m, m.validate()
@@ -852,21 +863,37 @@ func (m manifest) checkHooks(c *checker) {
 	}
 }
 
-// checkHookMatcher reads only the form. Which tools there are changes with agenticc: a name
-// that is none passes here, and agenticc refuses it.
+// matchedTools are the names a hook may match: agenticc's own of version 0.9.7 and those of Claude
+// Code. A later agenticc may have more: add them here.
+var matchedTools = strings.Fields(`agent_report agent_status apply_patch artifacts ask_user background_start background_stop background_wait
+	browser_fetch current_time edit_file escalate_model exec format_file get_context_remaining job_kill job_list job_output kept_jobs
+	launch_agent list_agents list_files notebook_edit notebook_read outline project_workflow read_file retire_agent search_files send_agent
+	shell skill_manage skill_view sleep spawn_agent stop_agent task_board update_plan view_image wait_agents wake_after web_search workflow
+	write_file write_stdin Bash Read Write Edit MultiEdit Grep Glob NotebookEdit WebFetch WebSearch`)
+
 func checkHookMatcher(m string) error {
+	const known = "no tool that agenticc has: name one, such as shell, read_file, write_file or edit_file, or begin with mcp__ or plugin__"
 	m = strings.TrimSpace(m)
-	empty := false
-	for name := range strings.SplitSeq(m, "|") {
-		name = strings.TrimSpace(name)
-		if !plainMatchRE.MatchString(name) {
-			_, err := regexp.Compile("^(?:" + m + ")$")
-			return err
-		}
-		empty = empty || name == ""
+	if m == "" {
+		return nil
 	}
-	if empty && m != "" {
-		return errors.New("empty alternative in matcher")
+	names := strings.Split(m, "|")
+	if slices.ContainsFunc(names, func(name string) bool { return !plainMatchRE.MatchString(strings.TrimSpace(name)) }) {
+		re, err := regexp.Compile("^(?:" + m + ")$")
+		if err == nil && !strings.HasPrefix(m, "mcp__") && !strings.HasPrefix(m, "plugin__") && !slices.ContainsFunc(matchedTools, re.MatchString) {
+			return errors.New("selects " + known)
+		}
+		return err
+	}
+	for _, name := range names {
+		name = strings.TrimSpace(name)
+		ofPlugin := len(name) > len("mcp__") && strings.HasPrefix(name, "mcp__") || len(name) > len("plugin__") && strings.HasPrefix(name, "plugin__")
+		switch {
+		case name == "":
+			return errors.New("empty alternative in matcher")
+		case name != "*" && !ofPlugin && !slices.Contains(matchedTools, name):
+			return fmt.Errorf("%q is %s", name, known)
+		}
 	}
 	return nil
 }
@@ -921,9 +948,14 @@ func splitOutsideQuotes(s, sep string) []string {
 	return append(out, cur.String())
 }
 
+// isWithheldEnv is a variable that no program is given of the person's: a credential, or the place of one.
 func isWithheldEnv(name string) bool {
+	return isCredentialEnv(name) || slices.ContainsFunc(signInPlaceEnv, func(v string) bool { return strings.EqualFold(v, name) })
+}
+
+func isCredentialEnv(name string) bool {
 	return strings.HasPrefix(strings.ToUpper(name), "AGENTICC_") ||
-		slices.ContainsFunc(withheldEnvExact, func(v string) bool { return strings.EqualFold(v, name) })
+		slices.ContainsFunc(credentialEnv, func(v string) bool { return strings.EqualFold(v, name) })
 }
 
 // isSetForAgent is a variable that agenticc sets itself for the agent of a connection.

@@ -36,12 +36,6 @@ func TestConnections(t *testing.T) {
 		return [2]string{`"folders":[".demo"],"keychain_without":".demo/login"`, `"folders":["` + name + `"]`}
 	}
 	const seen, unseen = true, false // by the schema
-	// print is the second way to run the program, with the setting that chooses it.
-	print := [2]string{`"version":"1","connections":[{"id":"demo",`, `"version":"1","settings":[{"key":"how","label":"How","kind":"choice","options":["a","b"]},{"key":"token","label":"T","kind":"text"}],
- "connections":[{"print":{"when":{"key":"how","values":["b"]},"args":[{"args":["-p","${chat}","${log}"]},{"when":"model","args":["-m","${model}"]}],"agent":"agents/${name}.md","efforts":["low"],"thinking":"logs/${session}/log"},"id":"demo",`}
-	printWith := func(old, new string) [2]string {
-		return [2]string{print[0], strings.Replace(print[1], old, new, 1)}
-	}
 	type wrong struct {
 		change [2]string
 		want   string // "" is right
@@ -52,20 +46,21 @@ func TestConnections(t *testing.T) {
 			{[2]string{`"find":[".demo/bin"]`, `"find":["../bin"]`}, "find[0]: \"../bin\" must be a plain path", seen},
 			{[2]string{`"find":[".demo/bin"]`, `"find":["~/bin"]`}, "without ~/", seen},
 			{[2]string{`"find":[".demo/bin"]`, `"find":["~"]`}, "without ~/", seen},
-			{[2]string{`"${files/agents:json}"`, `"${files/missing.json}"`}, "${files/missing.json} is not in files", unseen},
-			{[2]string{`"${name} ${relay:json}"`, `"${files/agent}"`}, "${files/agent} is not in files", unseen},
-			{[2]string{`"session":{"meta":{"demo":"${system}"}},`, ``}, "session.meta: has ${system} in none", seen},
-			{[2]string{`{"demo":"${system}"}`, `{"${system}":"demo"}`}, "session.meta: has ${system} in none", unseen},
+			{[2]string{`"${files/agents:json}"`, `"${files/missing.json}"`}, "", seen},
+			{[2]string{`"${name} ${relay:json}"`, `"${files/agent}"`}, "", seen},
+			{[2]string{`"session":{"meta":{"demo":"${system}"}},`, ``}, "", seen},
+			{[2]string{`"conversation_key":"k",`, ``}, "conversation_key: is missing", seen},
+			{[2]string{`${name} ${relay:json}`, `${name}`}, "", seen},
+			{[2]string{`"text":"${name} ${relay:json}"}],"host_tools":{"prefix":"p_","conversation_key":"k",`, `"text":"${name}"}],"host_tools":{"prefix":"p_",`}, "", seen},
+			{[2]string{`"check":{`, `"print":{"args":[]},"check":{`}, "print: unknown field", seen},
+			{[2]string{`"command":"demo"`, `"command":"demo","env":{"DEMO_HOME":"${private}/x"}`}, "", seen},
+			{[2]string{`"command":"demo"`, `"command":"demo","env":{"GEMINI_CLI_HOME":"${private}"}`}, "", seen},
+			{[2]string{`"command":"demo"`, `"command":"demo","env":{"GEMINI_CLI_HOME":"${private}/x"}`}, "may be ${private}", seen},
+			{[2]string{`"command":"demo"`, `"command":"demo","env":{"OPENAI_API_KEY":"${private}"}`}, "credential variable", seen},
+			{[2]string{`"command":"demo"`, `"command":"demo","env":{"A":"${files}"}`}, "it is one of ${private}", seen},
+			{[2]string{`"command":"demo"`, `"command":"${private}"`}, "nothing agenticc fills in", seen},
 			{[2]string{`{"demo":"${system}"}`, `{"demo":["${system}"]}`}, "", seen},
 			{[2]string{`"session":{`, `"session":{"counts":true,`}, "", seen},
-			{print, "", seen},
-			{printWith(`"key":"how","values"`, `"key":"token","values"`), "print.when: must name a setting", unseen},
-			{printWith(`"${chat}"`, `"chat"`), "print.args: need ${chat}", unseen},
-			{printWith(`"${log}"`, `"log"`), "${log} where check reads it", unseen},
-			{printWith(`"${model}"`, `"${system_file}"`), "print.args[1].args[1]: ${system_file} is nothing", seen},
-			{printWith(`"when":"model"`, `"when":"list"`), "is not one of model, effort, session", seen},
-			{printWith(`"agent":"agents/${name}.md"`, `"agent":"other.md"`), "is not the path of one of files", unseen},
-			{printWith(`"logs/${session}/log"`, `"logs/${session}.log"`), "a folder of its own", seen},
 			{[2]string{`["--version"]`, `["a\u200b"]`}, "invisible", seen},
 			{[2]string{`"command":"demo"`, `"command":"bin/demo"`}, "never a path", seen},
 			{[2]string{`"command":"demo"`, `"command":"/opt/demo"`}, "", seen},
@@ -93,6 +88,7 @@ func TestConnections(t *testing.T) {
 			{[2]string{`"name":"demo"`, `"name":"custom"`}, "choose another", seen},
 			{[2]string{`"name":"demo"`, `"name":"9lives"`}, "must begin with a letter", seen},
 			{[2]string{`"name":"demo","version":"1","connections":[{"id":"demo"`, `"name":"gemini","version":"1","connections":[{"id":"gemini"`}, "choose another id", unseen},
+			{[2]string{`"name":"demo","version":"1","connections":[{"id":"demo"`, `"name":"claude","version":"1","connections":[{"id":"claude"`}, "", seen},
 			{[2]string{`"name":"demo","version":"1","connections":[{"id":"demo"`, `"name":"agy","version":"1","connections":[{"id":"agy"`}, "", seen},
 			{[2]string{`"connections":[`, `"connections":[{"id":"demo","title":"E","command":"e"},`}, "declared twice", unseen},
 			{[2]string{`"connections":[`, `"code":{"js":"a.js"},"programs":[{"id":"demo","title":"E","command":"e","says":{"a":["b"]}}],"connections":[`}, `"demo:sdk" is declared twice`, unseen},
@@ -124,7 +120,11 @@ func TestConnections(t *testing.T) {
 			{[2]string{`"suffix":".jsonl"`, `"suffix":"*"`}, "the end of a file's name", seen},
 			{[2]string{`{"type":["user"],"request.kind":["stop"]}`, `{}`}, "says: is missing", seen},
 			{[2]string{`{"type":["user"],"request.kind":["stop"]}`, `{"request.kind":["stop"]}`}, "without a dot", seen},
-			{[2]string{`"type":["user"]`, `"type":[]`}, "says.type: has no texts", unseen},
+			{[2]string{`"type":["user"]`, `"type":[]`}, "", seen},
+			{[2]string{`"title":"Tool",`, ``}, "title: is missing", seen},
+			{[2]string{`"id":"tool","title"`, `"id":"tool","per_message":true,"title"`}, "needs host_tools", seen},
+			{[2]string{`"id":"tool","title"`, `"id":"tool","files":[{"path":"a","text":"b"}],"title"`}, "which need host_tools", seen},
+			{[2]string{`"id":"tool","title"`, `"id":"tool","when":{"key":"a","values":["b"]},"title"`}, "nothing without a when is tool:sdk", unseen},
 			{[2]string{`"version_args":["-v"],`, ``}, "need version_args", seen},
 			{[2]string{`"broken":["1.3"]`, `"broken":["1.3 or so"]`}, "one version as the program prints it", seen},
 			{[2]string{`"min":"1.2"`, `"min":"1.2.3.4.5.6.7.8.9"`}, "numbers with dots", seen},
@@ -174,6 +174,46 @@ func TestConnections(t *testing.T) {
 			{[2]string{`"params":{"a":"b"}`, `"params":{"state":"b"}`}, "auth.params.state", seen},
 		},
 	}
+	for name, changes := range map[string][]wrong{
+		"tally": {
+			{[2]string{`"prefix": "ag_"`, `"prefix": "ag_", "conversation_key": "k"`}, "nor has it conversation_key", seen},
+			{[2]string{`"prefix": "ag_"`, `"prefix": "ag_", "result_bytes": 5000`}, "result_bytes stands beside", seen},
+			{[2]string{`"home": {`, `"result_bytes": 5000, "home": {`}, "", seen},
+			{[2]string{`{"folders": [".tally"]}`, `{}`}, "home.folders: is missing", seen},
+			{[2]string{`{"folders": [".tally"]}`, `{"folders": [".tally", ".config/tally"], "journal": "logs/${session}/log"}`}, "", seen},
+			{[2]string{`{"folders": [".tally"]}`, `{"folders": [".tally"], "journal": "logs/${session}.log"}`}, "a folder of its own", seen},
+			{[2]string{`{"folders": [".tally"]}`, `{"folders": [".tally"], "env": "TALLY_HOME"}`}, "does not go with home.env", seen},
+			{[2]string{`"${chat}/rules.txt"`, `"rules.txt"`}, "that has ${chat}", unseen},
+			{[2]string{`"text": "${system}"`, `"text": "rules"`}, "need one with ${system}", unseen},
+			{[2]string{`"--thread", "${session}"`, `"--go-on"`}, `need a group {"when": "session"`, seen},
+			{[2]string{`"--no-own-tools"`, `"${system_file}"`}, "${system_file} is nothing", seen},
+			{[2]string{`"--no-own-tools"`, `"${message}"`}, "${message} is nothing", seen},
+			{[2]string{`"--no-own-tools"`, `"${relay:json} ${AGENTICC_ACP_TOOLS_ADDR}"`}, "", seen},
+			{[2]string{`"when": "model"`, `"when": "resume"`}, "is not one of", seen},
+			{[2]string{`"says": {"op": ["tell"]},`, ``}, "says: is missing", seen},
+			{[2]string{`"says": {`, `"check": {"each_session": "ok"}, "says": {`}, "has ${log}", unseen},
+		},
+		"quill": {
+			{[2]string{`"--no-own-tools"`, `"--in", "${message}"`}, "", seen},
+			{[2]string{`"--page", "${session}"`, `"--page", "${session}", "${message}"`}, "need ${message} in a group without when", unseen},
+			{[2]string{`${system:json}`, `${system}`}, "in an argument it is ${system:json}", seen},
+			{[2]string{`${system:json}`, ``}, "need one with ${system}", unseen},
+			{[2]string{`"per_message": true,`, `"per_message": true, "opening": [{}],`}, "does not go with opening or check", seen},
+			{[2]string{`"per_message": true,`, `"per_message": true, "says": {"a": ["b"]},`}, "", seen},
+			{[2]string{`"per_message": true,`, `"per_message": true, "files": [{"path": "Message.txt", "text": "${system}"}],`}, "choose another path", unseen},
+		},
+		"duet": {
+			{[2]string{`"check": null,`, ``}, `write "check": null`, unseen},
+			{[2]string{`"check": null,`, `"check": null, "home": {"journal": "a/${session}/b"}, "env": [], "install": "",`}, "", seen},
+			{[2]string{`"check": null,`, `"check": null, "history": null, "home": null,`}, "home.folders: is missing", unseen},
+			{[2]string{`"check": null,`, `"check": null, "title": "",`}, "title: is missing", seen},
+			{[2]string{`"per_message": true,`, `"per_message": true, "command": "other", "find": [".other/bin"],`}, "", seen},
+			{[2]string{`{"key": "runs", "values"`, `{"key": "other", "values"`}, "when: must name a setting", unseen},
+			{[2]string{"\"id\": \"duet\",\n      \"when\"", `"id": "solo", "when"`}, "nothing without a when is duet_solo:sdk", unseen},
+		},
+	} {
+		cases[docManifest(t, name)] = changes
+	}
 	// Those of the folders and paths that are refused with a sentence of the path itself.
 	plain := map[string]bool{`"folders":["."]`: true, `"folders":[""]`: true, `"folders":["/etc"]`: true, `"folders":["~/.demo"]`: true, `"folders":[".demo/../.ssh"]`: true}
 	var texts []string
@@ -201,6 +241,73 @@ func TestConnections(t *testing.T) {
 	}
 	for i, fault := range schemaFaults(t, texts) {
 		fits[i](fault)
+	}
+}
+
+// docManifest is the example of docs/connections.md with this name.
+func docManifest(t *testing.T, name string) string {
+	t.Helper()
+	raw, err := os.ReadFile("../../docs/connections.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, found := range docBlock.FindAllStringSubmatch(string(raw), -1) {
+		if strings.Contains(found[2], `"name": "`+name+`"`) {
+			return found[2]
+		}
+	}
+	t.Fatalf("docs/connections.md has no example %s", name)
+	return ""
+}
+
+// What a program that stands in for a connection does not say it takes from there; an empty
+// value is one too.
+func TestASecondWayTakesTheRest(t *testing.T) {
+	base := docManifest(t, "duet")
+	for own, want := range map[string]string{
+		``: `{"Title":"Duet","Install":"Install Duet and run duet once to sign in.","Env":[{"when":"","name":"DUET_NO_UPDATE","value":"1"}],"Folders":[".duet"],"Prefix":"ag_","Seconds":0}`,
+		`"title": "Two", "install": "", "env": [], "home": {"journal": "a/${session}/b"}, "host_tools": {"call_seconds": 60}, `: `{"Title":"Two","Install":"","Env":[],"Folders":[".duet"],"Prefix":"ag_","Seconds":60}`,
+	} {
+		m, probs := parseManifest([]byte(strings.Replace(base, `"check": null,`, `"check": null, `+own, 1)))
+		if len(probs) > 0 {
+			t.Errorf("%s: %v", own, probs)
+			continue
+		}
+		p := m.Programs[0]
+		got, err := json.Marshal(struct {
+			Title, Install string
+			Env            []programEnv
+			Folders        []string
+			Prefix         string
+			Seconds        int
+		}{p.Title, p.Install, p.Env, p.Home.Folders, p.Tools.Prefix, p.Tools.CallSeconds})
+		if err != nil || string(got) != want || p.Check != nil || len(p.VersionArgs) > 0 || m.Connections[0].Check == nil {
+			t.Errorf("%s: %v\n%s, want\n%s", own, err, got, want)
+		}
+	}
+}
+
+// What agenticc takes and is hardly meant is a note, not a fault.
+func TestNotes(t *testing.T) {
+	text := strings.NewReplacer("${files/agents:json}", "${files/missing.json}").Replace(agentManifest)
+	m, probs := parseManifest([]byte(text))
+	if notes := m.notes(); len(probs) > 0 || len(notes) != 1 || !strings.Contains(notes[0], "connections[0].args[2]: ${files/missing.json} is not in files") {
+		t.Errorf("%q, %q", probs, notes)
+	}
+	if m, _ := parseManifest([]byte(agentManifest)); len(m.notes()) > 0 {
+		t.Errorf("%q", m.notes())
+	}
+}
+
+// Names that macOS or Windows takes for one are one.
+func TestFold(t *testing.T) {
+	for _, same := range [][2]string{{"Agents/É.md", "agents/e\u0301.md"}, {"straße", "STRASSE"}, {"\uac01", "\u1100\u1161\u11a8"}, {".ſsh", ".SSH"}} {
+		if fold(same[0]) != fold(same[1]) {
+			t.Errorf("%+q and %+q: %+q, %+q", same[0], same[1], fold(same[0]), fold(same[1]))
+		}
+	}
+	if fold("e.md") == fold("é.md") {
+		t.Error("an accent is dropped")
 	}
 }
 

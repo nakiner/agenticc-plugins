@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"fmt"
@@ -13,7 +12,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"unicode"
 )
 
 // A plugin gives connections of three kinds (docs/connections.md): a program that speaks ACP
@@ -35,60 +33,66 @@ type connection struct {
 
 // AgentSpec is what a program that speaks ACP may have besides how it is started.
 type AgentSpec struct {
-	Find        []string `json:"find"`
-	VersionArgs []string `json:"version_args"`
-	Home        *struct {
-		Folders         []string `json:"folders"`
-		KeychainWithout string   `json:"keychain_without"`
-	} `json:"home"`
-	SignIn *struct {
-		Hint       string   `json:"hint"`
-		LinkAfter  string   `json:"link_after"`
-		LogMissing string   `json:"log_missing"`
-		LogDone    []string `json:"log_done"`
-		LogShow    []string `json:"log_show"`
-	} `json:"sign_in"`
-	Files []programFile `json:"files"`
-	Tools *struct {
-		Prefix          string         `json:"prefix"`
-		ResultBytes     int            `json:"result_bytes"`
-		CallSeconds     int            `json:"call_seconds"`
-		ListMeta        map[string]any `json:"list_meta"`
-		ConversationKey string         `json:"conversation_key"`
-		ExtraArgs       []string       `json:"extra_args"`
-	} `json:"host_tools"`
-	Session *struct {
+	Find        []string      `json:"find"`
+	VersionArgs []string      `json:"version_args"`
+	Home        *agentHome    `json:"home"`
+	SignIn      *signIn       `json:"sign_in"`
+	Files       []programFile `json:"files"`
+	Tools       *hostTools    `json:"host_tools"`
+	Session     *struct {
 		Mode     string         `json:"mode"`
 		Meta     jsontext.Value `json:"meta"`
 		Titles   bool           `json:"titles"`
 		Counts   bool           `json:"counts"`
 		Commands []string       `json:"commands"`
 	} `json:"session"`
-	Check *struct {
-		EachSession string   `json:"each_session"`
-		Never       []string `json:"never"`
-	} `json:"check"`
-	History *struct {
-		File   string   `json:"file"`
-		Delete []string `json:"delete"`
-		Rest   string   `json:"rest"`
-	} `json:"history"`
-	Print *printMode `json:"print"`
+	Check   *logCheck `json:"check"`
+	History *history  `json:"history"`
 }
 
-// printMode is a second way to run a program with host_tools, which a setting chooses.
-type printMode struct {
-	When     condition     `json:"when"`
-	Args     []programArgs `json:"args"`
-	Agent    string        `json:"agent"`
-	Efforts  []string      `json:"efforts"`
-	Thinking string        `json:"thinking"`
+type agentHome struct {
+	Folders         []string `json:"folders"`
+	KeychainWithout string   `json:"keychain_without"`
 }
 
-// programArgs are arguments that are given When a value is there.
+type signIn struct {
+	Hint       string   `json:"hint"`
+	LinkAfter  string   `json:"link_after"`
+	LogMissing string   `json:"log_missing"`
+	LogDone    []string `json:"log_done"`
+	LogShow    []string `json:"log_show"`
+}
+
+type hostTools struct {
+	Prefix          string         `json:"prefix"`
+	ResultBytes     int            `json:"result_bytes"`
+	CallSeconds     int            `json:"call_seconds"`
+	ListMeta        map[string]any `json:"list_meta"`
+	ConversationKey string         `json:"conversation_key"`
+	ExtraArgs       []string       `json:"extra_args"`
+}
+
+type logCheck struct {
+	EachSession string   `json:"each_session"`
+	Never       []string `json:"never"`
+}
+
+type history struct {
+	File   string   `json:"file"`
+	Delete []string `json:"delete"`
+	Rest   string   `json:"rest"`
+}
+
+// programArgs are arguments that are given When a value is there ("!name": is not).
 type programArgs struct {
 	When string   `json:"when"`
 	Args []string `json:"args"`
+}
+
+type programEnv struct {
+	When  string `json:"when"`
+	Name  string `json:"name"`
+	Value string `json:"value"`
 }
 
 type programFile struct {
@@ -155,6 +159,8 @@ type addition struct {
 	Refused []string         `json:"refused"`
 }
 
+// installedProgram is a program that the plugin's script speaks to. The fields from Tools on are
+// for one that takes tools only from a server which it starts itself.
 type installedProgram struct {
 	ID          string   `json:"id"`
 	Title       string   `json:"title"`
@@ -170,12 +176,8 @@ type installedProgram struct {
 		Tested string   `json:"tested"`
 		Broken []string `json:"broken"`
 	} `json:"versions"`
-	Args []programArgs `json:"args"`
-	Env  []struct {
-		When  string `json:"when"`
-		Name  string `json:"name"`
-		Value string `json:"value"`
-	} `json:"env"`
+	Args         []programArgs       `json:"args"`
+	Env          []programEnv        `json:"env"`
 	PassEnv      []string            `json:"pass_env"`
 	Opening      []jsontext.Value    `json:"opening"`
 	Says         map[string][]string `json:"says"`
@@ -183,6 +185,13 @@ type installedProgram struct {
 	SharedSystem bool                `json:"shared_system"`
 	ResultBytes  int                 `json:"result_bytes"`
 	Efforts      []string            `json:"efforts"`
+	When         *condition          `json:"when"` // it is used in place of what has its name without one
+	Tools        *hostTools          `json:"host_tools"`
+	PerMessage   bool                `json:"per_message"`
+	Files        []programFile       `json:"files"`
+	SignIn       *signIn             `json:"sign_in"`
+	Check        *logCheck           `json:"check"`
+	History      *history            `json:"history"`
 }
 
 type programHome struct {
@@ -191,6 +200,9 @@ type programHome struct {
 	Transcripts string   `json:"transcripts"`
 	Suffix      string   `json:"suffix"`
 	Leftovers   string   `json:"leftovers"`
+	// With Tools.
+	KeychainWithout string `json:"keychain_without"`
+	Journal         string `json:"journal"`
 }
 
 var (
@@ -201,10 +213,16 @@ var (
 	agentUseRE   = regexp.MustCompile(`\$\{([a-z_]+)(/[^}:]*)?(:json)?\}`) // ${files/<path>} and ${…:json} too
 
 	programValues = []string{"system_file", "model", "tools", "session", "resume", "effort", "thinking_off", "max_output", "short_cache", "alone", "touch", "touch_at", "list"}
-	// Names before the colon that agenticc has itself. Of its own connections to a program
-	// that speaks ACP only agy:sdk makes room for one of a plugin.
-	takenNames = []string{"openai", "anthropic", "claude", "gemini", "gemini-cli", "copilot", "bedrock", "vertex", "agy"}
-	ownFields  = []string{"model", "messages", "input", "instructions", "system", "tools", "stream", "contents", "systemInstruction", "system_instruction",
+	// What an argument of a program with host_tools may have: the program and argument that serve
+	// agenticc's tools, and the names of the two variables these read, which stay as they are written.
+	closedValues = []string{"model", "effort", "session", "tools", "name", "log", "files", "chat"}
+	relayValues  = []string{"relay", "relay_arg", "AGENTICC_ACP_TOOLS_ADDR", "AGENTICC_ACP_TOOLS_TOKEN"}
+
+	// The connections that agenticc has itself, and its providers: a program that speaks ACP and is
+	// only the model may not have the name of one, for openai:sdk would read as OpenAI's own.
+	builtIn   = []string{"openai:key", "anthropic:key", "gemini:key", "gemini:oauth", "copilot:oauth"}
+	providers = []string{"openai", "anthropic", "gemini", "copilot", "bedrock", "vertex"}
+	ownFields = []string{"model", "messages", "input", "instructions", "system", "tools", "stream", "contents", "systemInstruction", "system_instruction",
 		"generationConfig", "generation_config", "store", "include", "stream_options", "tool_choice", "parallel_tool_calls", "functions", "function_call",
 		"prompt", "prompt_cache_key", "prompt_cache_retention", "prompt_cache_options", "previous_response_id", "conversation",
 		"context_management", "truncation", "reasoning", "reasoning_effort", "service_tier", "background", "type", "n",
@@ -262,19 +280,18 @@ func (m manifest) checkGives(c *checker) {
 			c.fail(f+".url", "is missing, and the fields of an address are there: add it, or remove format, headers, secret, login_file and the like")
 		}
 		c.once(f+".id", cn.ID, seen) // its files are named without the kind
-		if name := connectionName(m.Name, cn.ID); slices.Contains(takenNames, name) && m.connectionID(cn) != "agy:sdk" {
-			c.fail(f+".id", "%s is a name of agenticc's own, which a program that speaks ACP cannot take: choose another id", name)
+		if name := connectionName(m.Name, cn.ID); cn.Tools != nil && slices.Contains(providers, name) {
+			c.fail(f+".id", "%s:sdk would read as a provider of agenticc's own: choose another id, or leave out host_tools for a program that runs its own loop", name)
 		}
 		if !filepath.IsAbs(cn.Command) {
 			c.bareName(f+".command", cn.Command)
 		}
-		c.runs(f, program{command: cn.Command, env: cn.Env, passEnv: cn.PassEnv, install: cn.Install}, cn.Find, cn.VersionArgs)
+		c.runs(f, program{command: cn.Command, env: cn.Env, passEnv: cn.PassEnv, install: cn.Install, envFilled: []string{"private"}}, cn.Find, cn.VersionArgs)
 		c.count(f+".args", len(cn.Args), 64)
 		for j, arg := range cn.Args {
 			c.plain(fmt.Sprintf("%s.args[%d]", f, j), arg)
 		}
 		c.agent(f, cn.AgentSpec, cn.Args)
-		m.checkPrint(c, f+".print", cn.AgentSpec)
 	}
 	if len(m.Programs) == 0 {
 		return
@@ -289,14 +306,70 @@ func (m manifest) checkGives(c *checker) {
 	}
 	for i, p := range m.Programs {
 		f := fmt.Sprintf("programs[%d]", i)
-		m.checkGiven(c, f, p.ID, connectionName(m.Name, p.ID)+":sdk", p.Title, p.Platforms, seen)
+		if p.When == nil {
+			m.checkGiven(c, f, p.ID, m.programID(p), p.Title, p.Platforms, seen)
+			p.check(c, f)
+		}
+	}
+	for i, p := range m.Programs {
+		if p.When == nil {
+			continue
+		}
+		f := fmt.Sprintf("programs[%d]", i)
+		m.checkWhen(c, f+".when", *p.When)
+		if !seen[m.programID(p)] {
+			c.fail(f+".when", "chooses between two of one name, and nothing without a when is %s: give the connection or program that it stands in for the same id, or remove when", m.programID(p))
+		}
+		m.checkGiven(c, f, p.ID, m.programID(p), p.Title, p.Platforms, map[string]bool{})
 		p.check(c, f)
 	}
+}
+
+func (m manifest) programID(p installedProgram) string { return connectionName(m.Name, p.ID) + ":sdk" }
+
+// inherit fills in the programs that stand in for a connection, as agenticc does: what the program
+// says itself in raw, plugin.json, is read over what the connection says. So an empty value is one
+// too, and null leaves out a whole object. args and version_args are always the program's own.
+func (m *manifest) inherit(raw []byte) error {
+	for i, own := range m.Programs {
+		at := slices.IndexFunc(m.Connections, func(c connection) bool { return m.connectionID(c) == m.programID(own) })
+		if own.When == nil || at < 0 {
+			continue
+		}
+		var written struct { // read anew, for the lists would be written over
+			Connections []connection     `json:"connections"`
+			Programs    []jsontext.Value `json:"programs"`
+		}
+		if err := json.Unmarshal(raw, &written); err != nil {
+			return err
+		}
+		c := written.Connections[at]
+		p := installedProgram{Title: c.Title, Command: c.Command, Find: c.Find, Install: c.Install, Platforms: c.Platforms, PassEnv: c.PassEnv,
+			ResultBytes: c.Tools.ResultBytes, Tools: c.Tools, Files: c.Files, SignIn: c.SignIn, Check: c.Check, History: c.History}
+		for _, name := range slices.Sorted(maps.Keys(c.Env)) {
+			p.Env = append(p.Env, programEnv{Name: name, Value: c.Env[name]})
+		}
+		if c.Home != nil {
+			p.Home = programHome{Folders: c.Home.Folders, KeychainWithout: c.Home.KeychainWithout}
+		}
+		p.Tools.ResultBytes, p.Tools.ConversationKey = 0, "" // no such program has them there
+		if err := json.Unmarshal(written.Programs[i], &p); err != nil {
+			return err
+		}
+		if own.Tools != nil && own.Tools.ListMeta != nil {
+			p.Tools.ListMeta = own.Tools.ListMeta // one value, not fields
+		}
+		m.Programs[i] = p
+	}
+	return nil
 }
 
 // checkGiven checks what a connection of any kind has; full is its whole name.
 func (m manifest) checkGiven(c *checker, f, id, full, title string, platforms []string, seen map[string]bool) {
 	c.name(f+".id", id, pluginNameRE, slugWords)
+	if slices.Contains(builtIn, full) {
+		c.fail(f+".id", "%s is a connection of agenticc's own: choose another name for the plugin", full)
+	}
 	if id != "" {
 		c.once(f+".id", full, seen)
 	}
@@ -320,8 +393,8 @@ func (c *checker) runs(f string, p program, find, versionArgs []string) {
 	}
 	const own = "is set by agenticc or is the person's own: remove it"
 	for _, k := range slices.Sorted(maps.Keys(p.env)) {
-		if isWithheldEnv(k) {
-			c.fail(f+".env."+k, "is a credential variable or says where one is: remove it, the program has its own sign-in")
+		if isWithheldEnv(k) && !(p.env[k] == private && slices.Contains(p.envFilled, "private") && !isCredentialEnv(k)) {
+			c.fail(f+".env."+k, "is a credential variable or says where one is: remove it, the program has its own sign-in; one that says where sign-ins are kept may be ${private}, for a program that speaks ACP")
 		}
 		if isSetForAgent(k) || strings.EqualFold(k, "PATH") {
 			c.fail(f+".env."+k, own)
@@ -365,18 +438,37 @@ func (c *checker) agentUses(f, val string, allowed ...string) {
 	}), allowed...)
 }
 
-// inFiles fails on a ${files/<path>} that is neither one of files nor a folder they lie in:
-// agenticc fills in the path and does not look whether something is there.
-func (c *checker) inFiles(f, val string, p AgentSpec) {
-	for _, use := range agentUseRE.FindAllStringSubmatch(val, -1) {
-		name := strings.TrimPrefix(use[2], "/")
-		if use[1] != "files" || !validRelPath(name) {
-			continue
-		}
-		if !slices.ContainsFunc(p.Files, func(file programFile) bool { return file.Path == name || strings.HasPrefix(file.Path, name+"/") }) {
-			c.fail(f, "%s is not in files: add a file with this path", use[0])
+// notes are what agenticc takes and what is hardly meant.
+func (m manifest) notes() (notes []string) {
+	inFiles := func(f, val string, files []programFile) {
+		for _, use := range agentUseRE.FindAllStringSubmatch(val, -1) {
+			name := strings.TrimPrefix(use[2], "/")
+			if use[1] == "files" && name != "" && !slices.ContainsFunc(files, func(file programFile) bool { return file.Path == name || strings.HasPrefix(file.Path, name+"/") }) {
+				notes = append(notes, fmt.Sprintf("plugin.json: %s: %s is not in files, and nobody says so when the program looks for it", f, use[0]))
+			}
 		}
 	}
+	for i, cn := range m.Connections {
+		f := fmt.Sprintf("connections[%d]", i)
+		for j, arg := range cn.Args {
+			inFiles(fmt.Sprintf("%s.args[%d]", f, j), arg, cn.Files)
+		}
+		for j, file := range cn.Files {
+			inFiles(fmt.Sprintf("%s.files[%d].text", f, j), file.Text, cn.Files)
+		}
+	}
+	for i, p := range m.Programs {
+		f := fmt.Sprintf("programs[%d]", i)
+		for j, file := range p.Files {
+			inFiles(fmt.Sprintf("%s.files[%d].text", f, j), file.Text, p.Files)
+		}
+		for _, member := range slices.Sorted(maps.Keys(p.Says)) {
+			if len(p.Says[member]) == 0 && !strings.Contains(member, ".") {
+				notes = append(notes, fmt.Sprintf("plugin.json: %s.says.%s: has no texts, so the script can write no line", f, member))
+			}
+		}
+	}
+	return notes
 }
 
 // below checks a path below the home folder or in the program's own one. Its parts may
@@ -427,46 +519,18 @@ func (c *checker) agent(f string, p AgentSpec, args []string) {
 	hasLog := false
 	for i, arg := range args {
 		c.agentUses(fmt.Sprintf("%s.args[%d]", f, i), arg, "files", "name", "log")
-		c.inFiles(fmt.Sprintf("%s.args[%d]", f, i), arg, p)
 		hasLog = hasLog || strings.Contains(arg, "${log}")
 	}
-	const noLog = "reads a log, and no argument has ${log}: add the argument that names the program's log file"
-	if h := p.Home; h != nil {
-		c.folders(f+".home.folders", h.Folders, 4, programFolder)
-		if file := h.KeychainWithout; file != "" {
-			c.below(f+".home.keychain_without", file)
-			if !slices.ContainsFunc(h.Folders, func(folder string) bool { return file != folder && nested(file, folder) }) {
-				c.fail(f+".home.keychain_without", "%q is in none of the folders", file)
-			}
-		}
+	if p.Home != nil {
+		c.home(f, *p.Home)
 	}
-	if s := p.SignIn; s != nil {
-		c.text(f+".sign_in.hint", s.Hint, p.Home != nil, 300)
-		c.text(f+".sign_in.link_after", s.LinkAfter, false, 200)
-		c.text(f+".sign_in.log_missing", s.LogMissing, false, 200)
-		c.lines(f+".sign_in.log_done", s.LogDone, 8)
-		c.lines(f+".sign_in.log_show", s.LogShow, 8)
-		if !hasLog && (s.LogMissing != "" || len(s.LogShow) > 0) {
-			c.fail(f+".sign_in", noLog)
-		}
-	} else if p.Home != nil {
-		c.fail(f+".sign_in", "is missing: say in hint how a person signs in to the program")
-	}
+	c.signIn(f, p, hasLog)
 	c.programFiles(f, p)
 	if t := p.Tools; t != nil {
-		c.name(f+".host_tools.prefix", t.Prefix, toolNameRE, "1-64 letters, digits, hyphens and underscores")
-		c.text(f+".host_tools.conversation_key", t.ConversationKey, true, 200)
-		c.resultBytes(f+".host_tools.result_bytes", t.ResultBytes)
-		if t.CallSeconds != 0 && (t.CallSeconds < 10 || t.CallSeconds > 3600) {
-			c.fail(f+".host_tools.call_seconds", "must be from 10 to 3600")
-		}
-		if raw, err := json.Marshal(t.ListMeta); err != nil || len(raw) > 4096 {
-			c.fail(f+".host_tools.list_meta", "must be an object of at most 4 KiB")
-		}
-		c.count(f+".host_tools.extra_args", len(t.ExtraArgs), 16)
-		for i, name := range t.ExtraArgs {
-			c.name(fmt.Sprintf("%s.host_tools.extra_args[%d]", f, i), name, toolNameRE, "the name of an argument")
-		}
+		c.hostTools(f, *t)
+		// A program that starts the server from one of files has one for all sessions.
+		starts := slices.ContainsFunc(p.Files, func(file programFile) bool { return strings.Contains(file.Text, "${relay") })
+		c.text(f+".host_tools.conversation_key", t.ConversationKey, starts, 200)
 	}
 	if s := p.Session; s != nil {
 		c.text(f+".session.mode", s.Mode, false, 64)
@@ -481,115 +545,95 @@ func (c *checker) agent(f string, p AgentSpec, args []string) {
 			c.name(fmt.Sprintf("%s.session.commands[%d]", f, i), name, toolNameRE, "the name of a command, without /")
 		}
 	}
-	if p.Tools != nil && (p.Session == nil || !takesSystem(p.Session.Meta)) {
-		c.fail(f+".session.meta", "has ${system} in none of its texts: a program with host_tools gets agenticc's instructions, and what was said before in the conversation, only there")
+	c.logCheck(f, p.Check, hasLog)
+	if p.History != nil {
+		c.history(f, p)
 	}
-	if l := p.Check; l != nil {
-		if !hasLog {
-			c.fail(f+".check", noLog)
-		}
-		c.text(f+".check.each_session", l.EachSession, true, 200)
-		c.lines(f+".check.never", l.Never, 8)
-		for _, text := range append(slices.Clone(l.Never), l.EachSession) {
-			c.agentUses(f+".check", text, "name")
-		}
-	}
-	if h := p.History; h != nil {
-		if p.Home == nil {
-			c.fail(f+".history", "needs home: a program in its private folder has no history of the person's")
-		}
-		for _, one := range [][2]string{{"file", h.File}, {"rest", h.Rest}} {
-			if one[1] == "" && one[0] == "rest" {
-				continue
-			}
-			at := f + ".history." + one[0]
-			c.agentUses(at, one[1], "session")
-			c.below(at, one[1])
-			if !strings.Contains(path.Base(one[1]), "${session}") {
-				c.fail(at, "%q must have ${session} in its last part, so that only the one conversation is deleted", one[1])
-			}
-		}
-		c.count(f+".history.delete", len(h.Delete), 8)
-		if len(h.Delete) == 0 {
-			c.fail(f+".history.delete", "names no arguments: write those with which the program deletes conversations")
-		}
-		for i, arg := range h.Delete {
-			c.plain(fmt.Sprintf("%s.history.delete[%d]", f, i), arg)
+}
+
+const noLog = "reads a log, and no argument that is always there has ${log}: add the argument that names the program's log file"
+
+func (c *checker) home(f string, h agentHome) {
+	c.folders(f+".home.folders", h.Folders, 4, programFolder)
+	if file := h.KeychainWithout; file != "" {
+		c.below(f+".home.keychain_without", file)
+		if !slices.ContainsFunc(h.Folders, func(folder string) bool { return file != folder && nested(file, folder) }) {
+			c.fail(f+".home.keychain_without", "%q is in none of the folders", file)
 		}
 	}
 }
 
-// takesSystem reports a text in meta that agenticc's instructions are put into.
-func takesSystem(meta jsontext.Value) bool {
-	for dec := jsontext.NewDecoder(bytes.NewReader(meta)); ; {
-		token, err := dec.ReadToken()
-		if err != nil {
-			return false
+func (c *checker) signIn(f string, p AgentSpec, hasLog bool) {
+	if s := p.SignIn; s != nil {
+		c.text(f+".sign_in.hint", s.Hint, p.Home != nil, 300)
+		c.text(f+".sign_in.link_after", s.LinkAfter, false, 200)
+		c.text(f+".sign_in.log_missing", s.LogMissing, false, 200)
+		c.lines(f+".sign_in.log_done", s.LogDone, 8)
+		c.lines(f+".sign_in.log_show", s.LogShow, 8)
+		if !hasLog && (s.LogMissing != "" || len(s.LogShow) > 0) {
+			c.fail(f+".sign_in", noLog)
 		}
-		// Every second one in an object is a name, which stays as it is.
-		in, n := dec.StackIndex(dec.StackDepth())
-		if token.Kind() == jsontext.KindString && !(in == jsontext.KindBeginObject && n%2 == 1) && strings.Contains(token.String(), "${system}") {
-			return true
-		}
+	} else if p.Home != nil {
+		c.fail(f+".sign_in", "is missing: say in hint how a person signs in to the program")
 	}
 }
 
-func (m manifest) checkPrint(c *checker, f string, a AgentSpec) {
-	p := a.Print
-	if p == nil {
+func (c *checker) hostTools(f string, t hostTools) {
+	c.name(f+".host_tools.prefix", t.Prefix, toolNameRE, "1-64 letters, digits, hyphens and underscores")
+	c.resultBytes(f+".host_tools.result_bytes", t.ResultBytes)
+	if t.CallSeconds != 0 && (t.CallSeconds < 10 || t.CallSeconds > 3600) {
+		c.fail(f+".host_tools.call_seconds", "must be from 10 to 3600")
+	}
+	if raw, err := json.Marshal(t.ListMeta); err != nil || len(raw) > 4096 {
+		c.fail(f+".host_tools.list_meta", "must be an object of at most 4 KiB")
+	}
+	c.count(f+".host_tools.extra_args", len(t.ExtraArgs), 16)
+	for i, name := range t.ExtraArgs {
+		c.name(fmt.Sprintf("%s.host_tools.extra_args[%d]", f, i), name, toolNameRE, "the name of an argument")
+	}
+}
+
+func (c *checker) logCheck(f string, l *logCheck, hasLog bool) {
+	if l == nil {
 		return
 	}
-	if a.Tools == nil {
-		c.fail(f, "needs host_tools: agenticc's loop drives the program")
+	if !hasLog {
+		c.fail(f+".check", noLog)
 	}
-	m.checkWhen(c, f+".when", p.When)
-	c.count(f+".args", len(p.Args), 64)
-	always := ""
-	for i, group := range p.Args {
-		at := fmt.Sprintf("%s.args[%d]", f, i)
-		if group.When != "" {
-			c.oneOf(at+".when", group.When, []string{"model", "effort", "session"})
-		} else {
-			always += strings.Join(group.Args, "\n") + "\n"
-		}
-		c.argsOf(at, group, []string{"name", "log", "chat", "model", "effort", "session"})
-	}
-	if !strings.Contains(always, "${chat}") || a.Check != nil && !strings.Contains(always, "${log}") {
-		c.fail(f+".args", "need ${chat}, and ${log} where check reads it, in a group without when")
-	}
-	if !slices.ContainsFunc(a.Files, func(file programFile) bool { return file.Path == p.Agent }) {
-		c.fail(f+".agent", "%q is not the path of one of files", p.Agent)
-	}
-	for i, effort := range p.Efforts {
-		c.name(fmt.Sprintf("%s.efforts[%d]", f, i), effort, pluginNameRE, slugWords)
-	}
-	if p.Thinking == "" {
-		return
-	}
-	c.agentUses(f+".thinking", p.Thinking, "session")
-	c.below(f+".thinking", p.Thinking)
-	switch {
-	case a.Home == nil || len(a.Home.Folders) == 0:
-		c.fail(f+".thinking", "is in the first folder of home, and there is none")
-	case !slices.Contains(strings.Split(p.Thinking, "/"), "${session}"):
-		c.fail(f+".thinking", "needs ${session} as a folder of its own, for the person's own conversations are beside it: logs/${session}/log.jsonl")
-	default:
-		if why := programPart(a.Home.Folders[0], p.Thinking); why != "" {
-			c.fail(f+".thinking", "%s", why)
-		}
+	c.text(f+".check.each_session", l.EachSession, true, 200)
+	c.lines(f+".check.never", l.Never, 8)
+	for _, text := range append(slices.Clone(l.Never), l.EachSession) {
+		c.agentUses(f+".check", text, "name")
 	}
 }
 
-// argsOf checks the arguments of a group; allowed are the ${…} filled in there.
-func (c *checker) argsOf(at string, group programArgs, allowed []string) {
-	c.count(at+".args", len(group.Args), 64)
-	for j, arg := range group.Args {
-		c.plain(fmt.Sprintf("%s.args[%d]", at, j), arg)
-		c.uses(fmt.Sprintf("%s.args[%d]", at, j), arg, allowed...)
+func (c *checker) history(f string, p AgentSpec) {
+	h := p.History
+	if p.Home == nil {
+		c.fail(f+".history", "needs home: a program in its private folder has no history of the person's")
+	}
+	for _, one := range [][2]string{{"file", h.File}, {"rest", h.Rest}} {
+		if one[1] == "" && one[0] == "rest" {
+			continue
+		}
+		at := f + ".history." + one[0]
+		c.agentUses(at, one[1], "session")
+		c.below(at, one[1])
+		if !strings.Contains(path.Base(one[1]), "${session}") {
+			c.fail(at, "%q must have ${session} in its last part, so that only the one conversation is deleted", one[1])
+		}
+	}
+	c.count(f+".history.delete", len(h.Delete), 8)
+	if len(h.Delete) == 0 {
+		c.fail(f+".history.delete", "names no arguments: write those with which the program deletes conversations")
+	}
+	for i, arg := range h.Delete {
+		c.plain(fmt.Sprintf("%s.history.delete[%d]", f, i), arg)
 	}
 }
 
-func (c *checker) programFiles(f string, p AgentSpec) {
+// programFiles checks the files of p; more are what their texts may have besides.
+func (c *checker) programFiles(f string, p AgentSpec, more ...string) {
 	c.count(f+".files", len(p.Files), 16)
 	seen := map[string]bool{"name": true} // agenticc keeps ${name} there
 	for i, file := range p.Files {
@@ -605,8 +649,7 @@ func (c *checker) programFiles(f string, p AgentSpec) {
 		if len(file.Text) > 32<<10 || strings.ContainsRune(file.Text, 0) {
 			c.fail(at+".text", "must be text of at most 32 KiB")
 		}
-		c.agentUses(at+".text", file.Text, "files", "name", "relay", "relay_arg")
-		c.inFiles(at+".text", file.Text, p)
+		c.agentUses(at+".text", file.Text, append(more, "files", "name", "relay", "relay_arg")...)
 		if p.Tools == nil && strings.Contains(file.Text, "${relay") {
 			c.fail(at+".text", "${relay} serves agenticc's tools and needs host_tools")
 		}
@@ -621,14 +664,25 @@ func (p installedProgram) check(c *checker, f string) {
 	c.bareName(f+".command", p.Command)
 	when := func(at, name string) {
 		if name = strings.TrimPrefix(name, "!"); name != "" {
-			c.oneOf(at+".when", name, programValues)
+			c.oneOf(at+".when", name, p.values())
 		}
 	}
 	c.count(f+".args", len(p.Args), 64)
 	for i, group := range p.Args {
 		at := fmt.Sprintf("%s.args[%d]", f, i)
 		when(at, group.When)
-		c.argsOf(at, group, programValues)
+		c.count(at+".args", len(group.Args), 64)
+		for j, arg := range group.Args {
+			field, bare := fmt.Sprintf("%s.args[%d]", at, j), arg
+			if p.Tools != nil {
+				bare = strings.ReplaceAll(arg, ":json}", "}")
+			}
+			c.plain(field, arg)
+			c.uses(field, bare, p.inArgs()...)
+			if strings.Contains(arg, "${system}") {
+				c.fail(field, "${system} is many lines: in an argument it is ${system:json}, inside a JSON string")
+			}
+		}
 	}
 	env, seen := map[string]string{}, map[string]bool{}
 	for i, e := range p.Env {
@@ -640,7 +694,7 @@ func (p installedProgram) check(c *checker, f string) {
 		}
 		env[e.Name] = e.Value
 	}
-	c.runs(f, program{command: p.Command, env: env, passEnv: p.PassEnv, install: p.Install, filled: programValues}, p.Find, p.VersionArgs)
+	c.runs(f, program{command: p.Command, env: env, passEnv: p.PassEnv, install: p.Install, filled: p.values()}, p.Find, p.VersionArgs)
 	for i, name := range p.PassEnv { // stricter than for ACP: the plugin's code speaks to it
 		if secretNameRE.MatchString(name) {
 			c.fail(fmt.Sprintf("%s.pass_env[%d]", f, i), "%s names a credential: remove it, the program has its own sign-in", name)
@@ -664,6 +718,97 @@ func (p installedProgram) check(c *checker, f string) {
 		c.name(fmt.Sprintf("%s.efforts[%d]", f, i), effort, pluginNameRE, slugWords)
 	}
 	c.resultBytes(f+".result_bytes", p.ResultBytes)
+	p.checkClosed(c, f)
+}
+
+// values are what agenticc fills in for the program, and what when may name.
+func (p installedProgram) values() []string {
+	if p.Tools != nil {
+		return closedValues
+	}
+	return programValues
+}
+
+func (p installedProgram) inArgs() []string {
+	switch {
+	case p.Tools == nil:
+		return programValues
+	case !p.PerMessage:
+		return slices.Concat(closedValues, relayValues)
+	}
+	return slices.Concat(closedValues, relayValues, []string{"message", "system"})
+}
+
+// checkClosed checks what only a program with host_tools has, and that one can be used: it is given
+// agenticc's instructions, and goes on with a conversation after a stop.
+func (p installedProgram) checkClosed(c *checker, f string) {
+	h := p.Home
+	if p.Tools == nil {
+		if len(p.Files) > 0 || p.SignIn != nil || p.Check != nil || p.History != nil || h.KeychainWithout+h.Journal != "" {
+			c.fail(f, "has files, sign_in, check, history, home.keychain_without or home.journal, which need host_tools")
+		}
+		if p.PerMessage {
+			c.fail(f+".per_message", "needs host_tools: the program reads one message and nothing after it, so it cannot be answered a call in its lines")
+		}
+		return
+	}
+	var always, all []string // the arguments that each start has, and those of any
+	resumes := false
+	for _, group := range p.Args {
+		words := strings.Join(group.Args, "\n")
+		if all = append(all, words); group.When == "" {
+			always = append(always, words)
+		}
+		resumes = resumes || group.When == "session" && strings.Contains(words, "${session}")
+	}
+	given, any := strings.Join(always, "\n"), strings.Join(all, "\n")
+	hasLog := strings.Contains(given, "${log}")
+	spec := AgentSpec{Home: &agentHome{Folders: h.Folders, KeychainWithout: h.KeychainWithout}, SignIn: p.SignIn, Files: p.Files, Tools: p.Tools, Check: p.Check, History: p.History}
+	if len(h.Folders) == 0 {
+		c.fail(f+".home.folders", "is missing: a program with host_tools reaches its sign-in nowhere else")
+	} else {
+		c.home(f, *spec.Home)
+	}
+	c.signIn(f, spec, hasLog)
+	c.programFiles(f, spec, "system")
+	c.hostTools(f, *p.Tools)
+	c.logCheck(f, p.Check, hasLog)
+	if p.History != nil {
+		c.history(f, spec)
+	}
+	if h.Env+h.Transcripts+h.Leftovers != "" || p.SharedSystem || p.Tools.ResultBytes != 0 || p.Tools.ConversationKey != "" {
+		c.fail(f+".host_tools", "does not go with home.env, transcripts, leftovers or shared_system, nor has it conversation_key or result_bytes here: the program keeps the conversation, each chat has a process, and result_bytes stands beside host_tools")
+	}
+	for _, use := range []string{"${message}", "${system:json}"} {
+		if strings.Contains(any, use) && !strings.Contains(given, use) {
+			c.fail(f+".args", "need %s in a group without when: each start is given it", use)
+		}
+	}
+	ofChat := func(file programFile) bool { return strings.Contains(file.Text, "${system}") }
+	if p.PerMessage && (len(p.Opening) > 0 || p.Check != nil) {
+		c.fail(f+".per_message", "does not go with opening or check: the program starts with its message, and nothing comes or is looked at before; where the connection of its name has a check, write \"check\": null")
+	}
+	if p.PerMessage && slices.ContainsFunc(p.Files, func(file programFile) bool { return ofChat(file) && fold(file.Path) == "message.txt" }) {
+		c.fail(f+".files", "message.txt is where agenticc puts the message: choose another path")
+	}
+	if !strings.Contains(any, "${system:json}") && (!slices.ContainsFunc(p.Files, ofChat) || !strings.Contains(given, "${chat}")) {
+		c.fail(f+".files", "need one with ${system} in its text, and in args a group without when that has ${chat}, the folder it is in: the program gets agenticc's instructions, and what was said before, only there")
+	}
+	if !resumes {
+		c.fail(f+".args", `need a group {"when": "session", "args": […]} with ${session}: after a stop the next process goes on with the conversation`)
+	}
+	if h.Journal == "" {
+		return
+	}
+	c.agentUses(f+".home.journal", h.Journal, "session")
+	c.below(f+".home.journal", h.Journal)
+	if !slices.Contains(strings.Split(h.Journal, "/"), "${session}") {
+		c.fail(f+".home.journal", "needs ${session} as a folder of its own, for the person's own conversations are beside it: logs/${session}/log.jsonl")
+	} else if len(h.Folders) > 0 {
+		if why := programPart(h.Folders[0], h.Journal); why != "" {
+			c.fail(f+".home.journal", "%s", why)
+		}
+	}
 }
 
 func (p installedProgram) checkSays(c *checker, f string) {
@@ -677,7 +822,9 @@ func (p installedProgram) checkSays(c *checker, f string) {
 		c.exact(at, string(line))
 	}
 	if len(p.Says) == 0 {
-		c.fail(f+".says", `is missing: name what the script may write to the program, such as {"type": ["user"]}`)
+		if !p.PerMessage { // what it is given is then the message, as plain text
+			c.fail(f+".says", `is missing: name what the script may write to the program, such as {"type": ["user"]}`)
+		}
 		return
 	}
 	c.count(f+".says", len(p.Says), 16)
@@ -687,9 +834,6 @@ func (p installedProgram) checkSays(c *checker, f string) {
 		c.text(f+".says", member, true, 200)
 		c.exact(f+".says", member)
 		c.count(f+".says."+member, len(p.Says[member]), 64)
-		if len(p.Says[member]) == 0 && !strings.Contains(member, ".") {
-			c.fail(f+".says."+member, "has no texts, so no line could be written: name those the script writes")
-		}
 		for _, val := range p.Says[member] {
 			c.text(f+".says."+member, val, true, 200)
 			c.exact(f+".says."+member, val)
@@ -705,7 +849,11 @@ func (p installedProgram) checkHome(c *checker, f string) {
 	if reflect.ValueOf(h).IsZero() {
 		return
 	}
-	c.folders(f+".folders", h.Folders, 1, func(folder string) string { return programPart(folder, "") })
+	limit := 1
+	if p.Tools != nil {
+		limit = 4
+	}
+	c.folders(f+".folders", h.Folders, limit, func(folder string) string { return programPart(folder, "") })
 	if h.Env != "" {
 		c.name(f+".env", h.Env, envNameRE, "the name of an environment variable")
 		if secretNameRE.MatchString(h.Env) {
@@ -1041,16 +1189,4 @@ func homeFolder(inHome string) string {
 // nested reports that name is folder or lies in it, as macOS and Windows compare names.
 func nested(name, folder string) bool {
 	return strings.HasPrefix(fold(name)+"/", fold(folder)+"/")
-}
-
-// fold makes names that differ only in case equal, but not those that differ in how an
-// accent is written.
-func fold(name string) string {
-	return strings.Map(func(r rune) rune {
-		least := r
-		for f := unicode.SimpleFold(r); f != r; f = unicode.SimpleFold(f) {
-			least = min(least, f)
-		}
-		return unicode.ToLower(least)
-	}, name)
 }

@@ -81,6 +81,9 @@ func TestManifestRules(t *testing.T) {
 		{"panel with action", `{"api":2,"name":"demo","version":"1.0.0","code":{"js":"main.js"},"actions":[{"name":"go","about":"g"}],"ui":[{"place":"panel","id":"p","label":"P","action":"go"}]}`, false},
 
 		// Hooks, MCP, connections
+		{"hook of tools there may be", `{"api":2,"name":"demo","version":"1.0.0","hooks":[{"event":"PreToolUse","matcher":"mcp__a__b|Bash|*","command":"echo 1"},{"event":"PreToolUse","matcher":"plugin__.*","command":"echo 1"}]}`, true},
+		{"hook of a tool that is none", `{"api":2,"name":"demo","version":"1.0.0","hooks":[{"event":"PreToolUse","matcher":"shell|shel","command":"echo 1"}]}`, false},
+		{"hook that matches no tool", `{"api":2,"name":"demo","version":"1.0.0","hooks":[{"event":"PreToolUse","matcher":"x.*","command":"echo 1"}]}`, false},
 		{"hook empty matcher alt", `{"api":2,"name":"demo","version":"1.0.0","hooks":[{"event":"PreToolUse","matcher":"shell|","command":"echo 1"}]}`, false},
 		{"hook bad if condition", `{"api":2,"name":"demo","version":"1.0.0","hooks":[{"event":"PreToolUse","if":"not valid","command":"echo 1"}]}`, false},
 		{"hook if without spaces", `{"api":2,"name":"demo","version":"1.0.0","hooks":[{"event":"PreToolUse","if":"tool==\"shell\"","command":"echo 1"}]}`, false},

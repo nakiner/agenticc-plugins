@@ -1,0 +1,30 @@
+{
+  "api": 2,
+  "agenticc": "0.9.7",
+  "name": "example-message",
+  "version": "1.0.0",
+  "title": "Example writer",
+  "about": "Starter plugin for a program that answers one message and ends.",
+  "code": {"js": "main.js"},
+  "programs": [
+    {
+      "id": "example-message",
+      "title": "Example Writer",
+      "command": "example-writer",
+      "install": "Install example-writer from its project page, run it once and sign in.",
+      "per_message": true,
+      "args": [
+        {"args": ["exec", "--json", "--no-own-tools", "--rules", "${chat}/rules.md", "--servers", "${files}/servers.json"]},
+        {"when": "model", "args": ["--model", "${model}"]},
+        {"when": "session", "args": ["--resume", "${session}"]}
+      ],
+      "home": {"folders": [".example-writer"]},
+      "sign_in": {"hint": "sign in with `example-writer` in a terminal"},
+      "files": [
+        {"path": "rules.md", "text": "${system}"},
+        {"path": "servers.json", "text": "{\"mcpServers\": {\"ag\": {\"command\": \"${relay:json}\", \"args\": [\"${relay_arg}\"]}}}\n"}
+      ],
+      "host_tools": {"prefix": "mcp__ag__"}
+    }
+  ]
+}

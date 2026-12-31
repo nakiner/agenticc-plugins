@@ -1,0 +1,1 @@
+{"category": "Agents", "author": "nakiner", "needs": "The Gemini CLI", "changes": "First version in the store. It gives the connection gemini:acp, which agenticc had built in before 0.9.7: sign in once more with agenticc auth login gemini:acp. Not tried with the live program as a plugin yet."}

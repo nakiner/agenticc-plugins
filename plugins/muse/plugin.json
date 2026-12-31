@@ -1,0 +1,48 @@
+{
+  "api": 2,
+  "agenticc": "0.9.7",
+  "name": "muse",
+  "version": "1.1.0",
+  "title": "Muse Code",
+  "about": "The models of the Muse Code you have installed, with your own sign-in.",
+  "code": {"js": "main.js"},
+  "settings": [
+    {
+      "key": "runs",
+      "label": "How Muse runs",
+      "about": "\"One Muse for all chats\" speaks to it in the Agent Client Protocol (muse acp): it runs Muse's own choice of model at its own effort, and tells no tokens. \"A Muse for each message\" uses muse exec: the model and the effort you choose apply, tokens are known for each message, and nothing runs between two messages, but each one starts Muse anew. It counts from your next message; a chat that is open is then sent to it again.",
+      "kind": "choice",
+      "options": ["One Muse for all chats", "A Muse for each message"],
+      "default": "A Muse for each message"
+    }
+  ],
+  "connections": [
+    {
+      "id": "muse",
+      "title": "Muse Code",
+      "command": "muse",
+      "args": ["acp", "--preset", "empty", "--trust-workspace", "-c", "run.system_prompt=\"You are the model of agenticc, a coding agent; the first message of each conversation begins with its instructions, which are yours.\"", "-c", "skills.activation.default=\"off\"", "-c", "skills.activation.bundled=\"off\"", "-c", "skills.activation.user=\"off\"", "-c", "run.reminder_roster=[]", "-c", "run.context_usage_message_enabled=false"],
+      "env": {"MUSE_NO_AUTO_UPDATE": "1"},
+      "install": "Install Muse Code, run muse once in a terminal and sign in.",
+      "version_args": ["--version"],
+      "home": {"folders": [".config/muse", ".local/share/muse"]},
+      "sign_in": {"hint": "sign in with `muse` in a terminal"},
+      "host_tools": {"prefix": "mcp__ag__"}
+    }
+  ],
+  "programs": [
+    {
+      "id": "muse",
+      "when": {"key": "runs", "values": ["A Muse for each message"]},
+      "label": "Muse",
+      "per_message": true,
+      "args": [
+        {"args": ["exec", "--json", "--preset", "empty", "--trust-workspace", "--disable-approval", "--no-foreign-personal-context", "-c", "run.system_prompt=\"${system:json}\"", "-c", "skills.activation.default=\"off\"", "-c", "skills.activation.bundled=\"off\"", "-c", "skills.activation.user=\"off\"", "-c", "run.reminder_roster=[]", "-c", "run.context_usage_message_enabled=false", "-c", "mcpServers.ag={\"command\":\"${relay:json}\",\"args\":[\"${relay_arg}\"],\"env\":{\"AGENTICC_ACP_TOOLS_ADDR\":\"${AGENTICC_ACP_TOOLS_ADDR}\",\"AGENTICC_ACP_TOOLS_TOKEN\":\"${AGENTICC_ACP_TOOLS_TOKEN}\"}}", "--prompt-file", "${message}"]},
+        {"when": "model", "args": ["--model", "${model}"]},
+        {"when": "effort", "args": ["--reasoning-effort", "${effort}"]},
+        {"when": "session", "args": ["--session-id", "${session}"]}
+      ],
+      "efforts": ["none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra"]
+    }
+  ]
+}

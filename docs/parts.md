@@ -53,7 +53,8 @@ A program of an MCP server or a connection starts with few variables: `PATH`, `H
 - `env` gives a variable a **value of yours**: `{"MODE": "quiet"}`.
 - `pass_env` passes the **person's own value**: `["DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY"]` for a program that opens windows or looks at the screen on Linux.
 - A variable stands in one of them, not in both; upper and lower case count as the same.
-- Neither names a credential, such as `OPENAI_API_KEY`, or a variable `AGENTICC_…`.
+- Neither names a credential, such as `OPENAI_API_KEY`, a place of sign-ins, such as `CODEX_HOME`, or a variable `AGENTICC_…`. What the person names with `--api-key-env` is not passed either.
+- In `env` of an MCP server a value may hold `${plugin}`; in a connection that speaks ACP `${private}`, its private folder, which is also the only value there that a place of sign-ins may have ([connections.md](connections.md#all-programs)).
 
 A remote MCP server that uses OAuth is signed in to with `agenticc mcp login <plugin>_<server>`.
 

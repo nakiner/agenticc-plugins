@@ -36,6 +36,12 @@ func main() {
 		for _, p := range problems {
 			fmt.Printf("%s: %s\n", filepath.ToSlash(dir), p)
 		}
+		if raw, err := os.ReadFile(filepath.Join(dir, "plugin.json")); err == nil {
+			m, _ := parseManifest(raw)
+			for _, note := range m.notes() {
+				fmt.Fprintf(os.Stderr, "%s: note: %s\n", filepath.ToSlash(dir), note)
+			}
+		}
 		if len(problems) > 0 {
 			failed = true
 		}

@@ -1,0 +1,19 @@
+{
+  "api": 2,
+  "agenticc": "0.9.7",
+  "name": "gemini",
+  "version": "1.0.0",
+  "title": "Gemini CLI",
+  "about": "The Gemini CLI you have installed, with its own loop, tools and sign-in.",
+  "connections": [
+    {
+      "id": "gemini",
+      "title": "Gemini CLI",
+      "command": "gemini",
+      "args": ["--experimental-acp"],
+      "env": {"GEMINI_CLI_HOME": "${private}"},
+      "install": "Install the Gemini CLI, then sign in with: agenticc auth login gemini:acp",
+      "version_args": ["--version"]
+    }
+  ]
+}

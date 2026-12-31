@@ -7,7 +7,7 @@ This guide walks from an idea to a merged plugin in this repository.
 | What your plugin needs | Choose | Example |
 | --- | --- | --- |
 | Skills, prompt commands, custom agents, hooks or MCP servers only | **No code** (`plugin.json` + data files) | [plugins/cua-driver](plugins/cua-driver/) |
-| A connection to a model program or a service | **No code**, or a script for a program that does not speak ACP: [docs/connections.md](docs/connections.md) | [plugins/agy](plugins/agy/), [plugins/openai](plugins/openai/), [plugins/claude](plugins/claude/) |
+| A connection to a model program or a service | **No code**, or a script for a program that does not speak ACP: [docs/connections.md](docs/connections.md) | [plugins/gemini](plugins/gemini/), [plugins/muse](plugins/muse/), [plugins/openai](plugins/openai/), [plugins/claude](plugins/claude/) |
 | Panels, buttons, shell/chat commands, HTTP calls, OAuth login, settings, `kv` store, or Changes comments | **JavaScript** (`code.js`, single file, no npm) | [plugins/weather](plugins/weather/), [plugins/local-review](plugins/local-review/) |
 | Tools for the language model, speech-to-text, or reading large downloaded `files` | **WebAssembly** (`code.wasm`, Go in `src/` with this repository's `sdk`); a script cannot do these | [templates/module-go](templates/module-go/), [plugins/web-search-brave](plugins/web-search-brave/) + [src/web-search](src/web-search/) |
 | Model tools **and** interactive panels/commands | **Both** (`code.js` + `code.wasm`) | `tools`/`speech` go to WASM, events go to JS |
@@ -26,7 +26,8 @@ Copy a starting point from `templates/` into `plugins/<name>/`, where `<name>` i
 | [templates/module-go](templates/module-go/) | a Go module with a tool and a command | `main.go` and `main_test.go` go to `src/<name>/`, the rest to `plugins/<name>/` |
 | [templates/mcp](templates/mcp/) | an MCP server and a skill | for skills, commands, agents or hooks alone, remove `mcp` and see [docs/parts.md](docs/parts.md) |
 | [templates/connection](templates/connection/) | a connection to a program that speaks ACP | |
-| [templates/program](templates/program/) | a connection to a program that a script speaks to | remove `jsconfig.json` from the copy |
+| [templates/message](templates/message/) | a connection to a program that answers one message and ends, and starts MCP servers | remove `jsconfig.json` from the copy |
+| [templates/program](templates/program/) | a connection to a program that asks for its tools in lines of its own | remove `jsconfig.json` from the copy |
 | [templates/address](templates/address/) | a connection to a service | |
 
 Each has a README with the steps. Replace that README with one for your users.
@@ -65,7 +66,7 @@ agenticc plugin install --details ./plugins/<name>   # copies it and shows what 
 agenticc plugin enable <name>                        # if you were not asked whether to switch it on
 ```
 
-Do not copy the folder by hand: only switching it on makes a connection to a program that speaks ACP. After a change run `agenticc plugin remove <name>` and install it again.
+Do not copy the folder by hand: it would be on at once, and you would not see what a person is asked. After a change run `agenticc plugin remove <name>` and install it again.
 
 If your plugin uses Go WASM, build the module before you install it, and remove it from `plugins/<name>/` afterwards:
 
@@ -114,6 +115,7 @@ Do the same before you run `./tools/publish` again: it takes every version in `i
 - Commit `plugins/<name>/` and, for a module, `src/<module>/` on a branch of your fork.
 - Keep each pull request focused on one plugin or one clear change.
 - When updating an already-published plugin, raise `"version"` in `plugin.json` and describe the change in `store.json`'s `"changes"`.
+- To take a plugin out, delete its folder and say in `retired.json` what takes its place ([docs/publishing.md](docs/publishing.md#taking-a-plugin-out)).
 - Do not commit `index.json` or `dist/`. CI publishes new releases and updates `index.json` automatically after merge.
 
 ## 6. What reviewers look at
@@ -121,7 +123,7 @@ Do the same before you run `./tools/publish` again: it takes every version in `i
 **An update that asks for nothing new is installed by itself, and nobody is asked.** agenticc compares what `plugin.json` asks for, not the files. If a script changes while the manifest stays, you are the only one who sees it before it runs on every computer that has the plugin. So read the whole difference of:
 
 - `main.js`, the source of a module and what it imports, the programs of hooks (`bin/`, `hooks/`), and the text of skills, commands and agents;
-- a script of `programs` above all: it sees every chat on its connection and tells agenticc what the model said, which tool calls it made and what they cost. It has to have no way out: no `http` and no `net:<host>`, and nothing from the chat in a line that does not need it;
+- a script of `programs` above all: it sees every chat on its connection and tells agenticc what the model said, which tool calls it made and what they cost. Without `host_tools` its program also runs outside the sandbox. It has to have no way out: no `http` and no `net:<host>`, and nothing from the chat in a line that does not need it;
 - in `plugin.json` what [no question names](docs/connections.md#what-the-person-is-asked), and the texts in `files`, `meta` and `opening` of a connection: they can tell the program to start another one, and a person reads them only in the exact lines.
 
 Also:

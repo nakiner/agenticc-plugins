@@ -76,6 +76,33 @@
         }
       ]
     },
+    "signInPlace": {
+      "enum": [
+        "CODEX_HOME", "CLAUDE_CONFIG_DIR", "GEMINI_CLI_HOME", "GNUPGHOME",
+        "AWS_SHARED_CREDENTIALS_FILE", "AWS_CONFIG_FILE",
+        "DOCKER_CONFIG", "NPM_CONFIG_USERCONFIG", "npm_config_userconfig", "GH_CONFIG_DIR", "NETRC",
+        "GOOGLE_APPLICATION_CREDENTIALS", "CLOUDSDK_CONFIG", "KUBECONFIG"
+      ],
+      "description": "Variables that say where sign-ins are kept."
+    },
+    "privatePlaces": {
+      "properties": {
+        "CODEX_HOME": { "const": "${private}" },
+        "CLAUDE_CONFIG_DIR": { "const": "${private}" },
+        "GEMINI_CLI_HOME": { "const": "${private}" },
+        "GNUPGHOME": { "const": "${private}" },
+        "AWS_SHARED_CREDENTIALS_FILE": { "const": "${private}" },
+        "AWS_CONFIG_FILE": { "const": "${private}" },
+        "DOCKER_CONFIG": { "const": "${private}" },
+        "NPM_CONFIG_USERCONFIG": { "const": "${private}" },
+        "npm_config_userconfig": { "const": "${private}" },
+        "GH_CONFIG_DIR": { "const": "${private}" },
+        "NETRC": { "const": "${private}" },
+        "GOOGLE_APPLICATION_CREDENTIALS": { "const": "${private}" },
+        "CLOUDSDK_CONFIG": { "const": "${private}" },
+        "KUBECONFIG": { "const": "${private}" }
+      }
+    },
     "connEnvName": {
       "allOf": [
         { "$ref": "#/$defs/passedEnvName" },
@@ -168,16 +195,59 @@
         "values": { "type": "array", "minItems": 1, "items": { "type": "string" } }
       }
     },
+    "signIn": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "hint": { "$ref": "#/$defs/line", "maxLength": 300, "description": "What the person does to sign in. Required with home." },
+        "link_after": { "$ref": "#/$defs/line", "maxLength": 200 },
+        "log_missing": { "$ref": "#/$defs/line", "maxLength": 200 },
+        "log_done": { "$ref": "#/$defs/shortLines" },
+        "log_show": { "$ref": "#/$defs/shortLines" }
+      }
+    },
+    "hostTools": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The program is only the model: agenticc's own loop runs, and its tools are given over MCP.",
+      "properties": {
+        "prefix": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" },
+        "conversation_key": { "$ref": "#/$defs/line", "maxLength": 200, "description": "The _meta entry of tools/call that names the session. Required where one of files has ${relay}, for then all sessions share the server." },
+        "result_bytes": { "$ref": "#/$defs/resultBytes" },
+        "call_seconds": { "type": "integer", "anyOf": [{ "const": 0 }, { "minimum": 10, "maximum": 3600 }] },
+        "list_meta": { "type": "object" },
+        "extra_args": { "type": "array", "maxItems": 16, "items": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" } }
+      }
+    },
+    "logCheck": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What the program's log has to say once for each session, and what never. Needs ${log} in args.",
+      "properties": {
+        "each_session": { "$ref": "#/$defs/reqLine", "maxLength": 200 },
+        "never": { "$ref": "#/$defs/shortLines" }
+      }
+    },
+    "history": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "How agenticc deletes the conversations it opened. Needs home.",
+      "properties": {
+        "file": { "allOf": [{ "$ref": "#/$defs/below" }, { "pattern": "\\$\\{session\\}[^/]*$" }] },
+        "delete": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "$ref": "#/$defs/plainArg" } },
+        "rest": { "anyOf": [{ "const": "" }, { "allOf": [{ "$ref": "#/$defs/below" }, { "pattern": "\\$\\{session\\}[^/]*$" }] }] }
+      }
+    },
     "agentConnection": {
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "title", "command"],
       "description": "A program that speaks ACP. Its name is <plugin>_<id>:acp, with host_tools :sdk.",
-      "dependentRequired": { "home": ["sign_in"], "history": ["home"], "check": ["args"], "host_tools": ["session"], "print": ["host_tools", "files"] },
+      "dependentRequired": { "home": ["sign_in"], "history": ["home"], "check": ["args"] },
       "allOf": [
         {
-          "if": { "required": ["host_tools"] },
-          "then": { "properties": { "session": { "required": ["meta"] } } }
+          "if": { "required": ["files"], "properties": { "files": { "contains": { "properties": { "text": { "pattern": "\\$\\{relay" } } } } } },
+          "then": { "required": ["host_tools"], "properties": { "host_tools": { "required": ["conversation_key"], "properties": { "conversation_key": { "$ref": "#/$defs/reqLine" } } } } }
         },
         {
           "if": { "required": ["home"] },
@@ -208,8 +278,10 @@
         "env": {
           "type": "object",
           "maxProperties": 64,
-          "propertyNames": { "$ref": "#/$defs/setEnvName" },
-          "additionalProperties": { "$ref": "#/$defs/connValue" }
+          "propertyNames": { "anyOf": [{ "$ref": "#/$defs/setEnvName" }, { "$ref": "#/$defs/signInPlace" }] },
+          "$ref": "#/$defs/privatePlaces",
+          "additionalProperties": { "allOf": [{ "$ref": "#/$defs/plainArg" }, { "not": { "pattern": "\\$\\{(?!private\\})" } }] },
+          "description": "Variables with a value of yours, which may hold ${private}, the program's private folder. One that says where sign-ins are kept, such as CODEX_HOME, may have only that value."
         },
         "pass_env": {
           "type": "array",
@@ -231,17 +303,7 @@
             "keychain_without": { "$ref": "#/$defs/below", "description": "The macOS keychain is open while this file in one of the folders is missing or empty." }
           }
         },
-        "sign_in": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "hint": { "$ref": "#/$defs/line", "maxLength": 300, "description": "What the person does to sign in. Required with home." },
-            "link_after": { "$ref": "#/$defs/line", "maxLength": 200 },
-            "log_missing": { "$ref": "#/$defs/line", "maxLength": 200 },
-            "log_done": { "$ref": "#/$defs/shortLines" },
-            "log_show": { "$ref": "#/$defs/shortLines" }
-          }
-        },
+        "sign_in": { "$ref": "#/$defs/signIn" },
         "files": {
           "type": "array",
           "maxItems": 16,
@@ -256,20 +318,7 @@
             }
           }
         },
-        "host_tools": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["prefix", "conversation_key"],
-          "description": "The program is only the model: agenticc's own loop runs, and its tools are given over MCP.",
-          "properties": {
-            "prefix": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" },
-            "conversation_key": { "$ref": "#/$defs/reqLine", "maxLength": 200 },
-            "result_bytes": { "$ref": "#/$defs/resultBytes" },
-            "call_seconds": { "type": "integer", "anyOf": [{ "const": 0 }, { "minimum": 10, "maximum": 3600 }] },
-            "list_meta": { "type": "object" },
-            "extra_args": { "type": "array", "maxItems": 16, "items": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" } }
-          }
-        },
+        "host_tools": { "allOf": [{ "$ref": "#/$defs/hostTools" }, { "required": ["prefix"] }] },
         "session": {
           "type": "object",
           "additionalProperties": false,
@@ -281,61 +330,8 @@
             "commands": { "type": "array", "maxItems": 100, "items": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" } }
           }
         },
-        "check": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["each_session"],
-          "description": "What the program's log has to say once for each session, and what never. Needs ${log} in args.",
-          "properties": {
-            "each_session": { "$ref": "#/$defs/reqLine", "maxLength": 200 },
-            "never": { "$ref": "#/$defs/shortLines" }
-          }
-        },
-        "history": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["file", "delete"],
-          "description": "How agenticc deletes the conversations it opened. Needs home.",
-          "properties": {
-            "file": { "allOf": [{ "$ref": "#/$defs/below" }, { "pattern": "\\$\\{session\\}[^/]*$" }] },
-            "delete": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "$ref": "#/$defs/plainArg" } },
-            "rest": { "allOf": [{ "$ref": "#/$defs/below" }, { "pattern": "\\$\\{session\\}[^/]*$" }] }
-          }
-        },
-        "print": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["when", "args", "agent"],
-          "description": "A second way to run a program with host_tools, which a setting chooses: a process for each chat that prints the events of agy --print.",
-          "properties": {
-            "when": { "$ref": "#/$defs/settingWhen" },
-            "args": {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 64,
-              "items": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": ["args"],
-                "properties": {
-                  "when": { "enum": ["model", "effort", "session"] },
-                  "args": {
-                    "type": "array",
-                    "maxItems": 64,
-                    "items": { "allOf": [{ "$ref": "#/$defs/plainArg" }, { "not": { "pattern": "\\$\\{(?!(?:name|log|chat|model|effort|session)\\})" } }] }
-                  }
-                }
-              },
-              "description": "May hold ${name}, ${log}, ${chat}, ${model}, ${effort} and ${session}. ${chat}, and with check ${log}, stand in a group without when."
-            },
-            "agent": { "$ref": "#/$defs/below", "description": "The path of one of files. Each chat gets it with agenticc's instructions after its text." },
-            "efforts": { "type": "array", "items": { "$ref": "#/$defs/slug" }, "description": "The levels it takes, the least first." },
-            "thinking": {
-              "allOf": [{ "$ref": "#/$defs/below" }, { "pattern": "(?:^|/)\\$\\{session\\}(?:/|$)" }],
-              "description": "The program's record of a conversation in the first folder of home, where agenticc reads what the model thought."
-            }
-          }
-        }
+        "check": { "allOf": [{ "$ref": "#/$defs/logCheck" }, { "required": ["each_session"] }] },
+        "history": { "allOf": [{ "$ref": "#/$defs/history" }, { "required": ["file", "delete"] }] }
       }
     },
     "addressConnection": {
@@ -463,24 +459,124 @@
     "programValue": {
       "allOf": [{ "$ref": "#/$defs/plainArg" }, { "not": { "pattern": "\\$\\{(?!(?:system_file|model|tools|session|resume|effort|thinking_off|max_output|short_cache|alone|touch|touch_at|list)\\})" } }]
     },
+    "closedValue": {
+      "allOf": [{ "$ref": "#/$defs/plainArg" }, { "not": { "pattern": "\\$\\{(?!(?:model|effort|session|tools|name|log|files|chat)\\})" } }],
+      "description": "Of a program with host_tools."
+    },
+    "closedArg": {
+      "allOf": [
+        { "$ref": "#/$defs/plainArg" },
+        {
+          "not": {
+            "pattern": "\\$\\{(?!(?:(?:model|effort|session|tools|name|log|files|chat|relay|relay_arg|message|AGENTICC_ACP_TOOLS_ADDR|AGENTICC_ACP_TOOLS_TOKEN)(?::json)?|system:json)\\})"
+          }
+        }
+      ]
+    },
     "programWhen": {
       "type": "string",
-      "pattern": "^!?(?:system_file|model|tools|session|resume|effort|thinking_off|max_output|short_cache|alone|touch|touch_at|list)$",
-      "description": "The value that has to be there, or with ! before it must not."
+      "pattern": "^!?(?:system_file|model|tools|session|resume|effort|thinking_off|max_output|short_cache|alone|touch|touch_at|list|name|log|files|chat)?$",
+      "description": "The value that has to be there, or with ! before it must not. With host_tools: model, effort, tools, session, name, log, files or chat."
     },
+    "openWhen": { "pattern": "^!?(?:system_file|model|tools|session|resume|effort|thinking_off|max_output|short_cache|alone|touch|touch_at|list)?$" },
+    "closedWhen": { "pattern": "^!?(?:model|effort|session|tools|name|log|files|chat)?$" },
     "program": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "title", "command", "says"],
-      "description": "A program that the plugin's script speaks to in lines of JSON. Its name is <plugin>_<id>:sdk.",
-      "if": { "required": ["versions"], "properties": { "versions": { "minProperties": 1 } } },
-      "then": { "required": ["version_args"], "properties": { "version_args": { "minItems": 1 } } },
+      "required": ["id"],
+      "description": "A program that the plugin's script speaks to. Its name is <plugin>_<id>:sdk. With when it is a second way to run the connection of that name: what it does not say it takes from there, and null or an empty value says none.",
+      "allOf": [
+        {
+          "if": { "required": ["versions"], "properties": { "versions": { "type": "object", "minProperties": 1 } } },
+          "then": { "required": ["version_args"], "properties": { "version_args": { "minItems": 1 } } }
+        },
+        {
+          "$comment": "Without when there is nothing to take the rest from.",
+          "if": { "not": { "required": ["when"], "properties": { "when": { "type": "object" } } } },
+          "then": {
+            "required": ["title", "command"],
+            "properties": {
+              "sign_in": { "required": ["hint"] },
+              "host_tools": { "required": ["prefix"] },
+              "check": { "required": ["each_session"] },
+              "history": { "required": ["file", "delete"] }
+            },
+            "if": { "required": ["host_tools"], "properties": { "host_tools": { "type": "object" } } },
+            "then": {
+              "required": ["home", "sign_in"],
+              "properties": { "home": { "type": "object", "required": ["folders"] }, "sign_in": { "type": "object" } }
+            },
+            "else": {
+              "properties": {
+                "per_message": { "const": false },
+                "files": { "maxItems": 0 },
+                "sign_in": { "enum": [null] },
+                "check": { "enum": [null] },
+                "history": { "enum": [null] },
+                "home": {
+                  "if": { "minProperties": 1 },
+                  "then": { "required": ["folders"] },
+                  "properties": { "keychain_without": { "const": "" }, "journal": { "const": "" }, "folders": { "maxItems": 1 } }
+                },
+                "args": {
+                  "items": { "properties": { "when": { "$ref": "#/$defs/openWhen" }, "args": { "items": { "$ref": "#/$defs/programValue" } } } }
+                },
+                "env": { "items": { "properties": { "when": { "$ref": "#/$defs/openWhen" }, "value": { "$ref": "#/$defs/programValue" } } } }
+              }
+            }
+          }
+        },
+        {
+          "$comment": "With host_tools, which per_message needs, it goes on with a conversation by ${session}.",
+          "if": {
+            "anyOf": [
+              { "required": ["host_tools"], "properties": { "host_tools": { "type": "object" } } },
+              { "required": ["per_message"], "properties": { "per_message": { "const": true } } }
+            ]
+          },
+          "then": {
+            "required": ["args"],
+            "properties": {
+              "args": {
+                "contains": {
+                  "required": ["when"],
+                  "properties": { "when": { "const": "session" }, "args": { "contains": { "pattern": "\\$\\{session\\}" } } }
+                },
+                "items": { "properties": { "when": { "$ref": "#/$defs/closedWhen" }, "args": { "items": { "$ref": "#/$defs/closedArg" } } } }
+              },
+              "env": { "items": { "properties": { "when": { "$ref": "#/$defs/closedWhen" }, "value": { "$ref": "#/$defs/closedValue" } } } },
+              "host_tools": { "properties": { "conversation_key": { "const": "" }, "result_bytes": { "const": 0 } } },
+              "home": { "properties": { "env": { "const": "" }, "transcripts": { "const": "" }, "leftovers": { "const": "" } } },
+              "shared_system": { "const": false }
+            }
+          }
+        },
+        {
+          "if": { "required": ["per_message"], "properties": { "per_message": { "const": true } } },
+          "then": { "properties": { "opening": { "maxItems": 0 }, "check": { "enum": [null] } } },
+          "else": {
+            "required": ["says"],
+            "properties": {
+              "says": { "minProperties": 1 },
+              "args": { "items": { "properties": { "args": { "items": { "not": { "pattern": "\\$\\{(?:message|system)(?::json)?\\}" } } } } } }
+            }
+          }
+        }
+      ],
       "properties": {
         "id": { "$ref": "#/$defs/slug" },
         "title": { "$ref": "#/$defs/reqLine", "maxLength": 100 },
         "label": { "$ref": "#/$defs/line", "maxLength": 100, "description": "Begins its errors. Without it the title." },
-        "provider": { "$ref": "#/$defs/slug", "description": "Whose models it runs. Without it its own name." },
+        "provider": { "anyOf": [{ "const": "" }, { "$ref": "#/$defs/slug" }], "description": "Whose models it runs. Without it its own name." },
         "command": { "$ref": "#/$defs/bareName", "description": "A name, never a path." },
+        "when": {
+          "anyOf": [{ "$ref": "#/$defs/settingWhen" }, { "enum": [null] }],
+          "description": "A setting of kind bool or choice and the values with which this program is used in place of the connection or program of the same full name that has no when."
+        },
+        "per_message": {
+          "type": "boolean",
+          "description": "The program is started anew for each message, reads it, answers and ends. Needs host_tools."
+        },
         "find": { "$ref": "#/$defs/find" },
         "install": { "$ref": "#/$defs/line", "maxLength": 500 },
         "platforms": { "$ref": "#/$defs/platforms" },
@@ -498,13 +594,14 @@
         "args": {
           "type": "array",
           "maxItems": 64,
+          "description": "Groups of arguments. With host_tools they may hold ${model}, ${effort}, ${tools}, ${session}, ${name}, ${log}, ${files}, ${chat}, ${relay}, ${relay_arg}, ${AGENTICC_ACP_TOOLS_ADDR} and ${AGENTICC_ACP_TOOLS_TOKEN}, with per_message also ${message} and ${system:json}, and each as ${…:json}.",
           "items": {
             "type": "object",
             "additionalProperties": false,
             "required": ["args"],
             "properties": {
               "when": { "$ref": "#/$defs/programWhen" },
-              "args": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/programValue" } }
+              "args": { "type": "array", "maxItems": 64, "items": { "anyOf": [{ "$ref": "#/$defs/programValue" }, { "$ref": "#/$defs/closedArg" }] } }
             }
           }
         },
@@ -518,7 +615,7 @@
             "properties": {
               "when": { "$ref": "#/$defs/programWhen" },
               "name": { "$ref": "#/$defs/setEnvName" },
-              "value": { "$ref": "#/$defs/programValue" }
+              "value": { "anyOf": [{ "$ref": "#/$defs/programValue" }, { "$ref": "#/$defs/closedValue" }] }
             }
           }
         },
@@ -530,34 +627,70 @@
         "opening": { "type": "array", "maxItems": 16, "items": { "type": "object" }, "description": "The lines the program is sent first, whole." },
         "says": {
           "type": "object",
-          "minProperties": 1,
           "maxProperties": 16,
-          "not": { "propertyNames": { "pattern": "\\." } },
+          "if": { "minProperties": 1 },
+          "then": { "not": { "propertyNames": { "pattern": "\\." } } },
           "propertyNames": { "$ref": "#/$defs/exactLine", "maxLength": 200 },
           "additionalProperties": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/exactLine", "maxLength": 200 } },
-          "description": "What the script may write: for each member of a line, a path with dots, its texts. One without a dot has to be in every line."
+          "description": "What the script may write: for each member of a line, a path with dots, its texts. One without a dot has to be in every line. Only a program with per_message may be without: it gets its message as plain text."
         },
         "home": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["folders"],
           "dependentRequired": { "transcripts": ["suffix"] },
           "properties": {
             "folders": {
               "type": "array",
               "minItems": 1,
-              "maxItems": 1,
-              "items": { "$ref": "#/$defs/ownFolder" }
+              "maxItems": 4,
+              "items": { "$ref": "#/$defs/ownFolder" },
+              "description": "One, or up to four with host_tools."
             },
-            "env": { "allOf": [{ "$ref": "#/$defs/envName" }, { "not": { "$ref": "#/$defs/secretWord" } }], "description": "The variable that puts another folder in its place." },
-            "transcripts": { "allOf": [{ "$ref": "#/$defs/below" }, { "pattern": "(?:^|/)\\$\\{work\\}(?:/|$)" }] },
+            "env": {
+              "anyOf": [{ "const": "" }, { "allOf": [{ "$ref": "#/$defs/envName" }, { "not": { "$ref": "#/$defs/secretWord" } }] }],
+              "description": "The variable that puts another folder in its place."
+            },
+            "transcripts": { "anyOf": [{ "const": "" }, { "allOf": [{ "$ref": "#/$defs/below" }, { "pattern": "(?:^|/)\\$\\{work\\}(?:/|$)" }] }] },
             "suffix": { "type": "string", "pattern": "^\\.[A-Za-z0-9.]{1,20}$" },
-            "leftovers": { "$ref": "#/$defs/below" }
+            "leftovers": { "anyOf": [{ "const": "" }, { "$ref": "#/$defs/below" }] },
+            "keychain_without": {
+              "anyOf": [{ "const": "" }, { "$ref": "#/$defs/below" }],
+              "description": "With host_tools: the macOS keychain is open while this file in one of the folders is missing or empty."
+            },
+            "journal": {
+              "anyOf": [{ "const": "" }, { "allOf": [{ "$ref": "#/$defs/below" }, { "pattern": "(?:^|/)\\$\\{session\\}(?:/|$)" }] }],
+              "description": "With host_tools: the program's own record of a conversation in the first folder, a JSON object a line, which program.added reads."
+            }
           }
         },
         "shared_system": { "type": "boolean" },
         "result_bytes": { "$ref": "#/$defs/resultBytes" },
-        "efforts": { "type": "array", "items": { "$ref": "#/$defs/slug" }, "description": "The levels it takes, the least first." }
+        "efforts": { "type": "array", "items": { "$ref": "#/$defs/slug" }, "description": "The levels it takes, the least first." },
+        "host_tools": {
+          "anyOf": [{ "$ref": "#/$defs/hostTools" }, { "enum": [null] }],
+          "description": "The program takes tools only from an MCP server that it starts itself: it starts agenticc's, keeps the conversation and runs in the sandbox. result_bytes stands beside it, and there is no conversation_key."
+        },
+        "files": {
+          "type": "array",
+          "maxItems": 16,
+          "description": "Texts the program can read and not write. One with ${system} is written for each chat into ${chat}, the others are in ${files}. Needs host_tools.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "text"],
+            "properties": {
+              "path": { "$ref": "#/$defs/below" },
+              "text": {
+                "type": "string",
+                "maxLength": 32768,
+                "not": { "pattern": "\\$\\{(?!(?:(?:files(?:/[^}:]*)?|name|relay|relay_arg|system)(?::json)?)\\})" }
+              }
+            }
+          }
+        },
+        "sign_in": { "anyOf": [{ "$ref": "#/$defs/signIn" }, { "enum": [null] }] },
+        "check": { "anyOf": [{ "$ref": "#/$defs/logCheck" }, { "enum": [null] }] },
+        "history": { "anyOf": [{ "$ref": "#/$defs/history" }, { "enum": [null] }] }
       }
     },
     "secretWord": { "pattern": "[Tt][Oo][Kk][Ee][Nn]|[Ss][Ee][Cc][Rr][Ee][Tt]|[Pp][Aa][Ss][Ss][Ww][Oo][Rr][Dd]|[Aa][Pp][Ii]_?[Kk][Ee][Yy]|[Cc][Rr][Ee][Dd][Ee][Nn][Tt][Ii][Aa][Ll]" },

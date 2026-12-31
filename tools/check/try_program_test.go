@@ -82,6 +82,60 @@ func TestTryPlaysTheProgram(t *testing.T) {
 	}
 }
 
+// The examples of docs/connections.md with host_tools, and what agenticc refuses of such scripts.
+func TestTryPlaysAProgramThatKeepsTheConversation(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("needs node")
+	}
+	page, err := os.ReadFile("../../docs/connections.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := func(name string) string {
+		_, rest, _ := strings.Cut(string(page), docManifest(t, name))
+		_, rest, _ = strings.Cut(rest, "```js\n")
+		text, _, _ := strings.Cut(rest, "```")
+		return text
+	}
+	const ask, open, named = `{"turn":{"prompt":[{"text":"Hi"},{"text":"you"}]}}`, `{"line":{"op":"open","thread":"thread-1"}}`, `{"line":{"is":"page","page":"page-0001"}}`
+	tally, quill := script("tally"), script("quill")
+	for _, tc := range []struct {
+		name, script string
+		args         []string
+		want         string
+		ok           bool
+	}{
+		{"tally", tally, []string{`{"begin":{"model":"m","session":"thread-1"}}`, open, ask, `{"line":{"op":"hear"}}`, `{"line":{"op":"bill","cost":[1,2,3]}}`, `{"line":{"op":"stop","ok":true}}`, ask},
+			"agenticc would start: tally run --no-own-tools --rules <chat>/rules.txt --servers <files>/servers.json --pick m --thread thread-1\n" + `{"own":"thread-1"}` + "\n" + `{"ready":{}}` + "\n" +
+				`{"send":{"op":"tell","parts":["Hi","you"]}}` + "\n" + `{"taken":true}` + "\n" + `{"used":{"input":1,"output":2,"read":3}}` + "\n" + `{"reply":{}}` + "\n" + `{"send":`, true},
+		{"tally", tally, []string{ask}, "waits 30 seconds for program.own", false},
+		{"tally", tally, []string{`{"begin":{"session":"thread-2"}}`, open}, "ends it unused", false},
+		{"tally", tally, []string{`{"line":{"op":"open","thread":"t"}}`}, "8 to 64 letters", false},
+		{"tally", tally, []string{open, `{"cut":null}`}, "calls no such function", false},
+		{"tally", `on("turn", t => {}); on("line", l => program.trace(program.added() + program.added() + program.errors()));`, []string{`{"journal":[{"a":1}],"errors":"quota"}`, `{"line":{}}`}, `trace: {"a":1}nullquota`, true},
+		{"quill", quill, []string{ask, named, `{"line":{"is":"ink","text":"Hi"}}`, `{"line":{"is":"dry"}}`},
+			`{"send":"Hi\n\nyou"}` + "\n" + `agenticc would start: quill write --no-own-tools --rules "{\"text\": \"<system>\"}" --server "{\"run\": [\"<relay>\", \"<relay_arg>\"]}"` + "\n" +
+				`{"own":"page-0001"}` + "\n" + `{"taken":true}` + "\n" + `{"text":"Hi"}` + "\n" + `{"reply":{}}`, true},
+		{"quill", quill, []string{`{"begin":{"session":"page-0001"}}`, ask, named}, "--page page-0001\n", true},
+		{"quill", quill, []string{named}, "give turn first", false},
+		{"quill", quill, []string{ask, `{"line":{"is":"dry"}}`}, "program.own has to name", false},
+		{"quill", quill, []string{ask, named, `{"line":{"is":"dry"}}`, `{"line":{"is":"ink","text":"x"}}`}, "nothing after program.reply is read", false},
+		{"quill", quill, []string{ask, ask}, "run again, with the conversation in begin", false},
+		{"quill", `on("turn", t => {}); on("line", l => {});`, []string{ask}, "sent the program no message", false},
+		{"quill", `on("turn", t => program.send("a")); on("line", l => program.send("b"));`, []string{ask, named}, "only its message, in turn", false},
+		{"duet", quill, []string{ask, named}, `{"send":"Hi\n\nyou"}` + "\nagenticc would start: duet run --rules <system> --server <relay> <relay_arg>\n", true},
+	} {
+		dir := t.TempDir()
+		mustWrite(t, filepath.Join(dir, "plugin.json"), docManifest(t, tc.name))
+		mustWrite(t, filepath.Join(dir, "main.js"), tc.script)
+		out, err := exec.Command(node, append([]string{"../try.mjs", dir}, tc.args...)...).CombinedOutput()
+		if (err == nil) != tc.ok || !strings.Contains(string(out), tc.want) {
+			t.Errorf("%s %s: %v\n%s\nwant %s", tc.name, tc.args, err, out, tc.want)
+		}
+	}
+}
+
 // What Claude Code sends out of order ends the round as in the connection built into agenticc.
 func TestClaudeEndsWhatDoesNotCome(t *testing.T) {
 	node, err := exec.LookPath("node")

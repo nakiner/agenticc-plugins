@@ -14,6 +14,7 @@
 //	node tools/try.mjs plugins/<name> '{"line": {"hello": true}}' '{"turn": {"prompt": [{"text": "Hi"}]}}' '{"cut": null}'
 //
 // You play the program: no program is started. What the script calls of program.* is printed.
+// One with per_message is given its message before it starts, so turn comes first.
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
@@ -253,6 +254,7 @@ function programFunctions() {
     limit: {status: "string", resetsAt: "integer", rateLimitType: "string", utilization: "number"},
   };
   kinds.skipped = kinds.reply;
+  kinds.used = {input: "integer", output: "integer", read: "integer", write: "integer", reasoning: "integer", requests: "integer"};
   const fits = (value, kind, at) => {
     if (value === null) return; // agenticc takes it as not there
     const list = Array.isArray(kind), object = !list && typeof kind === "object";
@@ -273,10 +275,35 @@ function programFunctions() {
   };
   const at = (value, steps) => steps.reduce((v, step) => v !== null && typeof v === "object" && Object.hasOwn(v, step) ? v[step] : undefined, value);
   let file = null;
+  const spec = spoken();
+  // What the script of a program with host_tools calls besides, or otherwise (docs/connections.md).
+  const closed = {
+    own(id) {
+      if (!/^[A-Za-z0-9-]{8,64}$/.test(text(id))) throw new Error(`own: a conversation is named by 8 to 64 letters, digits and -, not ${JSON.stringify(id)}`);
+      if (state.session && state.session !== id) throw new Error(`own: the program goes on with ${id} and not with ${state.session}, so agenticc ends it unused`);
+      state.session = id;
+      state.own = true;
+      say("own", id);
+    },
+    reply(r) {
+      if (spec.per_message && !state.own) throw new Error("reply: program.own has to name the conversation before the answer is over");
+      told("reply", r);
+      state.over = true;
+    },
+    taken() { say("taken", true); },
+    used(u) { told("used", u); },
+    tool(id, name, over) { say("tool", {id, name: text(name), over: over === true}); },
+    added: () => (state.journal ? state.journal.shift() ?? null : false),
+    errors: () => state.errors ?? "",
+    pause() {},
+  };
   return {
     send(line) {
+      if (spec.per_message && state.step !== "turn") throw new Error("send: the program is given only its message, in turn");
+      state.sent = true;
+      if (spec.per_message && !Object.keys(spec.says ?? {}).length) return say("send", text(line));
       const value = JSON.parse(text(line));
-      for (const [member, allowed] of Object.entries(spoken().says)) {
+      for (const [member, allowed] of Object.entries(spec.says)) {
         const steps = member.split(".");
         let found = value;
         for (const [i, step] of steps.entries()) {
@@ -291,7 +318,7 @@ function programFunctions() {
     },
     ready(answer) { told("ready", answer); state.ready = true; },
     text(t) { say("text", text(t)); },
-    thinking(t) { say("thinking", text(t)); },
+    thinking(t, whole) { say(whole === true ? "thinking, whole" : "thinking", text(t)); },
     input(key, tool, piece) { state.inputs[key] = (state.inputs[key] ?? "") + text(piece); say("input", {key, tool, piece}); },
     input_text: key => state.inputs[key] ?? "",
     reply(r, more) { told("reply", r); if (more === true) say("more", "agenticc waits for program.end"); },
@@ -312,26 +339,45 @@ function programFunctions() {
     dropped(n) { say("dropped", n); },
     broken() { say("broken", true); },
     trace(note) { console.error("trace:", text(note)); },
+    ...(spec.host_tools ? closed : {}),
   };
 }
 
-function spoken() { return manifest.programs.find(p => p.id === state.id) ?? manifest.programs[0]; }
+// spoken is the program that is played. What one with when does not say itself it takes from the
+// connection of its name: an empty value is said, and null leaves out a whole object.
+function spoken() {
+  const named = given.map(one => one.program).find(id => id !== undefined);
+  const own = manifest.programs.find(p => p.id === named) ?? manifest.programs[0];
+  const from = own.when && manifest.connections?.find(c => c.id === own.id && c.host_tools);
+  if (!from) return own;
+  const {title, command, find, install, platforms, pass_env, home, sign_in, files, host_tools: {result_bytes, conversation_key, ...host_tools}, check, history} = from;
+  const env = Object.entries(from.env ?? {}).map(([name, value]) => ({name, value}));
+  const spec = {title, command, find, install, platforms, pass_env, env, home, sign_in, files, result_bytes, host_tools, check, history, ...own};
+  for (const [field, rest] of Object.entries({home, sign_in, host_tools, check, history})) {
+    if (own[field] && rest) spec[field] = {...rest, ...own[field]};
+  }
+  return spec;
+}
 
 function runProgram() {
-  const names = ["begin", "restore", "turn", "line", "late", "cut", "stop", "rest", "resume_at", "unreadable"];
-  const begin = {model: "", version: "1.0.0", session: crypto.randomUUID(), work: "/work", now: Date.now(), tools: [], marked: false, messages: 0, side: false};
+  const spec = spoken(), closed = !!spec.host_tools;
+  const names = closed ? ["begin", "turn", "line", "late"] : ["begin", "restore", "turn", "line", "late", "cut", "stop", "rest", "resume_at", "unreadable"];
+  const begin = closed ? {model: "", session: "", now: Date.now(), tools: [], side: false}
+    : {model: "", version: "1.0.0", session: crypto.randomUUID(), work: "/work", now: Date.now(), tools: [], marked: false, messages: 0, side: false};
   const call = (name, ...args) => {
     const run = handlers.find(h => h.type === name)?.run;
-    if (!run && ["turn", "line", "cut"].includes(name)) throw new Error(`the script has no on("${name}", …), which agenticc needs`);
+    if (!run && ["turn", "line", closed ? "turn" : "cut"].includes(name)) throw new Error(`the script has no on("${name}", …), which agenticc needs`);
     const result = run?.(...args);
     if (typeof result?.then === "function") throw new Error("the function is async, and agenticc waits for none");
     return result;
   };
   // The command line that the values make (docs/connections.md), and the lines sent first.
   const start = () => {
-    const spec = spoken(), values = {system_file: "<system_file>", model: begin.model, tools: begin.tools.map(t => t.name).join(), session: begin.session, resume: state.restored ? "1" : "", list: begin.list ? "1" : ""};
+    const both = {model: begin.model, effort: begin.effort, tools: begin.tools.map(t => t.name).join(), session: begin.session};
+    const values = closed ? {...both, name: "<name>", log: "<log>", files: "<files>", chat: "<chat>", relay: "<relay>", relay_arg: "<relay_arg>", message: "<chat>/message.txt", system: "<system>"}
+      : {...both, system_file: "<system_file>", resume: state.restored ? "1" : "", list: begin.list ? "1" : ""};
     const holds = when => !when || (when[0] === "!" ? !values[when.slice(1)] : !!values[when]);
-    const fill = value => value.replace(/\$\{([a-z_]+)\}/g, (_, name) => values[name] ?? "");
+    const fill = value => value.replace(/\$\{([a-z_]+)(?::json)?\}/g, (_, name) => values[name] ?? "");
     const shown = arg => /^[\w.,:=/<>*-]+$/.test(arg) ? arg : JSON.stringify(arg);
     console.error("agenticc would start:", spec.command, ...(spec.args ?? []).filter(a => holds(a.when)).flatMap(a => a.args.map(fill)).map(shown));
     for (const line of spec.opening ?? []) console.log(JSON.stringify({opening: line}));
@@ -342,21 +388,34 @@ function runProgram() {
       try {
         if (name === "program") {
           if (!manifest.programs.some(p => p.id === value)) throw new Error(`plugin.json has no program with the id ${JSON.stringify(value)}; it has: ${manifest.programs.map(p => p.id).join(", ")}`);
-          state.id = value;
           continue;
         }
         if (name === "file") { state.file = value.map(line => JSON.stringify(line)); continue; } // the program's session file
-        if (!names.includes(name)) throw new Error(`agenticc calls no such function; it is one of ${names.join(", ")}. "file" gives the lines of the session file, "program" the id of one of programs`);
+        if (closed && name === "journal") { state.journal = (state.journal ?? []).concat(value.map(line => JSON.stringify(line))); continue; } // new lines of home.journal
+        if (closed && name === "errors") { state.errors = value; continue; } // what it wrote to stderr
+        if (!names.includes(name)) throw new Error(`agenticc calls no such function; it is one of ${names.join(", ")}. ${closed ? '"journal" gives new lines of home.journal, "errors" what the program wrote to stderr' : '"file" gives the lines of the session file'}, "program" the id of one of programs`);
         if (state.failed && !["cut", "rest", "unreadable"].includes(name)) throw new Error("program.fail has ended the round, and agenticc ends the process then: only cut, rest and unreadable follow");
-        if (name === "begin") Object.assign(begin, value);
+        if (spec.per_message && name === "turn" && state.sent) throw new Error("each message has a process and a script of its own: run again, with the conversation in begin: {\"begin\": {\"session\": \"…\"}}");
+        if (spec.per_message && ["line", "late"].includes(name) && !state.sent) throw new Error("the program starts with its message: give turn first");
+        if (spec.per_message && name === "line" && state.over) throw new Error("nothing after program.reply is read");
+        if (name === "begin") {
+          Object.assign(begin, value);
+          state.session = begin.session;
+        }
         if (!begun) call("begin", JSON.stringify(begin));
         begun = true;
         if (name === "begin") continue;
-        if (name !== "restore" && !started) { start(); started = true; }
-        if (name === "turn" && !state.ready) throw new Error("agenticc waits for program.ready before it: give the line at which the script calls that first");
+        if (name !== "restore" && !started && !spec.per_message) { start(); started = true; }
+        if (name === "turn" && closed && !spec.per_message && !state.own) throw new Error("agenticc waits 30 seconds for program.own, which names the conversation: give the line at which the script calls that first");
+        if (name === "turn" && !spec.per_message && !state.ready) throw new Error("agenticc waits for program.ready before it: give the line at which the script calls that first");
         if (name === "turn") state.inputs = {}; // each round begins with none
         state.line = name === "line" ? JSON.stringify(value) : undefined;
+        state.step = name;
         const result = call(name, ...["restore", "turn", "line"].includes(name) ? [JSON.stringify(value)] : name === "unreadable" ? [value] : []);
+        if (name === "turn" && spec.per_message) {
+          if (!state.sent) throw new Error("the script sent the program no message");
+          start(); // now that its message is there
+        }
         if (name === "restore") {
           state.restored = true;
           for (const line of (result ?? "").split("\n").filter(Boolean)) console.log(JSON.stringify({transcript: JSON.parse(line)}));

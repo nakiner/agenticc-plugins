@@ -40,6 +40,8 @@ All of it describes the plugin format of agenticc **0.9.7** (`"api": 2`). See [W
 - [plugins/local-review](../plugins/local-review/) — JavaScript plugin with comment threads in Changes and key-value storage
 - [plugins/web-search-brave](../plugins/web-search-brave/) and [plugins/web-search-exa](../plugins/web-search-exa/) (built from [src/web-search](../src/web-search/)) — Go WebAssembly module providing a tool
 - [plugins/cua-driver](../plugins/cua-driver/) — data-only plugin with an MCP server that gets variables of the screen, and a skill
-- [plugins/muse-code](../plugins/muse-code/) and [plugins/agy](../plugins/agy/) — connections to programs that speak ACP; the second is only the model of agenticc's loop
+- [plugins/gemini](../plugins/gemini/) — a connection to a program that speaks ACP and runs its own loop
+- [plugins/muse](../plugins/muse/) — a program that is only the model of agenticc's loop, over ACP or started for each message, as a setting says
+- [plugins/agy](../plugins/agy/) — the same with files, a log that is checked and conversations that are deleted, over ACP or with a process for each chat
 - [plugins/claude](../plugins/claude/) — connection to a program that a script speaks to
 - [plugins/openai](../plugins/openai/) — two connections to an address, with a login and with that of another program

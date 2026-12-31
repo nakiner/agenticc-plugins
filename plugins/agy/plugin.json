@@ -2,9 +2,10 @@
   "api": 2,
   "agenticc": "0.9.7",
   "name": "agy",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "title": "Antigravity",
   "about": "The models of the Antigravity CLI (agy) you have installed, with your own sign-in.",
+  "code": {"js": "main.js"},
   "settings": [
     {
       "key": "processes",
@@ -66,19 +67,31 @@
         "file": "conversations/${session}.db",
         "delete": ["conversations", "clean", "-y"],
         "rest": "brain/${session}"
-      },
-      "print": {
-        "when": {"key": "processes", "values": ["An agy for each chat"]},
-        "args": [
-          {"args": ["--print=", "--agent", "${name}", "--add-dir", "${chat}", "--disable-slash-commands", "--input-format", "stream-json", "--output-format", "stream-json", "--settings", "{\"permissions\":{\"allow\":[\"mcp(ag_ag/*)\"]}}", "--log-file", "${log}"]},
-          {"when": "model", "args": ["--model", "${model}"]},
-          {"when": "effort", "args": ["--effort", "${effort}"]},
-          {"when": "session", "args": ["--conversation", "${session}"]}
-        ],
-        "agent": ".agents/agents/${name}.md",
-        "efforts": ["low", "medium", "high", "xhigh"],
-        "thinking": "brain/${session}/.system_generated/logs/transcript_full.jsonl"
       }
+    }
+  ],
+  "programs": [
+    {
+      "id": "agy",
+      "when": {"key": "processes", "values": ["An agy for each chat"]},
+      "label": "agy",
+      "args": [
+        {"args": ["--print=", "--agent", "${name}", "--add-dir", "${chat}", "--disable-slash-commands", "--input-format", "stream-json", "--output-format", "stream-json", "--settings", "{\"permissions\":{\"allow\":[\"mcp(ag_ag/*)\"]}}", "--log-file", "${log}"]},
+        {"when": "model", "args": ["--model", "${model}"]},
+        {"when": "effort", "args": ["--effort", "${effort}"]},
+        {"when": "session", "args": ["--conversation", "${session}"]}
+      ],
+      "says": {"event": ["user"], "message.role": ["user"]},
+      "efforts": ["low", "medium", "high", "xhigh"],
+      "home": {"journal": "brain/${session}/.system_generated/logs/transcript_full.jsonl"},
+      "files": [
+        {
+          "path": ".agents/agents/${name}.md",
+          "text": "---\nname: ${name}\ndescription: The model harness agenticc drives over ACP; agenticc runs every tool.\nmainAgent: true\nsubagent: false\ninheritCustomizations: false\ninheritMcp: false\nexcludeDefaultComponents: true\ntools: []\nskills: []\nplugins: [\"${files/ag:json}\"]\nrules: []\nagents: []\n---\nYou are the model of agenticc, a coding agent that runs you over the Agent Client Protocol for its owner.\nagenticc's instructions follow; its tools are your only tools, and agenticc runs each call you make.\n\n${system}"
+        },
+        {"path": "ag/plugin.json", "text": "{\"name\":\"ag\"}\n"},
+        {"path": "ag/mcp_config.json", "text": "{\"mcpServers\":{\"ag\":{\"args\":[\"${relay_arg}\"],\"command\":\"${relay:json}\"}}}\n"}
+      ]
     }
   ]
 }

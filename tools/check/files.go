@@ -122,14 +122,14 @@ func checkDir(dir string) []string {
 	}
 
 	var files []string
-	entries, size, folded := 0, int64(0), map[string]string{}
+	entries, size, same := 0, int64(0), map[string]string{}
 	// once is for folders too: data/A/x and data/a/y are in one folder on macOS and Windows.
 	once := func(rel string) {
-		key := strings.ToLower(rel)
-		if other, twice := folded[key]; twice {
-			probs = append(probs, fmt.Sprintf("%s: differs from %s only in case", rel, other))
+		key := fold(rel)
+		if other, twice := same[key]; twice {
+			probs = append(probs, fmt.Sprintf("%s: differs from %s only in case or in how an accent is written", rel, other))
 		}
-		folded[key] = rel
+		same[key] = rel
 	}
 	_ = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {

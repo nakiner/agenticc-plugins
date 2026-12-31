@@ -1,6 +1,6 @@
 # Program plugin template
 
-A connection to an installed program that the plugin's script speaks to. Read [docs/connections.md](../../docs/connections.md) first: a program that speaks ACP needs no script.
+A connection to an installed program that the plugin's script speaks to and that asks for its tools in lines of its own. It runs outside the sandbox. Read [docs/connections.md](../../docs/connections.md) first: a program that speaks ACP needs no script, and for one that starts MCP servers begin with [templates/message](../message/).
 
 ## What to change
 

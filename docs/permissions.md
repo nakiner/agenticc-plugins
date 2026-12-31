@@ -36,7 +36,7 @@ No permission grants any of the following to plugin code (`js` or `wasm`):
 - Reading arbitrary files on the computer (only files the user explicitly passes to a `file` or `place` argument, audio files in `audio`, or declared `files` under `/files/` for a module)
 - Writing files on the computer (only the 1 MiB `kv` store)
 - Starting programs or spawning processes from plugin code (external programs can only be declared up front in `mcp`, `hooks`, `connections` or `programs`, where the user sees them before enabling)
-- Reading the chat history or other messages (only the single message whose `message` button was clicked). **A script of [`programs`](connections.md#a-program-that-the-script-speaks-to) is the exception:** it gets the whole chats on its connection, with the tool calls and their results. The person is told so, and such a plugin can reach no network
+- Reading the chat history or other messages (only the single message whose `message` button was clicked). **A script of [`programs`](connections.md#a-program-that-the-script-speaks-to) is the exception:** it gets the whole chats on its connection, with the tool calls and their results. The person is told so, and such a plugin can reach no network. With [`host_tools`](connections.md#a-program-that-starts-mcp-servers) the calls and results go past it
 - Reading a secret or login token (agenticc substitutes `${secret.<key>}` on the host and redacts it from responses)
 - Approving tool calls or permissions
 - Changing agenticc's own settings or other plugins' data

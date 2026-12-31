@@ -9,6 +9,8 @@ agenticc plugin install web-search-brave
 
 Plugins in this repository use `"api": 2` in `plugin.json`, in the form of agenticc 0.9.7. An older agenticc keeps the versions it has.
 
+The list of this store is signed, and what comes from it is shown as **Verified**: it is what the owner of the store published. That says where a plugin came from, not that its code is without a fault: read what it asks for ([what the signature protects](docs/publishing.md#what-the-signature-protects)).
+
 ## Plugins
 
 | Plugin | What it does |
@@ -20,7 +22,8 @@ Plugins in this repository use `"api": 2` in `plugin.json`, in the form of agent
 | [agy](plugins/agy/) | Antigravity as a connection, with the sign-in it has |
 | [claude](plugins/claude/) | Claude Code as a connection, with the sign-in it has |
 | [openai](plugins/openai/) | Two connections to the models of a ChatGPT plan |
-| [muse-code](plugins/muse-code/) | Muse Code as a connection |
+| [muse](plugins/muse/) | The models of Muse Code as a connection, with the sign-in it has. It takes the place of muse-code |
+| [gemini](plugins/gemini/) | Gemini CLI as a connection, with its own loop and tools |
 | [weather](plugins/weather/) | Small example of a plugin with a JavaScript script |
 
 ## Documentation

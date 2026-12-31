@@ -9,7 +9,7 @@ This repository is the public plugin store for agenticc (`https://github.com/nak
 - Event/action types: `sdk/agenticc.d.ts` (script), `sdk/sdk.go` (Go module, with the loop that reads and writes)
 - Connections to a model program or a service: [docs/connections.md](docs/connections.md)
 - Starting points: `templates/`
-- Publishing rules: `tools/publish/main.go` and `.github/workflows/publish.yml`
+- Publishing rules: `tools/publish/main.go` and `.github/workflows/publish.yml`; plugins that left the store: `retired.json`
 - Contribution workflow: [CONTRIBUTING.md](CONTRIBUTING.md)
 
 ## Order of work
@@ -42,6 +42,7 @@ Each time after `go run ./tools/publish`, delete `dist/` and revert `index.json`
 - **Named files exist:** everything `plugin.json` names, `${plugin}/…` included, is in the plugin's folder.
 - **Least privilege:** declare only required permissions and exact `net:<host>` hosts. Never hardcode secrets or personal URLs.
 - **Versions:** never edit a published version in place; raise `version` in `plugin.json` and update `changes` in `store.json`.
+- **Taking a plugin out:** delete its folder and give its name a sentence in `retired.json` ([docs/publishing.md](docs/publishing.md#taking-a-plugin-out)). Never use that name again.
 - **Never commit** `index.json`, `dist/`, or prebuilt `plugin.wasm` when `store.json` has `"build"`.
 
 ## Common mistakes and fixes
@@ -58,6 +59,9 @@ Each time after `go run ./tools/publish`, delete `dist/` and revert `index.json`
 | A tool's `parameters` without `"type": "object"` | It has to be a valid JSON Schema of an object ([docs/tools-and-wasm.md](docs/tools-and-wasm.md)). |
 | The same variable in `env` and `pass_env`, or `HOME`, `APPDATA`, `TMPDIR`, `BROWSER` in a connection | One of the two; those agenticc sets itself ([docs/connections.md](docs/connections.md#all-programs)). |
 | Starting the program of a connection, or signing in to it, to test a plugin | Ask the person first: it is their account. `node tools/try.mjs` plays the program ([docs/connections.md](docs/connections.md#test-it)). |
+| Writing `print` in a connection, or `AGENTICC_ACP_UNCONFINED` in a text | A second way to run a program is one of `programs` with `when`; the variable is `AGENTICC_PROGRAM_UNCONFINED` ([docs/connections.md](docs/connections.md#a-second-way-to-run-a-connection)). |
+| Repeating `title`, `home` or `host_tools` of the connection in a program with `when` | It takes them from the connection. Write what differs; `null`, `""` or `[]` says none ([docs/connections.md](docs/connections.md#a-second-way-to-run-a-connection)). |
+| Sending the message at a line of the program with `per_message` | The program gets it before it starts: call `program.send` in `turn` ([docs/connections.md](docs/connections.md#a-program-that-is-started-for-each-message)). |
 | Changing the `id` of a connection, or what makes its kind | Profiles and chats name it. Keep it ([docs/connections.md](docs/connections.md#names)). |
 | Declaring `tools` in a plugin with only `code.js` | Tools for the model need a module, `code.wasm`; a script can stand beside it for panels and commands ([docs/tools-and-wasm.md](docs/tools-and-wasm.md)). |
 | Keeping state in JS top-level variables between events | Scripts can unload after 1 minute or on reload. Pass continuation state in `with` and persist data with `store.set`/`store.get` ([docs/events-and-actions.md](docs/events-and-actions.md)). |

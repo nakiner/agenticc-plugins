@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    "checkJs": true,
+    "strict": false,
+    "target": "ES2022",
+    "lib": ["ESNext"]
+  },
+  "include": ["*.js", "../../sdk/agenticc.d.ts"]
+}

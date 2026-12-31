@@ -11,7 +11,7 @@ deletes there: only those it opened itself. Then choose `agy:sdk` in the setting
 
 **How agy runs** is a setting of the plugin. "One agy for all chats" is the default. With "An agy for each chat" calls made
 at once run at once and tokens are known for each request; but a chat starts about 2 seconds later and takes memory of its
-own, thinking is shown only after each step, and agy's telemetry cannot be switched off. It counts from your next message.
+own (some 150 MB; at most 8 idle chats of one model keep it, for an hour), thinking is shown only after each step, and agy's telemetry cannot be switched off. It counts from your next message.
 
 On Linux `agy` has to keep its sign-in in its folder, for a keyring is not reachable. On Windows there is no sandbox for it:
-it starts only with `AGENTICC_ACP_UNCONFINED=1`. `AGENTICC_AGY_BINARY` names another `agy`.
+it starts only with `AGENTICC_PROGRAM_UNCONFINED=1`. `AGENTICC_AGY_BINARY` names another `agy`.

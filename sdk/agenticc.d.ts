@@ -405,13 +405,13 @@ declare const console: {
 // --- A script that speaks to an installed program ("programs", docs/connections.md). ---
 // Each text said to be JSON is read with JSON.parse and made with JSON.stringify.
 
-/** What agenticc calls. A call may take 20 s and 256 MB. */
+/** What agenticc calls. A call may take 20 s and 256 MB. With host_tools in plugin.json only begin, turn and line are of use. */
 interface ProgramCalls {
   /** A process is about to start. JSON of ProgramBegin. */
   begin: (begin: string) => void;
   /** One turn of a chat that goes on, JSON of ProgramTurn. Returns its lines of the transcript. */
   restore: (turn: string) => string;
-  /** What the round brings: send it. JSON of ProgramStep. */
+  /** What the round brings: send it. JSON of ProgramStep. With host_tools it has only prompt; with per_message it comes before the program starts. */
   turn: (step: string) => void;
   /** One line of the program. */
   line: (text: string) => void;
@@ -438,8 +438,9 @@ interface ProgramTool {
 
 interface ProgramBegin {
   model: string;
-  /** The program's; empty without version_args. */
+  /** The program's; empty without version_args. Not there with host_tools, as are work, marked, messages, note and list. */
   version: string;
+  /** With host_tools the conversation that the program goes on with, "" for a new one. */
   session: string;
   /** The folder the program runs in, which is agenticc's. */
   work: string;
@@ -524,7 +525,7 @@ interface ProgramReply {
 }
 
 interface ProgramFailure {
-  /** Another kind is an error like "plain". */
+  /** Another kind is an error like "plain". With host_tools: ended (tried again in a new conversation), limit, login or plain. */
   kind: "turn" | "limit" | "login" | "ended" | "stream" | "restart" | "output_limit" | "model_refused" | "paused" | "call" | "plain";
   message: string;
   /** What is kept of the reply: what cut returns, or only what was used. */
@@ -543,16 +544,17 @@ interface ProgramFailure {
 
 /** Only in a script that agenticc runs for one of programs. */
 declare const program: {
-  /** One line to the program, JSON. says in plugin.json holds what it may be. */
+  /** One line to the program, JSON. says in plugin.json holds what it may be. With per_message and without says: the message as plain text, only in turn. */
   send(line: string): void;
   /** The program is ready. JSON: {} or, for list, {"models": [{"id", "name", "about", "efforts", "thinking_off"}], "plan"}. */
   ready(answer: string): void;
   text(piece: string): void;
-  thinking(piece: string): void;
+  /** With whole, for host_tools: all that the model thought in one step. */
+  thinking(piece: string, whole?: boolean): void;
   /** More of the arguments of a call. */
   input(key: string, tool: string, piece: string): void;
   input_text(key: string): string;
-  /** The reply is whole, JSON of ProgramReply. With more, end has to follow. */
+  /** The reply is whole, JSON of ProgramReply. With more, end has to follow. With host_tools "{}": the turn is over, and its text is what text said. */
   reply(reply: string, more?: boolean): void;
   /** A message that held nothing for the chat, JSON of ProgramReply: only its use counts. */
   skipped(reply: string): void;
@@ -565,7 +567,7 @@ declare const program: {
   window(model: string, window: number, maxOutput: number): void;
   /** late is called if no line comes in this time, which begins anew with each line; 0 ends it. */
   within(ms: number): void;
-  /** The id of the program's session file. */
+  /** The id of the program's session file. With host_tools the conversation, 8 to 64 letters, digits and "-": before ready, or with per_message before reply. */
   own(id: string): void;
   /** Opens that file; next reads its lines. */
   file(): boolean;
@@ -581,4 +583,19 @@ declare const program: {
   /** Nothing may go on in this process. */
   broken(): void;
   trace(note: string): void;
+
+  // Only with host_tools:
+
+  /** The program began the turn of the message. Only then a stop keeps the conversation. */
+  taken(): void;
+  /** A request to the model ended. JSON: {"input", "output", "read", "write", "reasoning", "requests"}; input is without read, requests says of how many this is the sum. */
+  used(use: string): void;
+  /** It is about to run a tool, or that is over. name is as the program writes it. */
+  tool(id: string, name: string, over: boolean): void;
+  /** The next line of home.journal, each once: null for none yet, false where there is no such file. */
+  added(): string | null | false;
+  /** The end of what the program wrote to stderr, without credentials. */
+  errors(): string;
+  /** Waits, 50 ms at most. */
+  pause(ms: number): void;
 };
