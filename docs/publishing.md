@@ -48,7 +48,7 @@ The store also takes less of two fields of `plugin.json` than agenticc does: `ti
 
 - `icon.png`: **required**. PNG, **256×256**, at most **256 KiB**.
 - `screenshots/*.png`: optional, at most **4** PNG files, at most **256 KiB** each.
-- Only shown by the store; never packed into the `.tar.gz` archive.
+- Only shown by the store; never packed into the `.tar.gz` archive, so `plugin.json` may name nothing there.
 
 ## What an archive may hold
 
@@ -79,7 +79,7 @@ Symlinks, hidden files, names that are not valid on Windows (`a?b`, `CON.txt`), 
 
 ## `index.json` format
 
-`{"plugins": [ ... ]}`, written by `tools/publish`; [index.json](../index.json) is an example. agenticc accepts up to **1 MiB** and **2,000** entries, and one invalid entry rejects the whole list. You need the fields only for a list of your own that you write by hand:
+`{"plugins": [ ... ]}`, written by `tools/publish`; [index.json](../index.json) is an example. agenticc accepts up to **1 MiB** and **2,000** entries, so `tools/publish` writes no more; one invalid entry rejects the whole list. You need the fields only for a list of your own that you write by hand:
 
 | Field | Meaning |
 | --- | --- |
@@ -95,7 +95,7 @@ Symlinks, hidden files, names that are not valid on Windows (`a?b`, `CON.txt`), 
 
 ## Hosting your own plugin repository
 
-1. Copy `tools/`, `sdk/`, `templates/`, `docs/`, `.github/` and `go.mod` into your own GitHub repository.
+1. Begin your own GitHub repository with a copy of this one without `plugins/` and `index.json`.
 2. Add your plugins under `plugins/<name>/` and push to `main`. GitHub Actions publishes releases and updates `index.json`.
 3. Add `https://raw.githubusercontent.com/<owner>/<repo>/main/index.json` (or a local absolute file path to an `index.json` for local testing) to `plugin_indexes` in your agenticc profile:
    - In the desktop app: **Plugins** → add source.

@@ -156,6 +156,30 @@ func TestAnEarlierVersionStaysWhereItRan(t *testing.T) {
 	}
 }
 
+// agenticc refuses a whole list that is too long, and one without a list of plugins.
+func TestTheListHoldsTheLimits(t *testing.T) {
+	for name, tc := range map[string]struct {
+		list index
+		want string
+	}{
+		"few":      {index{Plugins: []entry{{Name: "a"}}}, ""},
+		"too many": {index{Plugins: make([]entry, maxEntries+1)}, "2001 plugins"},
+		"too long": {index{Plugins: []entry{{Name: "a"}, {Name: "b", Parts: &parts{Connections: []json.RawMessage{json.RawMessage(`"` + strings.Repeat("x", maxIndex) + `"`)}}}}}, "the largest entry is b"},
+	} {
+		raw, err := tc.list.text()
+		if (err == nil) != (tc.want == "") || err != nil && !strings.Contains(err.Error(), tc.want) || len(raw) > maxIndex {
+			t.Errorf("%s: %d bytes, %v", name, len(raw), err)
+		}
+	}
+	t.Chdir(t.TempDir())
+	if err := run(); err != nil {
+		t.Fatal(err)
+	}
+	if raw, _ := os.ReadFile("index.json"); !strings.Contains(string(raw), `"plugins": []`) {
+		t.Errorf("without plugins: %s", raw)
+	}
+}
+
 // What agenticc would refuse of an archive is not packed.
 func TestPackHoldsTheLimits(t *testing.T) {
 	for file, tc := range map[string]struct {
@@ -168,18 +192,21 @@ func TestPackHoldsTheLimits(t *testing.T) {
 		"other.wasm":         {maxModule + 1, "other.wasm has"},
 		"data/big":           {maxUnpacked + 1, "more than the"},
 		"data/.hidden/a.txt": {1, "not hidden"},
+		"screenshots/a.js":   {1, "names screenshots/a.js"},
 	} {
-		path, module := filepath.Join(t.TempDir(), file), "plugin.wasm"
-		if file == "tool.wasm" {
+		path, module, script := filepath.Join(t.TempDir(), file), "", ""
+		switch file {
+		case "plugin.wasm", "tool.wasm":
 			module = file
-		}
-		if file == "other.wasm" {
+		case "other.wasm":
 			module = "./" + file
+		case "screenshots/a.js":
+			script = file
 		}
 		if err := errors.Join(os.MkdirAll(filepath.Dir(path), 0o755), os.WriteFile(path, nil, 0o644), os.Truncate(path, tc.size)); err != nil {
 			t.Fatal(err)
 		}
-		_, err := pack(strings.TrimSuffix(path, string(filepath.Separator)+filepath.FromSlash(file)), module)
+		_, err := pack(strings.TrimSuffix(path, string(filepath.Separator)+filepath.FromSlash(file)), module, script)
 		if (err == nil) != (tc.want == "") || err != nil && !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%s: %v", file, err)
 		}

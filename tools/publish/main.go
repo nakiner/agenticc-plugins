@@ -117,6 +117,8 @@ const (
 	maxModule   = 32 << 20
 	maxUnpacked = 64 << 20
 	maxArchive  = 40 << 20
+	maxIndex    = 1 << 20
+	maxEntries  = 2000
 )
 
 func main() {
@@ -128,7 +130,8 @@ func main() {
 }
 
 func run() error {
-	var old, next index
+	var old index
+	next := index{Plugins: []entry{}} // agenticc refuses null
 	raw, err := os.ReadFile("index.json")
 	if err == nil {
 		err = json.Unmarshal(raw, &old)
@@ -157,11 +160,33 @@ func run() error {
 		}
 		next.Plugins = append(next.Plugins, e)
 	}
-	raw, err = json.MarshalIndent(next, "", "  ")
-	if err != nil {
+	if raw, err = next.text(); err != nil {
 		return err
 	}
-	return os.WriteFile("index.json", append(raw, '\n'), 0o644)
+	return os.WriteFile("index.json", raw, 0o644)
+}
+
+// text is index.json. agenticc refuses the whole list past these limits.
+func (x index) text() ([]byte, error) {
+	if len(x.Plugins) > maxEntries {
+		return nil, fmt.Errorf("index.json: %d plugins, and agenticc takes %d", len(x.Plugins), maxEntries)
+	}
+	raw, err := json.MarshalIndent(x, "", "  ")
+	if err != nil {
+		return nil, err
+	}
+	raw = append(raw, '\n')
+	if len(raw) > maxIndex {
+		largest := slices.MaxFunc(x.Plugins, func(a, b entry) int { return a.weight() - b.weight() })
+		return nil, fmt.Errorf("index.json: %d bytes, and agenticc takes %d. Connections are in it whole: shorten those with long texts in files; the largest entry is %s with about %d bytes",
+			len(raw), maxIndex, largest.Name, largest.weight())
+	}
+	return raw, nil
+}
+
+func (e entry) weight() int {
+	raw, _ := json.Marshal(e)
+	return len(raw)
 }
 
 func plugin(dir string, before entry) (entry, error) {
@@ -169,7 +194,7 @@ func plugin(dir string, before entry) (entry, error) {
 		API                                             int
 		Agenticc, Name, Version, Title, About, Homepage string
 		Permissions                                     []string
-		Code                                            struct{ WASM string }
+		Code                                            struct{ WASM, JS string }
 		parts
 	}
 	var store struct {
@@ -229,7 +254,7 @@ func plugin(dir string, before entry) (entry, error) {
 			return entry{}, fmt.Errorf("build: %w\n%s", err, out)
 		}
 	}
-	packed, err := pack(dir, man.Code.WASM)
+	packed, err := pack(dir, man.Code.WASM, man.Code.JS)
 	if err != nil {
 		return entry{}, err
 	}
@@ -430,10 +455,16 @@ func packages(build string) (files []string, err error) {
 	return files, nil
 }
 
-func pack(dir, module string) ([]byte, error) {
+// pack makes the archive. module and script are those that plugin.json names, or "".
+func pack(dir, module, script string) ([]byte, error) {
 	list, err := files(dir)
 	if err != nil {
 		return nil, err
+	}
+	for _, name := range []string{module, script} {
+		if name != "" && !slices.Contains(list, filepath.Join(dir, filepath.FromSlash(name))) {
+			return nil, fmt.Errorf("plugin.json names %s, and it is not there or only for the store (screenshots/, store.json, icon.png)", name)
+		}
 	}
 	if len(list) > maxFiles {
 		return nil, fmt.Errorf("%d files, and agenticc takes %d", len(list), maxFiles)
