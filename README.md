@@ -7,6 +7,8 @@ agenticc plugin search
 agenticc plugin install web-search-brave
 ```
 
+From agenticc 0.9.8 on, `agenticc plugin install` without a name lists what can be installed, with the name to write first.
+
 Plugins in this repository use `"api": 2` in `plugin.json`, in the form of agenticc 0.9.7. An older agenticc keeps the versions it has.
 
 The list of this store is signed, and what comes from it is shown as **Verified**: it is what the owner of the store published. That says where a plugin came from, not that its code is without a fault: read what it asks for ([what the signature protects](docs/publishing.md#what-the-signature-protects)).
