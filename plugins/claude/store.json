@@ -1,1 +1,1 @@
-{"category": "Agents", "author": "nakiner", "needs": "Claude Code 2.1.311 or later, signed in", "changes": "First version in the store."}
+{"category": "Agents", "author": "nakiner", "needs": "Claude Code 2.1.311 or later, signed in", "changes": "A chat that goes on after a compaction or a restart in the middle of a turn is read from the prompt cache as a whole."}

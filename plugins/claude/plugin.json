@@ -2,7 +2,7 @@
   "api": 2,
   "agenticc": "0.9.7",
   "name": "claude",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "title": "Claude Code",
   "about": "Your chats through the Claude Code installed on this computer, with the sign-in it already has.",
   "code": {"js": "main.js"},
