@@ -2,7 +2,7 @@
   "api": 2,
   "agenticc": "0.9.7",
   "name": "openai",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "title": "ChatGPT plan",
   "about": "The models of your ChatGPT plan, with a login of its own or with the one the Codex CLI keeps.",
   "homepage": "https://chatgpt.com",
