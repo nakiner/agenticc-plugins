@@ -498,6 +498,8 @@ interface ProgramStep {
   images?: ProgramImage[];
   /** After program.steers: a message of the person beside results. Send it before them. */
   words?: ProgramMessage[];
+  /** After program.titles, once in a new chat: ask the program to name what text says. The line of its answer must carry id. */
+  title?: {id: string; text: string};
 }
 
 interface ProgramTurn {
@@ -592,6 +594,12 @@ declare const program: {
   trace(note: string): void;
   /** The program takes a message while it waits for results, and the model reads it behind them: turn may bring words. agenticc 0.9.9 or later. */
   steers?(): void;
+  /** The program can name a chat beside its turn: turn may bring title. agenticc 0.9.9 or later. */
+  titles?(): void;
+  /** The name it gave, "" for none. */
+  title?(name: string): void;
+  /** What that cost, once it is known. JSON: {"input", "output", "read", "write", "usd"}. */
+  title_used?(use: string): void;
 
   // Only with host_tools:
 

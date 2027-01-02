@@ -50,6 +50,7 @@ let m = message();        // the message being read
 let streamed = sum(), hour = 0;               // use of the messages since the last result line
 let reported = {}, costs = {}, total = 0;     // the last result line's running totals
 let limit = null, skipped = 0, replied = false, stopping = false, opening = false;
+let titling = "";         // the request for a title whose cost no result line told yet
 let waiting = 0;          // until when complete waits for a call's arguments, 0 for not
 
 // --- The transcript a new process resumes from. -----------------------------
@@ -71,6 +72,7 @@ let words = null; // such a message of this round: the call it follows, its row 
 on("begin", text => {
   b = JSON.parse(text);
   program.steers?.();
+  program.titles?.();
   stamp = b.now;
   for (const t of b.tools) offered.add(t.name);
   const kept = JSON.parse(b.note || "[]");
@@ -252,6 +254,8 @@ on("turn", text => {
   // the mark a text that begins with "/" is a command and waits for the end of the turn.
   words = todo.words ? {after: todo.last, row: null} : null;
   if (words) send({type: "user", message: {role: "user", content: turnContent(todo.words)}, parent_tool_use_id: null, session_id: "default", priority: "next", client_composed: true});
+  // Answered beside the turn, by a small model of its choice. persist: the chat is agenticc's.
+  if (todo.title) send({type: "control_request", request_id: titling = todo.title.id, request: {subtype: "generate_session_title", description: todo.title.text, persist: false}});
   const asked = held;
   held = [];
   opening = true;
@@ -289,9 +293,16 @@ on("line", text => {
 });
 
 function opened(r) {
+  if (titling && r?.request_id === titling) return titled(r);
   if (r?.request_id !== "req_init") return;
   if (r.subtype !== "success") return fail("plain", "the binary refused to start a session: " + (r.error || ""));
   program.ready(b.list ? JSON.stringify(models(r.response || {})) : "{}");
+}
+
+// titled gives the title on. A version that knows no such request answers with an error.
+function titled(r) {
+  if (r.subtype !== "success") titling = "";
+  program.title(r.subtype === "success" && r.response?.title || "");
 }
 
 // models is what the program offers this account. The account's address stays here.
@@ -579,7 +590,7 @@ function result(e) {
 
 // audit compares the line's running totals with what was streamed: what is
 // beyond it was spent unseen. The line's price is told only when it is for
-// exactly what was streamed.
+// exactly what was streamed. The use of a title nobody saw either, but it was asked for.
 function audit(e, use) {
   const asked = model || b.model, seen = streamed, long = hour, before = reported, paid = costs, sum0 = total;
   streamed = sum(); hour = 0; reported = {}; costs = {};
@@ -593,11 +604,14 @@ function audit(e, use) {
     reported[name] = now;
     const spent = beyond(now, before[name] || sum());
     const say = (t, how) => found.push(`model ${name} used ${all(t)} tokens ${how}(input ${t.input}, output ${t.output}, cache read ${t.read}, cache write ${t.write})`);
-    if (name !== asked) { if (all(spent)) say(spent, ""); continue; }
-    const extra = beyond(spent, seen);
-    if (all(extra)) say(extra, "beyond its streamed messages ");
-    if (!all(spent) || JSON.stringify(spent) !== JSON.stringify(seen)) continue;
     const usd = name in costs ? costs[name] - (paid[name] || 0) : e.total_cost_usd != null && Object.keys(use).length === 1 ? total - sum0 : 0;
+    const extra = name === asked ? beyond(spent, seen) : spent;
+    if (all(extra) && titling) {
+      program.title_used(JSON.stringify({...extra, usd: name === asked ? 0 : usd}));
+      titling = "";
+    } else if (all(extra)) say(extra, name === asked ? "beyond its streamed messages " : "");
+    if (name !== asked) continue;
+    if (!all(spent) || JSON.stringify(spent) !== JSON.stringify(seen)) continue;
     if (usd > 0) priced = {...spent, write_long: Math.min(long, spent.write), usd};
   }
   if (found.length) program.trace("warning: hidden model use, not in agenticc's accounting: " + found.join("; "));

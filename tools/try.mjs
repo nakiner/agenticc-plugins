@@ -271,6 +271,7 @@ function programFunctions() {
     limit: {status: "string", resetsAt: "integer", rateLimitType: "string", utilization: "number"},
   };
   kinds.skipped = kinds.reply;
+  kinds.title_used = kinds.end.priced;
   kinds.used = {input: "integer", output: "integer", read: "integer", write: "integer", reasoning: "integer", requests: "integer"};
   const fits = (value, kind, at) => {
     if (value === null) return; // agenticc takes it as not there
@@ -356,6 +357,9 @@ function programFunctions() {
     dropped(n) { say("dropped", n); },
     broken() { say("broken", true); },
     steers() { say("steers", true); },
+    titles() { say("titles", true); },
+    title(name) { say("title", text(name)); },
+    title_used(u) { told("title_used", u); },
     trace(note) { console.error("trace:", text(note)); },
     ...(spec.host_tools ? closed : {}),
   };

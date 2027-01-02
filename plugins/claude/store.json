@@ -1,1 +1,1 @@
-{"category": "Agents", "author": "nakiner", "needs": "Claude Code 2.1.311 or later, signed in", "changes": "What you write while the model works goes into its running turn. Before, Claude Code was started anew and read the whole chat again."}
+{"category": "Agents", "author": "nakiner", "needs": "Claude Code 2.1.311 or later, signed in", "changes": "What you write while the model works goes into its running turn. Before, Claude Code was started anew and read the whole chat again. Claude Code also names a new chat, where only its first line stood."}

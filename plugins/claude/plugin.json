@@ -65,7 +65,7 @@
     ],
     "says": {
       "type": ["user", "control_request", "control_response"],
-      "request.subtype": ["interrupt"],
+      "request.subtype": ["interrupt", "generate_session_title"],
       "response.subtype": ["success"]
     },
     "home": {"folders": [".claude"], "env": "CLAUDE_CONFIG_DIR", "transcripts": "projects/${work}", "suffix": ".jsonl", "leftovers": "sessions"},
