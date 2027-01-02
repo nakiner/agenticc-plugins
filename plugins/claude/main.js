@@ -559,6 +559,8 @@ function unescaped(v) {
 function sum(input = 0, output = 0, read = 0, write = 0) { return {input, output, read, write}; }
 const all = t => t.input + t.output + t.read + t.write;
 const beyond = (t, seen) => sum(...["input", "output", "read", "write"].map(k => Math.max(t[k] - seen[k], 0)));
+// worth weighs tokens as all Claude models price them against each other.
+const worth = (t, long) => t.input + 5 * t.output + t.read / 10 + 1.25 * t.write + 0.75 * Math.min(long, t.write);
 const positive = n => n > 0 ? n : 0;
 
 function count(u) {
@@ -590,7 +592,8 @@ function result(e) {
 
 // audit compares the line's running totals with what was streamed: what is
 // beyond it was spent unseen. The line's price is told only when it is for
-// exactly what was streamed. The use of a title nobody saw either, but it was asked for.
+// exactly what was streamed. The use of a title nobody saw either, but it was asked for:
+// where the chat's own model wrote it, the one price is for both, and is shared out.
 function audit(e, use) {
   const asked = model || b.model, seen = streamed, long = hour, before = reported, paid = costs, sum0 = total;
   streamed = sum(); hour = 0; reported = {}; costs = {};
@@ -607,7 +610,10 @@ function audit(e, use) {
     const usd = name in costs ? costs[name] - (paid[name] || 0) : e.total_cost_usd != null && Object.keys(use).length === 1 ? total - sum0 : 0;
     const extra = name === asked ? beyond(spent, seen) : spent;
     if (all(extra) && titling) {
-      program.title_used(JSON.stringify({...extra, usd: name === asked ? 0 : usd}));
+      const whole = name === asked && all(spent) === all(seen) + all(extra);
+      const part = name !== asked ? usd : whole ? usd * worth(extra, 0) / worth(spent, long) : 0;
+      program.title_used(JSON.stringify({...extra, usd: part}));
+      if (whole && all(seen) && usd > part) priced = {...seen, write_long: Math.min(long, seen.write), usd: usd - part};
       titling = "";
     } else if (all(extra)) say(extra, name === asked ? "beyond its streamed messages " : "");
     if (name !== asked) continue;
