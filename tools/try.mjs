@@ -18,12 +18,24 @@
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
+import {spawnSync} from "node:child_process";
+import {fileURLToPath} from "node:url";
 
-const [dir, ...lines] = process.argv.slice(2);
+let [dir, ...lines] = process.argv.slice(2);
 if (!lines.length) {
   console.error(`usage: node tools/try.mjs plugins/<name> '{"event": "open", "panel": "main"}'
    or: node tools/try.mjs plugins/<name> '{"line": {…}}' '{"turn": {"prompt": [{"text": "Hi"}]}}'   # a script of programs`);
   process.exit(2);
+}
+// node:vm keeps nothing from a script that wants out, and the script may be another's. So it runs
+// in a Node.js that may read this file and the plugin only, start nothing, and has no environment.
+if (!process.permission) {
+  const self = fs.realpathSync(fileURLToPath(import.meta.url));
+  dir = fs.realpathSync(dir);
+  const flag = process.allowedNodeEnvironmentFlags.has("--permission") ? "--permission" : "--experimental-permission";
+  const {status} = spawnSync(process.execPath, [flag, "--no-warnings", `--allow-fs-read=${self}`, `--allow-fs-read=${path.join(dir, "*")}`, self, dir, ...lines],
+    {stdio: "inherit", env: process.env.SystemRoot ? {SystemRoot: process.env.SystemRoot} : {}});
+  process.exit(status ?? 1);
 }
 const manifest = JSON.parse(fs.readFileSync(path.join(dir, "plugin.json"), "utf8"));
 if (!manifest.code?.js) {
