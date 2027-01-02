@@ -100,7 +100,7 @@ func TestWhatIsMissingIsSaid(t *testing.T) {
 	}
 }
 
-// With the files of plugin.json, as Hugging Face has them, in the folder TINYASR_FILES.
+// With the files for English and Russian, as Hugging Face has them, in the folder TINYASR_FILES, and none for German.
 func TestRecognizes(t *testing.T) {
 	files, err := filepath.Abs(os.Getenv("TINYASR_FILES"))
 	if err != nil || os.Getenv("TINYASR_FILES") == "" {
@@ -113,6 +113,16 @@ func TestRecognizes(t *testing.T) {
 		`{"event": "command", "action": "transcribe", "args": {"file": {"path": "/in/en.wav"}}, "settings": {"languages": ["English"]}}`)
 	for i, want := range []string{`"do":"text","text":"` + english, `"do":"text","text":"` + russian, `"do":"text","text":"` + russian, `"do":"done","text":"` + english} {
 		if got[i] != "{"+want+"\"}\n" {
+			t.Errorf("%d: %s, want %s", i, got[i], want)
+		}
+	}
+
+	three := append(both, "German")
+	words := strings.Replace(audio("ru.wav", "auto", both...), `"settings": {`, `"settings": {"words": ["телевидению"], `, 1)
+	got = answers(t, files, audio("de.wav", "auto", both...), audio("de.wav", "auto", three...), audio("en.wav", "auto", three...), audio("ru.wav", "auto", three...), words)
+	for i, want := range []string{"sounds like none of the languages chosen in Settings, Plugins, tinyasr: English, Russian", "sounds like German, and the model is not downloaded for: German. Tick",
+		english, russian, "по телевидению сообщается"} {
+		if !strings.Contains(got[i], want) {
 			t.Errorf("%d: %s, want %s", i, got[i], want)
 		}
 	}

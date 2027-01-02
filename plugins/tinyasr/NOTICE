@@ -13,6 +13,8 @@ The plugin downloads, when a person asks for it, files of https://huggingface.co
   https://huggingface.co/datasets/espnet/yodas3, a corpus of Creative Commons-licensed YouTube audio under CC BY 3.0,
   https://creativecommons.org/licenses/by/3.0/; its dataset card has the attribution of each source. The Uzbek model was
   trained in collaboration with kotib.ai, https://kotib.ai/.
+- The language detector among them (tinylid.bin.gz) is made from the encoder of Whisper tiny,
+  https://github.com/openai/whisper, Copyright (c) 2022 OpenAI, MIT License.
 - Silero VAD (silero_vad.onnx.gz), https://github.com/snakers4/silero-vad, Copyright (c) 2020-present Silero Team, MIT
   License.
 
