@@ -417,6 +417,7 @@ It gets no events and has no `emit`. agenticc calls the functions it registered 
 
 - **Without `host_tools`** `turn`, `line` and `cut` are needed. The rest adds listing models, going on with an old chat, tool calls, limits and prices.
 - **With `host_tools`** only `turn` and `line` are needed. `turn` comes with a `prompt` alone, and `restore`, `cut`, `stop`, `rest` and `resume_at` do not come.
+- **What the person writes during a turn** starts the program anew, with the whole chat. If the program takes a message while it waits for the results of its calls, and gives it to the model behind them, call `program.steers?.()` in `begin` (agenticc 0.9.9; older ones have no such function). The messages then come as `words` beside `results`: send them as the person's message, before the results. See in the program that the reply knew them, and else call `program.fail` with the kind `restart`.
 - Before `turn` agenticc waits for `program.ready`, but for `per_message`.
 - A picture and a long text of an earlier turn may be a name in the script; agenticc puts them in when the line is written. Pass them on whole.
 - The plugin may not have `http` or `net:<host>`: what the script reads must have no way out.

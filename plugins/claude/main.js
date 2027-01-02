@@ -6,6 +6,7 @@
 
 const SERVER = "ag", PREFIX = "mcp__ag__";
 const ANNOUNCED = ["environment", "model", "session_context", "date"];
+const QUEUED = "queued_command";
 const HIDDEN = "claude_binary_hidden_usage";
 const LOGIN = /oauth|token (has )?expired|session expired|not logged in|please (run )?\/?login|invalid (x-)?api[ -]?key|authentication[_ ](error|failed)|unauthorized/i;
 const UNANSWERED = /^(API Error: )?(Request timed out|Unable to connect to API|Connection error)/i;
@@ -61,13 +62,21 @@ let same, parent = null, stamp = 0, notes = [], known = [], learning = true;
 const CONTINUE = "Continue from where you left off.";
 let continued = [];
 
+// A message sent while the program waits for results is queued, and it puts it behind them as
+// a row of a kind of its own. midTurn holds those rows with the call they follow: the next
+// process gets each in its place, filled with the words the chat has.
+let midTurn = [], follows = [];
+let words = null; // such a message of this round: the call it follows, its row once it is there
+
 on("begin", text => {
   b = JSON.parse(text);
+  program.steers?.();
   stamp = b.now;
   for (const t of b.tools) offered.add(t.name);
   const kept = JSON.parse(b.note || "[]");
   known = kept.filter(a => a.at < b.messages);
   continued = kept.filter(a => a.call).map(a => a.call);
+  midTurn = kept.filter(a => a.row);
   notes = known.slice();
 });
 
@@ -103,7 +112,12 @@ on("restore", text => {
   const add = (...args) => out.push(entry(...args));
   if (t.role !== "results" || !t.open || t.results.length > 1)
     while (notes.length && notes[0].at <= t.at) out.push(...notes.shift().lines.map(again));
-  if (t.role === "user") add("user", "message", json({role: "user", content: turnContent(t.messages)}));
+  if (t.role === "user") {
+    const put = midTurn.find(a => follows.includes(a.after));
+    if (put) out.push(again({...put.row, attachment: {...put.row.attachment, prompt: turnContent(t.messages)}}));
+    else add("user", "message", json({role: "user", content: turnContent(t.messages)}));
+  }
+  follows = t.role === "results" ? t.results.map(r => r.id) : [];
   if (t.role === "assistant") {
     const id = "msg_ag" + String(t.at).padStart(24, "0");
     for (const block of assistantBlocks(t))
@@ -197,7 +211,7 @@ on("rest", () => {
     if (found.length) known.push({at: b.messages, lines: found});
     learning = false;
   }
-  return JSON.stringify([...known, ...continued.slice(-200).map(call => ({call}))]);
+  return JSON.stringify([...known, ...continued.slice(-200).map(call => ({call})), ...midTurn.slice(-200)]);
 });
 
 // The user entry the newest reply answered, or "" when something was announced
@@ -209,7 +223,7 @@ on("resume_at", () => {
     const e = JSON.parse(line);
     if (e.type === "user") asked = e.uuid || "";
     else if (e.type === "assistant") at = asked;
-    else if (ANNOUNCED.includes(e.attachment?.type)) asked = "";
+    else if (e.attachment?.type === QUEUED || ANNOUNCED.includes(e.attachment?.type)) asked = "";
   }
   return at;
 });
@@ -234,6 +248,10 @@ on("turn", text => {
   }
   openCall = null;
   if (todo.prompt) send({type: "user", message: {role: "user", content: turnContent(todo.prompt)}, parent_tool_use_id: null, session_id: "default"});
+  // Before the results, so that it is there when the last call ends. As it is written: without
+  // the mark a text that begins with "/" is a command and waits for the end of the turn.
+  words = todo.words ? {after: todo.last, row: null} : null;
+  if (words) send({type: "user", message: {role: "user", content: turnContent(todo.words)}, parent_tool_use_id: null, session_id: "default", priority: "next", client_composed: true});
   const asked = held;
   held = [];
   opening = true;
@@ -324,6 +342,7 @@ function event(e) {
       if (m.started) return broken("a second message started before the first ended");
       m.started = true;
       m.key = (e.message?.id || "") + skipped + ":";
+      heard();
       return use(e.message?.usage);
     case "content_block_start": {
       const c = e.content_block;
@@ -341,6 +360,21 @@ function event(e) {
       count(m.usage);
       return complete();
   }
+}
+
+// heard is whether the program put the words behind the results, by its own file. If the
+// reply came without them, they would be answered in a turn of their own, after it.
+function heard() {
+  if (!words || words.row) return true;
+  if (!program.file()) return false;
+  let behind = false;
+  for (let line; (line = program.next()) !== null;) {
+    if (!line.includes(behind ? QUEUED : words.after)) continue;
+    const e = JSON.parse(line), content = e.message?.content;
+    if (behind && e.attachment?.type === QUEUED) words.row = e;
+    behind ||= e.type === "user" && Array.isArray(content) && content.some(c => c.tool_use_id === words.after);
+  }
+  return !!words.row;
 }
 
 const broken = why => fail("stream", "claude sdk: " + why, {shown: "partial"});
@@ -369,6 +403,7 @@ on("cut", () => JSON.stringify(said()));
 // complete turns the ended message into the reply. When a call's arguments are
 // no JSON object it waits for the program's own reading of them.
 function complete() {
+  if (!heard()) return fail("restart", "the binary answered without the message that was sent during its turn", {shown: "partial"});
   const stops = {
     max_tokens: ["output_limit", "response truncated (stop_reason max_tokens)"],
     refusal: ["model_refused", "the model refused (stop_reason refusal)"],
@@ -419,6 +454,8 @@ function complete() {
     m = message();
     return;
   }
+  if (words?.row.attachment.prompt !== undefined) midTurn.push({after: words.after, row: {...words.row, attachment: {...words.row.attachment, prompt: ""}}});
+  words = null;
   replied = !calls.length;
   program.reply(JSON.stringify(said({calls, keep: signed ? json(keep) : ""})), replied);
 }

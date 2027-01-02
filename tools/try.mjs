@@ -355,6 +355,7 @@ function programFunctions() {
     mark() { say("mark", true); },
     dropped(n) { say("dropped", n); },
     broken() { say("broken", true); },
+    steers() { say("steers", true); },
     trace(note) { console.error("trace:", text(note)); },
     ...(spec.host_tools ? closed : {}),
   };
