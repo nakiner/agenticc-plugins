@@ -72,7 +72,7 @@ This documentation describes the format of agenticc **0.9.7**. An older version 
 - has a script, or a module that answers events,
 - has `speech`, `connections`, `programs`, `pass_env`, `platforms`, or `min`/`max` of a `number`.
 
-Write `"agenticc": "0.9.9"`, which is checked too, for `when` in `files`, `options` of a `list`, or more than 16 `files`.
+Write `"agenticc": "0.9.9"`, which is checked too, for `when` in `files`, `options` of a `list`, more than 16 `files`, or `body_secrets` of an `http` action, which the check does not see.
 
 A module with tools alone, and plain skills, commands, agents, hooks and MCP servers without those fields need none.
 

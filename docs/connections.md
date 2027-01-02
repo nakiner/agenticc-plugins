@@ -45,7 +45,7 @@ Both kinds of program have `id`, `title` (what people see, up to 100 characters)
 
 | Field | Rules |
 | --- | --- |
-| `command` | A name, not a path. (Only one that speaks ACP may give a whole path.) A person can name a file with `AGENTICC_<NAME>_BINARY`: `AGENTICC_MY_TOOL_A_BINARY` for `my-tool_a:sdk`. |
+| `command` | A name, not a path. (Only one that speaks ACP may give a whole path, with the `platforms` that have it.) A person can name a file with `AGENTICC_<NAME>_BINARY`: `AGENTICC_MY_TOOL_A_BINARY` for `my-tool_a:sdk`. |
 | `find` | Up to 16 folders below the home folder, without `~/`, looked at after `PATH`. Without it `.local/bin`, `.npm-global/bin` and `.bun/bin`. |
 | `version_args` | Up to 8 arguments that make it print its version. Without them agenticc never asks for it. |
 | `env`, `pass_env` | [As for an MCP server](parts.md#what-a-program-gets-of-the-environment). Neither may name what agenticc sets itself: `HOME`, `USERPROFILE`, `APPDATA`, `LOCALAPPDATA`, `TMPDIR`, `TEMP`, `TMP`, `BROWSER`; `env` not `PATH` either. In `env` of a program that speaks ACP `${private}` is its private folder. A variable that says where sign-ins are kept, such as `CODEX_HOME` or `GEMINI_CLI_HOME`, may have only that value: `{"GEMINI_CLI_HOME": "${private}"}`. |

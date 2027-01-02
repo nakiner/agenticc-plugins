@@ -320,7 +320,12 @@ type HttpAction = {
   headers?: Record<string, string>;
   with?: any;
 } & (
-  | { body?: string; body_base64?: undefined }
+  | {
+      body?: string;
+      /** The secrets to put into body, where ${secret.<key>} then stands exactly once. Without a name here it is text like any other (agenticc 0.9.9). */
+      body_secrets?: string[];
+      body_base64?: undefined;
+    }
   | { body?: undefined; /** Bytes in place of body, never beside it. A secret is not put into them. */ body_base64: string }
 );
 

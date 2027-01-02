@@ -50,6 +50,12 @@ func TestTheDigestCoversTheWholeSource(t *testing.T) {
 	if now, _ := digest(dir, "tool.wasm", src); now != last {
 		t.Error("the module that build makes asks for a new version")
 	}
+	if err := os.Chmod(filepath.Join(src, "main.go"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if now, _ := digest(dir, "tool.wasm", src); now == last {
+		t.Error("the digest does not see that a file became one to start")
+	}
 }
 
 // A list read before an icon changed names the icon it knew.

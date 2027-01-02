@@ -307,6 +307,26 @@ func TestTryRefusesWhatAgenticcRefuses(t *testing.T) {
 	}
 }
 
+// node:vm lets a script out of its world; what it finds there is a process without rights.
+func TestTryKeepsAScriptFromTheComputer(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("needs node")
+	}
+	t.Setenv("TRY_TEST_KEY", "sekret")
+	dir, other := t.TempDir(), filepath.Join(t.TempDir(), "other.txt")
+	mustWrite(t, other, "sekret")
+	mustWrite(t, filepath.Join(dir, "plugin.json"), `{"api":2,"name":"demo","version":"1.0.0","code":{"js":"main.js"}}`)
+	for _, way := range []string{`p.env.TRY_TEST_KEY`, `p.getBuiltinModule("fs").readFileSync(` + strconv.Quote(other) + `, "utf8")`, `p.getBuiltinModule("child_process").execFileSync("echo", ["sekret"]).toString()`} {
+		mustWrite(t, filepath.Join(dir, "main.js"), `const p = on.constructor("return process")();
+on("open", () => { let got; try { got = `+way+` } catch (e) { got = e.code } emit({do: "done", text: "got " + got}) })`)
+		out, err := exec.Command(node, "../try.mjs", dir, `{"event":"open"}`).CombinedOutput()
+		if err != nil || !strings.Contains(string(out), "got ") || strings.Contains(string(out), "sekret") {
+			t.Errorf("%s: %v\n%s", way, err, out)
+		}
+	}
+}
+
 // A message and a login come only after a person's click or command, once.
 func TestTryKnowsWhoBeganTheWork(t *testing.T) {
 	node, err := exec.LookPath("node")
@@ -363,19 +383,21 @@ func TestTryKnowsSecretsAndBase64(t *testing.T) {
 	dir := t.TempDir()
 	mustWrite(t, filepath.Join(dir, "plugin.json"), `{"api":2,"name":"demo","version":"1.0.0","code":{"js":"main.js"},"permissions":["http","net:a.example"],"settings":[{"key":"tok","label":"T","kind":"secret"}]}`)
 	for action, want := range map[string]string{
-		`{url: "https://a.example/", headers: {A: "${secret.tok}"}, body: "${secret.tok}"}`: ``,
-		`{url: "https://a.example/${secret.tok}"}`:                                          `url: a secret goes into a header or the body`,
-		`{url: "https://a.example/", body: "${secret.login}"}`:                              `body: the login goes into a header`,
-		`{url: "https://b.example/", headers: {A: "${secret.tok}"}}`:                        `there is none for b.example`,
-		`{url: "http://a.example/", body: "${secret.tok}"}`:                                 `only over https`,
-		`{url: "https://a.example/", body: "${secret.other}"}`:                              `names no setting of kind secret`,
-		`{url: "https://a.example/", headers: {A: "${secret.login}"}}`:                      `needs auth`,
-		`{url: "https://a.example/", headers: {A: 1}}`:                                      `headers.A: must be a text`,
-		`{url: "https://a.example/", body: "", body_base64: "YQ=="}`:                        `body_base64: is in place of body`,
-		`{url: "https://a.example/" + Uint8Array.fromBase64("a")}`:                          `SyntaxError`,
-		`{url: "https://a.example/" + Uint8Array.fromBase64("YQ=")}`:                        `SyntaxError`,
-		`{url: "https://a.example/" + Uint8Array.fromBase64("", {alphabet: "x"})}`:          `TypeError`,
-		`{url: "https://b.example/" + Uint8Array.fromBase64("iVBO").toBase64()}`:            ``,
+		`{url: "https://a.example/", headers: {A: "${secret.tok}"}, body: "${secret.tok}", body_secrets: ["tok"]}`: ``,
+		`{url: "https://a.example/", body: "see ${secret.login} and ${secret.other}"}`:                             ``,
+		`{url: "https://a.example/", body: "${secret.tok} ${secret.tok}", body_secrets: ["tok"]}`:                  `has to stand once`,
+		`{url: "https://a.example/${secret.tok}"}`:                                                                 `url: a secret goes into a header or the body`,
+		`{url: "https://a.example/", body: "${secret.login}", body_secrets: ["login"]}`:                            `body_secrets: the login goes into a header`,
+		`{url: "https://b.example/", headers: {A: "${secret.tok}"}}`:                                               `there is none for b.example`,
+		`{url: "http://a.example/", body: "${secret.tok}", body_secrets: ["tok"]}`:                                 `only over https`,
+		`{url: "https://a.example/", body: "${secret.other}", body_secrets: ["other"]}`:                            `names no setting of kind secret`,
+		`{url: "https://a.example/", headers: {A: "${secret.login}"}}`:                                             `needs auth`,
+		`{url: "https://a.example/", headers: {A: 1}}`:                                                             `headers.A: must be a text`,
+		`{url: "https://a.example/", body: "", body_base64: "YQ=="}`:                                               `body_base64: is in place of body`,
+		`{url: "https://a.example/" + Uint8Array.fromBase64("a")}`:                                                 `SyntaxError`,
+		`{url: "https://a.example/" + Uint8Array.fromBase64("YQ=")}`:                                               `SyntaxError`,
+		`{url: "https://a.example/" + Uint8Array.fromBase64("", {alphabet: "x"})}`:                                 `TypeError`,
+		`{url: "https://b.example/" + Uint8Array.fromBase64("iVBO").toBase64()}`:                                   ``,
 	} {
 		mustWrite(t, filepath.Join(dir, "main.js"), `on("open", () => emit({do: "http", ...`+action+`}))`)
 		out, err := exec.Command(node, "../try.mjs", dir, `{"event":"open","panel":"p"}`).CombinedOutput()
