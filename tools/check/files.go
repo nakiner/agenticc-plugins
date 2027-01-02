@@ -4,6 +4,7 @@ import (
 	"bytes"
 	json "encoding/json/v2"
 	"fmt"
+	"image"
 	"image/png"
 	"io/fs"
 	"maps"
@@ -188,11 +189,14 @@ func checkDir(dir string) []string {
 // formatVersion is the least agenticc that knows the format these documents describe.
 const formatVersion = "0.9.7"
 
-// wantedVersion is the least agenticc that downloads only the files a setting asks for.
+// wantedVersion is the least agenticc that knows what needsWanted names.
 const wantedVersion = "0.9.9"
 
 // needsWanted names what came with wantedVersion, or "".
 func (m manifest) needsWanted() string {
+	if m.WebSearch != "" {
+		return "web_search"
+	}
 	for i, f := range m.Files {
 		if f.When != nil {
 			return fmt.Sprintf("files[%d].when", i)
@@ -297,6 +301,15 @@ func allowedArchivePath(name string, m manifest) bool {
 	return slices.Contains([]string{"readme", "license", "licence", "notice", "copying", "changelog"}, stem)
 }
 
+// filledCorners tells a rounded tile drawn on a colour: its four corners are that colour, and
+// the middle of its upper edge is another. An icon that fills the whole square has none.
+func filledCorners(icon image.Image) bool {
+	const last = iconSide - 1
+	corner := icon.At(0, 0)
+	_, _, _, alpha := corner.RGBA()
+	return alpha != 0 && corner == icon.At(last, 0) && corner == icon.At(0, last) && corner == icon.At(last, last) && corner != icon.At(iconSide/2, 0)
+}
+
 func checkImages(dir string, requireIcon bool) []string {
 	probs := checkBlob(dir, "icon.png", imageLimit, pngMagic, "a real PNG file", !requireIcon)
 	if raw, err := os.ReadFile(filepath.Join(dir, "icon.png")); err == nil && len(probs) == 0 {
@@ -304,6 +317,10 @@ func checkImages(dir string, requireIcon bool) []string {
 			probs = append(probs, "icon.png: must be a real PNG file")
 		} else if size.Width != iconSide || size.Height != iconSide {
 			probs = append(probs, fmt.Sprintf("icon.png: must be %d×%d pixels, not %d×%d", iconSide, iconSide, size.Width, size.Height))
+		} else if icon, err := png.Decode(bytes.NewReader(raw)); err != nil {
+			probs = append(probs, "icon.png: must be a real PNG file")
+		} else if filledCorners(icon) {
+			probs = append(probs, "icon.png: the corners outside the rounded tile must be transparent")
 		}
 	}
 	entries, err := os.ReadDir(filepath.Join(dir, "screenshots"))

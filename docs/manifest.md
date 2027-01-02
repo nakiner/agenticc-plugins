@@ -40,7 +40,7 @@ A plugin must have `code` or at least one part (`tools`, `settings`, `actions`, 
 
 | Field | Type | Required | Limits and default |
 | --- | --- | --- | --- |
-| `api` | integer | yes | Must be `2`. Older versions are refused; newer ones ask the user to update agenticc. |
+| `api` | integer | yes | `2`. Older versions are refused; newer ones ask the user to update agenticc. It gets a new number only when something that exists would mean something else, and from agenticc 1.0.0 on agenticc goes on running plugins of every `api` since 2. What is only new comes with a version of `agenticc`, the next field. |
 | `agenticc` | string | no | The least version of agenticc that runs the plugin, three numbers: `"0.9.7"`. It is read before the other fields, so an older agenticc asks for an update instead of complaining about a field. See below. |
 | `name` | string | yes | Part name (`a-z`, `0-9`, `-`, 1–64 chars), not `agenticc`. Must match the folder name. With `connections` or `programs` it begins with a letter and is not `custom`. |
 | `version` | string | yes | Free text, 1–64 characters, one line. (Publishing in this repository requires `X.Y.Z` or `X.Y.Z-prerelease`; see [publishing.md](publishing.md).) |
@@ -48,6 +48,7 @@ A plugin must have `code` or at least one part (`tools`, `settings`, `actions`, 
 | `about` | string | no | Short summary, up to 500 characters, one line. |
 | `license` | string | no | Licence identifier or short text, up to 100 characters, one line. |
 | `homepage` | string | no | `https://` address, up to 2,048 bytes. |
+| `web_search` | string | no | Only for a web search plugin: the service it asks, `searxng` (or `brave`, `exa`, which are known by their host without it). From agenticc 0.9.9. See [tools-and-wasm.md](tools-and-wasm.md). |
 | `code` | object | no | Programs to run (see below). |
 | `permissions` | string[] | no | Up to 64 entries. Requires `code`. See [permissions.md](permissions.md). |
 | `tools` | object[] | no | Up to 64 tools for the model. Requires `code.wasm`. See [tools-and-wasm.md](tools-and-wasm.md). |
@@ -72,7 +73,7 @@ This documentation describes the format of agenticc **0.9.7**. An older version 
 - has a script, or a module that answers events,
 - has `speech`, `connections`, `programs`, `pass_env`, `platforms`, or `min`/`max` of a `number`.
 
-Write `"agenticc": "0.9.9"`, which is checked too, for `when` in `files`, `options` of a `list`, more than 16 `files`, or `body_secrets` of an `http` action, which the check does not see.
+Write `"agenticc": "0.9.9"`, which is checked too, for `when` in `files`, `options` of a `list`, more than 16 `files`, `web_search`, or `body_secrets` of an `http` action, which the check does not see.
 
 A module with tools alone, and plain skills, commands, agents, hooks and MCP servers without those fields need none.
 

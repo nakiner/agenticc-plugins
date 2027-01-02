@@ -144,7 +144,7 @@ A module may have tools and events. A request has `tool` for a call and `event` 
 
 ## A web search plugin
 
-agenticc's own `web_search` can ask a plugin instead of the built-in search: the person names it in the settings. It fits if it has exactly one tool, `search`, and exactly one permission, `net:<host>` with the host of the search service (`brave`, `exa` or `searxng`).
+agenticc's own `web_search` can ask a plugin instead of the built-in search: the person chooses it in the settings, or right after installing it. It fits if it has exactly one tool, `search`, and exactly one permission, `net:<host>` with the host of the search service (`brave`, `exa` or `searxng`). Brave and Exa are known by their host; for a SearxNG write `"web_search": "searxng"` and `"agenticc": "0.9.9"` at the top of `plugin.json`, so that the person is offered it there.
 
 - The tool gets `{"Provider": "brave", "Endpoint": "https://…", "Query": {"query": "…", "limit": 5}}` as `args`.
 - It answers with one `need_http`: the very request that service takes for the query, without a key. agenticc adds the key and refuses any other request, a second one and a redirect.

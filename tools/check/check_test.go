@@ -2,6 +2,8 @@ package main
 
 import (
 	json "encoding/json/v2"
+	"image"
+	"image/color"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -106,6 +108,8 @@ func TestManifestRules(t *testing.T) {
 		{"mcp header unknown secret", `{"api":2,"name":"demo","version":"1.0.0","mcp":[{"name":"s","url":"https://a.example","headers":{"X-K":"${secret.nope}"}}]}`, false},
 		{"connection digit name", `{"api":2,"name":"1app","version":"1.0.0","connections":[{"id":"a","title":"A","command":"c"}]}`, false},
 		{"connection credential env", `{"api":2,"name":"app","version":"1.0.0","connections":[{"id":"a","title":"A","command":"c","env":{"OPENAI_API_KEY":"x"}}]}`, false},
+		{"web search of a SearxNG", `{"api":2,"agenticc":"0.9.9","name":"demo","version":"1.0.0","code":{"wasm":"p.wasm"},"web_search":"searxng","permissions":["net:s.example"],"tools":[{"name":"search"}]}`, true},
+		{"web search without its tool", `{"api":2,"agenticc":"0.9.9","name":"demo","version":"1.0.0","code":{"wasm":"p.wasm"},"web_search":"searxng","permissions":["net:s.example"]}`, false},
 		// The contract of agenticc 0.9.7
 		{"valid new fields", `{"api":2,"agenticc":"0.9.7","name":"app","version":"1.0.0","mcp":[{"name":"s","command":"${plugin}/bin/s","env":{"A":"b"},"pass_env":["DISPLAY"],"platforms":["linux"]}],"connections":[{"id":"a","title":"A","command":"c","pass_env":["LANG"],"platforms":["darwin","linux"]}],"settings":[{"key":"n","label":"N","kind":"number","min":0.5,"max":2,"default":1}]}`, true},
 		{"agenticc of two numbers", `{"api":2,"agenticc":"0.9","name":"demo","version":"1.0.0","code":{"js":"main.js"}}`, false},
@@ -160,6 +164,25 @@ func TestCheckDirImagesAndArchive(t *testing.T) {
 	mustWrite(t, filepath.Join(dir, "plugin.json"), `{"api":2,"name":"demo","version":"1.0.0","code":{"js":"screenshots/main.js"}}`)
 	if probs := strings.Join(checkDir(dir), "\n"); !strings.Contains(probs, "code.js: screenshots/main.js is not packed") {
 		t.Errorf("a script that is only for the store: %s", probs)
+	}
+}
+
+func TestAnIconHasNoColourBehindItsRoundedTile(t *testing.T) {
+	draw := func(tile, behind color.Color) image.Image {
+		icon := image.NewNRGBA(image.Rect(0, 0, iconSide, iconSide))
+		for i := range iconSide * iconSide {
+			x, y := i%iconSide, i/iconSide
+			if (x < 9 || x > iconSide-10) && (y < 9 || y > iconSide-10) {
+				icon.Set(x, y, behind)
+			} else {
+				icon.Set(x, y, tile)
+			}
+		}
+		return icon
+	}
+	red, black := color.NRGBA{R: 200, A: 255}, color.NRGBA{A: 255}
+	if !filledCorners(draw(red, black)) || filledCorners(draw(red, color.NRGBA{})) || filledCorners(draw(red, red)) {
+		t.Error("only a tile on a colour is refused")
 	}
 }
 
