@@ -37,6 +37,20 @@
         "Tajik", "Tamil", "Tatar", "Telugu", "Thai", "Turkish",
         "Turkmen", "Ukrainian", "Urdu", "Uzbek (Cyrillic)", "Uzbek (Latin)", "Vietnamese"
       ]
+    },
+    {
+      "key": "words",
+      "label": "Words to expect",
+      "about": "Names and terms you say that are otherwise misheard, written as you want them. The first 64 count.",
+      "kind": "list",
+      "default": [
+        "git commit", "git push", "git pull", "git rebase", "git stash", "pull request", "merge request", "commit",
+        "GitHub", "GitLab", "npm", "Node.js", "TypeScript", "JavaScript", "Python", "React",
+        "useEffect", "API", "JSON", "YAML", "HTTP", "SQL", "Postgres", "PostgreSQL",
+        "SQLite", "Redis", "Docker", "Dockerfile", "docker compose", "Kubernetes", "nginx", "Linux",
+        "bash", "curl", "localhost", "endpoint", "backend", "frontend", "webhook", "websocket",
+        "async", "regex", "README", "config", "гит коммит", "гит пуш"
+      ]
     }
   ],
   "files": [

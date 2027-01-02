@@ -23,7 +23,12 @@ It has to be a WAV of 16 kHz, mono, 16 bit. Make one with `ffmpeg -i recording.m
 
 **Several languages.** Each recording is taken to be in one language, the one among the ticked and downloaded ones it sounds
 most like. Tick only what you speak: close languages, such as Russian and Ukrainian, are easily mixed up in a recording of
-a few seconds. With a single language ticked there is nothing to mix up.
+a few seconds. Speech of 3 seconds or more that is clearly in none of the ticked languages gives an error instead of nonsense, and
+so does speech in a ticked language whose model is not downloaded. With a single language ticked nothing is compared.
+
+**Words to expect.** Terms and names are misheard more often than ordinary words: «пулл реквест» becomes «пул реквист». The
+setting lists those to listen for, written as you want them: at first common terms of programming, such as `pull request`
+and `PostgreSQL`. Add your own, up to 64 in all. It helps often, not always.
 
 **Languages.** Afrikaans, Albanian, Amharic, Arabic, Armenian, Assamese, Azerbaijani, Bashkir, Belarusian, Bengali, Bosnian,
 Bulgarian, Burmese, Cantonese, Chinese, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, Georgian, German,

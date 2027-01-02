@@ -15,12 +15,23 @@ const FILES: &str = "/files/";
 const KEPT: usize = 2;
 /// Seconds of a recording in memory at a time. The language is heard in the first of them.
 const BLOCK: usize = 60;
+/// Speech less probable than this to be in a chosen language is in another one, if it has `SURE` samples, 3 s.
+const FOREIGN: f32 = 0.02;
+const SURE: usize = 3 * 16000;
+/// How much an expected word is favoured. More hears more of them, and more of them where nobody said one.
+const EXPECTED: f32 = 1.0;
 
 /// A language: its name in the settings, its code in the model, the model's file.
 struct Lang {
     name: &'static str,
     code: &'static str,
     file: &'static str,
+}
+
+impl Lang {
+    fn here(&self) -> bool {
+        File::open(format!("{FILES}{}", self.file)).is_ok()
+    }
 }
 
 fn all_langs() -> Vec<Lang> {
@@ -71,6 +82,8 @@ impl Recognizer {
 
         let mut text = String::new();
         let mut recording = Transcription::new(self.model(file)?, code, DEFAULT_BEAM)?;
+        let words = event["settings"]["words"].as_array();
+        recording.set_context_phrases(&words.into_iter().flatten().filter_map(Value::as_str).collect::<Vec<_>>(), EXPECTED);
         while !block.is_empty() {
             recording.push(&block);
             append(&mut text, &mut recording);
@@ -81,28 +94,36 @@ impl Recognizer {
         if text.is_empty() { Err("no speech was recognised in the recording".into()) } else { Ok(text) }
     }
 
-    /// The language of a recording among the chosen ones whose model is there.
+    /// The language of a recording among the chosen ones.
     fn pick(&mut self, chosen: &[usize], audio: &[f32]) -> Result<usize, String> {
-        let here: Vec<usize> = chosen.iter().copied().filter(|&i| File::open(format!("{FILES}{}", self.langs[i].file)).is_ok()).collect();
-        match here[..] {
-            [] => {
-                let names: Vec<&str> = chosen.iter().map(|&i| self.langs[i].name).collect();
-                return Err(format!(
-                    "the model is not downloaded for: {}. Tick the language in Settings, Plugins, tinyasr, and download it there, or run: agenticc plugin files tinyasr --download",
-                    names.join(", ")
-                ));
-            }
-            [only] => return Ok(only),
-            _ => {}
+        let Some(&first) = chosen.iter().find(|&&i| self.langs[i].here()) else { return Err(self.missing(chosen)) };
+        if chosen.len() == 1 {
+            return Ok(first);
         }
         if self.lid.is_none() {
             let mut lid = lid::Model::from_bytes(&unzip("tinylid.bin.gz")?)?;
             lid.set_vad(self.vad()?)?;
             self.lid = Some(lid);
         }
-        let codes: Vec<&str> = here.iter().map(|&i| self.langs[i].code).collect();
-        let heard = self.lid.as_ref().and_then(|lid| lid.detect(audio, &codes));
-        Ok(heard.and_then(|(code, _)| codes.iter().position(|c| *c == code)).map_or(here[0], |k| here[k]))
+        let lid = self.lid.as_ref().unwrap();
+        let codes: Vec<&str> = chosen.iter().map(|&i| self.langs[i].code).collect();
+        let Some((code, p)) = lid.detect(audio, &codes) else { return Ok(first) }; // nobody speaks
+        if p < FOREIGN && lid.speech(audio).is_some_and(|speech| speech.len() >= SURE) {
+            return Err(format!("the speech sounds like none of the languages chosen in Settings, Plugins, tinyasr: {}", self.names(chosen)));
+        }
+        let at = chosen[codes.iter().position(|c| *c == code).unwrap_or(0)];
+        if self.langs[at].here() { Ok(at) } else { Err(format!("the speech sounds like {}, and {}", self.langs[at].name, self.missing(&[at]))) }
+    }
+
+    fn names(&self, langs: &[usize]) -> String {
+        langs.iter().map(|&i| self.langs[i].name).collect::<Vec<_>>().join(", ")
+    }
+
+    fn missing(&self, langs: &[usize]) -> String {
+        format!(
+            "the model is not downloaded for: {}. Tick the language in Settings, Plugins, tinyasr, and download it there, or run: agenticc plugin files tinyasr --download",
+            self.names(langs)
+        )
     }
 
     fn vad(&mut self) -> Result<&[u8], String> {
