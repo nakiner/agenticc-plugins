@@ -55,11 +55,19 @@ let waiting = 0;          // until when complete waits for a call's arguments, 0
 
 let same, parent = null, stamp = 0, notes = [], known = [], learning = true;
 
+// The program puts these words after the results of a turn it was resumed in the middle of,
+// and not into its file. continued holds the calls they follow: the next process repeats
+// them there, or it misses the cache from there on.
+const CONTINUE = "Continue from where you left off.";
+let continued = [];
+
 on("begin", text => {
   b = JSON.parse(text);
   stamp = b.now;
   for (const t of b.tools) offered.add(t.name);
-  if (b.note) known = JSON.parse(b.note).filter(a => a.at < b.messages);
+  const kept = JSON.parse(b.note || "[]");
+  known = kept.filter(a => a.at < b.messages);
+  continued = kept.filter(a => a.call).map(a => a.call);
   notes = known.slice();
 });
 
@@ -106,8 +114,10 @@ on("restore", text => {
     // The last result of the newest calls stays out: the program finds its call
     // pending, asks for it, and gets it (answer).
     const last = t.open ? t.results.pop() : null;
-    if (t.results.length) add("user", "message", `{"role":"user","content":[${t.results.map(r =>
-      `{"type":"tool_result","tool_use_id":${quote(r.id)},"content":${resultContent(r.text, r.id === t.notes_for ? t.notes || [] : [])}}`)}]}`);
+    const blocks = t.results.map(r =>
+      `{"type":"tool_result","tool_use_id":${quote(r.id)},"content":${resultContent(r.text, r.id === t.notes_for ? t.notes || [] : [])}}`);
+    if (!last && continued.includes(t.results.at(-1).id)) blocks.push(textBlock(CONTINUE));
+    if (blocks.length) add("user", "message", `{"role":"user","content":[${blocks}]}`);
     if (last) {
       openCall = last.id;
       add("attachment", "attachment", json({type: "hook_deferred_tool", toolUseID: last.id, toolName: exposed(last.tool), toolInput: raw(last.args),
@@ -187,7 +197,7 @@ on("rest", () => {
     if (found.length) known.push({at: b.messages, lines: found});
     learning = false;
   }
-  return JSON.stringify(known);
+  return JSON.stringify([...known, ...continued.slice(-200).map(call => ({call}))]);
 });
 
 // The user entry the newest reply answered, or "" when something was announced
@@ -218,7 +228,10 @@ on("turn", text => {
   m = message();
   results = new Map((todo.results || []).filter(r => !openCall || r.id === openCall).map(r => [r.id, r]));
   todo.last = todo.results?.at(-1).id;
-  if (openCall) program.trace('the binary adds "Continue from where you left off." to the resumed turn');
+  if (openCall) {
+    program.trace(`the binary adds ${quote(CONTINUE)} to the resumed turn`);
+    continued = [...continued.filter(call => call !== openCall), openCall];
+  }
   openCall = null;
   if (todo.prompt) send({type: "user", message: {role: "user", content: turnContent(todo.prompt)}, parent_tool_use_id: null, session_id: "default"});
   const asked = held;
