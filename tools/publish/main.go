@@ -460,9 +460,19 @@ func digest(dir, module, build string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		fmt.Fprintln(&lines, sum(raw), filepath.ToSlash(file))
+		fmt.Fprint(&lines, sum(raw), " ", filepath.ToSlash(file))
+		if runs(file) { // only then, so that the plugins that are published keep their digest
+			fmt.Fprint(&lines, " runs")
+		}
+		fmt.Fprintln(&lines)
 	}
 	return sum([]byte(lines.String())), nil
+}
+
+// runs says whether the file is one to start, which the archive keeps.
+func runs(file string) bool {
+	info, err := os.Stat(file)
+	return err == nil && info.Mode()&0o111 != 0
 }
 
 // packages are the Go files of this repository that the module in build uses from outside
@@ -534,7 +544,7 @@ func pack(dir, module, script string) ([]byte, error) {
 			return nil, err
 		}
 		mode := int64(0o644)
-		if info.Mode()&0o111 != 0 {
+		if runs(file) {
 			mode = 0o755
 		}
 		if err := archive.WriteHeader(&tar.Header{Name: filepath.ToSlash(rel), Mode: mode, Size: int64(len(raw)), Format: tar.FormatPAX}); err != nil {
