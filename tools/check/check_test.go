@@ -72,6 +72,17 @@ func TestManifestRules(t *testing.T) {
 		{"int float default", `{"api":2,"name":"demo","version":"1.0.0","code":{"js":"main.js"},"settings":[{"key":"n","label":"N","kind":"integer","default":1.5}]}`, false},
 		{"list comma default", `{"api":2,"name":"demo","version":"1.0.0","code":{"js":"main.js"},"settings":[{"key":"l","label":"L","kind":"list","default":["a,b"]}]}`, false},
 
+		// Files that a setting asks for, lists with options
+		{"file wanted by a list with options", `{"api":2,"name":"demo","version":"1.0.0","code":{"wasm":"p.wasm"},"settings":[{"key":"l","label":"L","kind":"list","options":["a","b"],"default":["b"]}],"files":[{"name":"m","url":"https://a.example/m","sha256":"` + hex64 + `","size":1,"when":{"key":"l","values":["a","b"]}}]}`, true},
+		{"file wanted by a switch", `{"api":2,"name":"demo","version":"1.0.0","code":{"wasm":"p.wasm"},"settings":[{"key":"s","label":"S","kind":"bool"}],"files":[{"name":"m","url":"https://a.example/m","sha256":"` + hex64 + `","size":1,"when":{"key":"s","values":["true"]}}]}`, true},
+		{"file wanted by a value that is no option", `{"api":2,"name":"demo","version":"1.0.0","code":{"wasm":"p.wasm"},"settings":[{"key":"l","label":"L","kind":"list","options":["a","b"],"default":["b"]}],"files":[{"name":"m","url":"https://a.example/m","sha256":"` + hex64 + `","size":1,"when":{"key":"l","values":["c"]}}]}`, false},
+		{"file wanted by no value", `{"api":2,"name":"demo","version":"1.0.0","code":{"wasm":"p.wasm"},"settings":[{"key":"l","label":"L","kind":"list","options":["a","b"],"default":["b"]}],"files":[{"name":"m","url":"https://a.example/m","sha256":"` + hex64 + `","size":1,"when":{"key":"l","values":[]}}]}`, false},
+		{"file wanted by a text", `{"api":2,"name":"demo","version":"1.0.0","code":{"wasm":"p.wasm"},"settings":[{"key":"t","label":"T","kind":"text"}],"files":[{"name":"m","url":"https://a.example/m","sha256":"` + hex64 + `","size":1,"when":{"key":"t","values":["a"]}}]}`, false},
+		{"file wanted by a setting that is not there", `{"api":2,"name":"demo","version":"1.0.0","code":{"wasm":"p.wasm"},"settings":[{"key":"l","label":"L","kind":"list","options":["a","b"],"default":["b"]}],"files":[{"name":"m","url":"https://a.example/m","sha256":"` + hex64 + `","size":1,"when":{"key":"x","values":["a"]}}]}`, false},
+		{"list default past its options", `{"api":2,"name":"demo","version":"1.0.0","code":{"wasm":"p.wasm"},"settings":[{"key":"l","label":"L","kind":"list","options":["a","b"],"default":["c"]}]}`, false},
+		{"list option with a comma", `{"api":2,"name":"demo","version":"1.0.0","code":{"wasm":"p.wasm"},"settings":[{"key":"l","label":"L","kind":"list","options":["a,b","b"],"default":["b"]}]}`, false},
+		{"options of a text", `{"api":2,"name":"demo","version":"1.0.0","code":{"wasm":"p.wasm"},"settings":[{"key":"l","label":"L","kind":"text","options":["a","b"]}]}`, false},
+
 		// Actions & UI
 		{"action help reserved", `{"api":2,"name":"demo","version":"1.0.0","code":{"js":"main.js"},"actions":[{"name":"help","about":"h"}]}`, false},
 		{"place arg needs changes", `{"api":2,"name":"demo","version":"1.0.0","code":{"js":"main.js"},"actions":[{"name":"c","about":"a","args":[{"name":"p","kind":"place"}]}]}`, false},
@@ -169,6 +180,7 @@ func TestCheckDirNamesTheFault(t *testing.T) {
 		{"file of a hook that is not there", "plugin.json", `{"api":2,"name":"demo","version":"1.0.0","hooks":[{"event":"SessionStart","command":"\"${plugin}\"/bin/none"}]}`, "plugin.json: hooks[0].command: the plugin has no file bin/none"},
 		{"script without agenticc", "plugin.json", `{"api":2,"name":"demo","version":"1.0.0","code":{"js":"main.js"}}`, `plugin.json: agenticc: write "0.9.7" or later: an older agenticc runs a plugin with a script wrongly`},
 		{"connection of an old agenticc", "plugin.json", `{"api":2,"agenticc":"0.8.12","name":"demo","version":"1.0.0","connections":[{"id":"a","title":"A","command":"a"}]}`, "a plugin with connections wrongly"},
+		{"list with options in an old agenticc", "plugin.json", `{"api":2,"agenticc":"0.9.7","name":"demo","version":"1.0.0","code":{"js":"main.js"},"settings":[{"key":"l","label":"L","kind":"list","options":["a"]}]}`, `write "0.9.9" or later: an older agenticc does not know options of a list (settings[0])`},
 		{"later agenticc", "plugin.json", `{"api":2,"agenticc":"0.10.0","name":"demo","version":"1.0.0","code":{"js":"main.js"}}`, ""},
 		{"skill without a header", "skills/write/SKILL.md", "Write.", "skills/write/SKILL.md: must begin with a header"},
 		{"agent of another name", "agents/helper.md", strings.Replace(agent, "helper", "other", 1), "must be the file's name"},

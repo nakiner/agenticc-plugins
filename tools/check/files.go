@@ -100,7 +100,9 @@ func checkDir(dir string) []string {
 		probs = append(probs, fmt.Sprintf("plugin.json: name: %q must be the folder's name, %q", m.Name, filepath.Base(full)))
 	}
 
-	if what := m.needsFormat(); what != "" && (!leastRE.MatchString(m.Agenticc) || newer(formatVersion, m.Agenticc)) {
+	if what := m.needsWanted(); what != "" && (!leastRE.MatchString(m.Agenticc) || newer(wantedVersion, m.Agenticc)) {
+		probs = append(probs, fmt.Sprintf("plugin.json: agenticc: write %q or later: an older agenticc does not know %s", wantedVersion, what))
+	} else if what := m.needsFormat(); what != "" && (!leastRE.MatchString(m.Agenticc) || newer(formatVersion, m.Agenticc)) {
 		probs = append(probs, fmt.Sprintf("plugin.json: agenticc: write %q or later: an older agenticc runs a plugin with %s wrongly", formatVersion, what))
 	}
 	if m.Code.WASM != "" && validRelPath(m.Code.WASM) {
@@ -185,6 +187,27 @@ func checkDir(dir string) []string {
 
 // formatVersion is the least agenticc that knows the format these documents describe.
 const formatVersion = "0.9.7"
+
+// wantedVersion is the least agenticc that downloads only the files a setting asks for.
+const wantedVersion = "0.9.9"
+
+// needsWanted names what came with wantedVersion, or "".
+func (m manifest) needsWanted() string {
+	for i, f := range m.Files {
+		if f.When != nil {
+			return fmt.Sprintf("files[%d].when", i)
+		}
+	}
+	for i, s := range m.Settings {
+		if s.Kind == "list" && len(s.Options) > 0 {
+			return fmt.Sprintf("options of a list (settings[%d])", i)
+		}
+	}
+	if len(m.Files) > 16 {
+		return "more than 16 files"
+	}
+	return ""
+}
 
 // needsFormat names what an older agenticc takes too and then runs wrongly, or ""
 // (docs/manifest.md, "When to write agenticc").

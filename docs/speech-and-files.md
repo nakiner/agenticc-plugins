@@ -84,7 +84,7 @@ With a script beside the module, the script gets every `command`. A plugin that 
 
 ## Large files (`files`)
 
-Up to **16** large files (such as ML models) that agenticc downloads when the user asks for it: in the plugin's settings, or with `agenticc plugin files <name> --download`. Requires `code.wasm`.
+Up to **64** large files (such as ML models; 16 before agenticc 0.9.9) that agenticc downloads when the user asks for it: in the plugin's settings, or with `agenticc plugin files <name> --download`. Requires `code.wasm`.
 
 | Field | Type | Required | Rules |
 | --- | --- | --- | --- |
@@ -92,11 +92,17 @@ Up to **16** large files (such as ML models) that agenticc downloads when the us
 | `url` | string | yes | `https://` URL, up to 2,048 bytes, no credentials. |
 | `size` | integer | yes | Exact byte length, `1` byte to **4 GiB**. |
 | `sha256` | string | yes | 64 lower-case hex digits. |
+| `when` | object | no | `{"key": "<setting>", "values": ["..."]}`, from agenticc 0.9.9 on. The file is wanted only while that setting of kind `bool` (`"true"`, `"false"`) or `choice` has one of `values`, or that `list` contains one. Without it the file is always wanted. |
 
 ### Download and access
 
+- Only wanted files are downloaded and counted in the size that is shown. So a person gets the model of a language by ticking the language:
+  ```json
+  "settings": [{"key": "languages", "label": "Languages", "kind": "list", "options": ["English", "German"], "default": ["English"]}],
+  "files": [{"name": "de.bin", "url": "https://example.org/de.bin", "size": 1, "sha256": "…", "when": {"key": "languages", "values": ["German"]}}]
+  ```
 - Files are shown to the user (name, size, URL) before enabling.
 - The download shows its progress, can be stopped and goes on after a cut. An address in a private network is refused, unless it is on the host of an index the person added.
 - Any file whose size or SHA-256 does not match is discarded.
-- Inside the WASM module, files are mounted read-only at `/files/<name>`, for events and for tool calls. While one is not downloaded, the module is not started, and the error says how to get it. Listing `/files` returns an empty directory, so open each file by its declared name.
+- Inside the WASM module, files are mounted read-only at `/files/<name>`, for events and for tool calls. While one without `when` is not downloaded, the module is not started, and the error says how to get it. One with `when` may be missing while the module runs: look for it, and say in the error what to download. Listing `/files` returns an empty directory, so open each file by its declared name.
 - Files stay when the plugin is disabled and are deleted when the plugin is removed.
