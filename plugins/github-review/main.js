@@ -2,7 +2,7 @@
 // "branch". What GitHub answers is other people's text: it goes into threads and lists,
 // never to the agent. The store has one small entry for a folder: which pull request was read.
 const api = "https://api.github.com/repos/";
-const maxPages = 10, maxThreads = 500, maxNotes = 100; // the newest are shown
+const maxComments = 1000, maxPages = 50, maxThreads = 500, maxNotes = 100; // the newest are shown
 const maxNote = 21000, maxAll = 1300000;               // characters of up to 3 bytes: agenticc takes 64 KiB and 4 MiB
 const pages = {};         // the comments of a reading that is under way, by its id
 // The chats read since the script was loaded, the last one last, with how many threads on lines
@@ -69,7 +69,7 @@ on("store.value", e => {
 });
 
 const find = (e, ask, repo) => request(e, repo + "/pulls?state=open&per_page=100&head=" + encodeURIComponent(headOf(e)), {...ask, repo, step: "pulls"});
-const read = (e, ask) => request(e, `${ask.repo}/pulls/${ask.number}/comments?sort=created&direction=desc&per_page=100&page=${ask.page}`, {...ask, step: "comments"});
+const read = (e, ask) => request(e, `${ask.repo}/pulls/${ask.number}/comments?sort=created&direction=desc&per_page=${ask.per}&page=${ask.page}`, {...ask, asked: (ask.asked || 0) + 1, step: "comments"});
 
 // Whether an answer is what was asked for: another one must not pass for "no pull request", and
 // agenticc refuses a thread with a number where a text belongs. GitHub sends null for what is not there.
@@ -84,6 +84,8 @@ const readable = {
 
 on("http.done", e => {
   const ask = e.with;
+  // Each comment brings its piece of the diff. A page too large for agenticc is read in five parts.
+  if (ask.step === "comments" && ask.per > 4 && /larger than/.test(e.error || "")) return read(e, {...ask, per: ask.per / 5, page: (ask.page - 1) * 5 + 1});
   if (e.error || e.status >= 500) looked.delete(chatOf(e));
   if (ask.step === "sent" && (e.error || e.status >= 500)) return stop(ask, "GitHub did not say whether it has your answer; read the comments again before you send it once more");
   const sentence = wrong(e, ask.repo);
@@ -119,7 +121,7 @@ const steps = {
     const pull = all.find(p => p.number === (ask.number || ask.kept)) || !ask.number && all.length === 1 && all[0];
     if (pull) {
       pages[ask.id] = [];
-      return read(e, {...ask, number: pull.number, base: pull.base.ref, page: 1});
+      return read(e, {...ask, number: pull.number, base: pull.base.ref, per: 100, page: 1});
     }
     if (all.length) return stop(ask, `the branch has other open pull requests: ${all.map(p => p.number + " into " + p.base.ref).join(", ")}; name the one to read: /github-review refresh ${all[0].number}`);
     // A fork's pull request stands in the repository the fork was made from.
@@ -136,7 +138,7 @@ const steps = {
     list.push(...found.map(c => ({root: c.in_reply_to_id || c.id, place: placeOf(c), path: c.path,
       note: {author: c.user?.login || "ghost", text: cut(c.body || ""), at: c.created_at}})));
     const more = /rel="next"/.test(e.headers.link || "");
-    if (more && ask.page < maxPages) return read(e, {...ask, page: ask.page + 1});
+    if (more && ask.page * ask.per < maxComments && ask.asked < maxPages) return read(e, {...ask, page: ask.page + 1});
     delete pages[ask.id];
     show(e, ask, list.reverse(), more);
   },
@@ -194,5 +196,7 @@ const written = ({id, place, notes}) => [id + (place ? "  " + place.file + ":" +
 // A thread's id is the path of its first comment, so an answer needs nothing else.
 function answer(id, text, e) {
   if (!/^[\w.-]+\/[\w.-]+\/pulls\/\d+\/comments\/\d+$/.test(id)) return emit({do: "done", error: `there is no comment ${id}; /github-review refresh lists them with their ids in a terminal`});
-  request(e, id + "/replies", {step: "sent", repo: id}, {method: "POST", body: JSON.stringify({body: text})});
+  // Before 0.9.9 agenticc puts the token in wherever a body says ${secret.token}, and the text may quote
+  // somebody who wrote that. Escaped, it is the same text to GitHub and no secret's name to agenticc.
+  request(e, id + "/replies", {step: "sent", repo: id}, {method: "POST", body: JSON.stringify({body: text}).replaceAll("${", "\\u0024{")});
 }
