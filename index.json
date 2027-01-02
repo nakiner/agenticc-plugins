@@ -1,5 +1,5 @@
 {
-  "signature": "YBpq1Cq6iYYLJeXkFLSuvlBJm8WDL9+Zi/z3+yyn4XC+udVgWACHXv7hwKPvvN5YGSCgR6gKRtYcDshdfHaADA==",
+  "signature": "poKq8iHiU4PrFkl1q5SaA9YV0ydF8fq+WB+38ndeLlV4TuEzMp3ht9DhcUSrL8R3VABJuoe4iqCMVYWBthxkAA==",
   "plugins": [
     {
       "name": "agy",
@@ -189,15 +189,28 @@
         "url": "https://raw.githubusercontent.com/nakiner/agenticc-plugins/e3f7f051c63de40360299c990d8ec93d5d4f9d8e/plugins/claude/icon.png",
         "sha256": "fa33a1c1d8d67116774e6a37f9540ee1e87d001a725c74f72d5fdf5736dcc9e3"
       },
-      "version": "1.0.0",
+      "version": "1.0.1",
       "api": 2,
       "agenticc": "0.9.7",
-      "source": "https://github.com/nakiner/agenticc-plugins/releases/download/claude-v1.0.0/claude-v1.0.0.tar.gz",
-      "sha256": "4a95e9608b191852a06456315198e353a3af2221aa3483863da9a0f80fd27fbc",
-      "size": 12342,
-      "date": "2026-12-31",
-      "changes": "First version in the store.",
-      "content": "eb0577af2844b016a3c6807b1f5454a84bb74e4edeb544ee55c1f9020ebb662e"
+      "source": "https://github.com/nakiner/agenticc-plugins/releases/download/claude-v1.0.1/claude-v1.0.1.tar.gz",
+      "sha256": "16a8797dcc4f3f3a465acfd4996e7bad5265672a00e6d7921397b0c65dedc6ef",
+      "size": 12535,
+      "date": "2027-01-02",
+      "changes": "A chat that goes on after a compaction or a restart in the middle of a turn is read from the prompt cache as a whole.",
+      "content": "c4234169df46d65f1ed478e89edecb07758b472c5546d01c9db1a2317b5e9e8f",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "api": 2,
+          "agenticc": "0.9.7",
+          "source": "https://github.com/nakiner/agenticc-plugins/releases/download/claude-v1.0.0/claude-v1.0.0.tar.gz",
+          "sha256": "4a95e9608b191852a06456315198e353a3af2221aa3483863da9a0f80fd27fbc",
+          "size": 12342,
+          "date": "2026-12-31",
+          "changes": "First version in the store.",
+          "content": "eb0577af2844b016a3c6807b1f5454a84bb74e4edeb544ee55c1f9020ebb662e"
+        }
+      ]
     },
     {
       "name": "cua-driver",
@@ -695,15 +708,28 @@
         "url": "https://raw.githubusercontent.com/nakiner/agenticc-plugins/e3f7f051c63de40360299c990d8ec93d5d4f9d8e/plugins/openai/icon.png",
         "sha256": "31250a703ac3f8b6c89c7e5524fd31a192288c58b2faee9024f6b6d447f7d4cc"
       },
-      "version": "1.0.0",
+      "version": "1.0.1",
       "api": 2,
       "agenticc": "0.9.7",
-      "source": "https://github.com/nakiner/agenticc-plugins/releases/download/openai-v1.0.0/openai-v1.0.0.tar.gz",
-      "sha256": "8d78b080bd0354242867c7908476acbd25bac65874bfa4cca5af1a2d55af7aaa",
-      "size": 1774,
-      "date": "2026-12-31",
-      "changes": "First version in the store. Not tried with the live service yet.",
-      "content": "496aeae1611718583a7971ef69a2222770884417e29f3b720069bf4ce41c4a6c"
+      "source": "https://github.com/nakiner/agenticc-plugins/releases/download/openai-v1.0.1/openai-v1.0.1.tar.gz",
+      "sha256": "15e6049fa0b9bcdca767e71ea150f2e0f387dbe8ac00df91acca254cdfa65d59",
+      "size": 1791,
+      "date": "2027-01-02",
+      "changes": "The README says what the Daybreak Blue switch does where the account does not have it.",
+      "content": "b64736ae3d6faf57d0028a0599dc970d5b0722d3c9f1db4643315472d13df241",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "api": 2,
+          "agenticc": "0.9.7",
+          "source": "https://github.com/nakiner/agenticc-plugins/releases/download/openai-v1.0.0/openai-v1.0.0.tar.gz",
+          "sha256": "8d78b080bd0354242867c7908476acbd25bac65874bfa4cca5af1a2d55af7aaa",
+          "size": 1774,
+          "date": "2026-12-31",
+          "changes": "First version in the store. Not tried with the live service yet.",
+          "content": "496aeae1611718583a7971ef69a2222770884417e29f3b720069bf4ce41c4a6c"
+        }
+      ]
     },
     {
       "name": "weather",
