@@ -424,7 +424,7 @@ function complete() {
 }
 
 const rejected = (tool, args) => fail("call", `tool call ${tool}: its input is not a JSON object`,
-  {tool, arguments: args.length > 400 ? args.slice(0, 400) + "…" : args, shown: "partial"});
+  {tool, arguments: args.length > 400 ? args.slice(0, 400).replace(/[\uD800-\uDBFF]$/, "") + "…" : args, shown: "partial"});
 const late = () => fail("call", "a tool call arrived with input that is not a JSON object", {shown: "partial"});
 on("late", late);
 
