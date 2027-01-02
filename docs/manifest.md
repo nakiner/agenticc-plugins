@@ -40,7 +40,7 @@ A plugin must have `code` or at least one part (`tools`, `settings`, `actions`, 
 
 | Field | Type | Required | Limits and default |
 | --- | --- | --- | --- |
-| `api` | integer | yes | Must be `2`. Older versions are refused; newer ones ask the user to update agenticc. |
+| `api` | integer | yes | `2`. Older versions are refused; newer ones ask the user to update agenticc. It gets a new number only when something that exists would mean something else, and from agenticc 1.0.0 on agenticc goes on running plugins of every `api` since 2. What is only new comes with a version of `agenticc`, the next field. |
 | `agenticc` | string | no | The least version of agenticc that runs the plugin, three numbers: `"0.9.7"`. It is read before the other fields, so an older agenticc asks for an update instead of complaining about a field. See below. |
 | `name` | string | yes | Part name (`a-z`, `0-9`, `-`, 1–64 chars), not `agenticc`. Must match the folder name. With `connections` or `programs` it begins with a letter and is not `custom`. |
 | `version` | string | yes | Free text, 1–64 characters, one line. (Publishing in this repository requires `X.Y.Z` or `X.Y.Z-prerelease`; see [publishing.md](publishing.md).) |

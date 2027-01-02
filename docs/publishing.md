@@ -101,7 +101,7 @@ Delete `plugins/<name>/` and give the name a sentence in `retired.json`, at the 
 
 ### What the signature protects
 
-It covers the list, and with it the SHA-256 of every archive, icon and picture. Without a valid one agenticc refuses the whole list of the built-in store; installed plugins go on working, and other sources are read. So someone who can write to this repository, its releases or the way to them, and has not the key, cannot add a plugin, change an archive or have the daily update install one. It does not protect from:
+It covers the list, and with it the SHA-256 of every archive, icon and picture. Without a valid one agenticc refuses the whole list of the built-in store; installed plugins go on working, and other sources are read. So someone who can write to this repository, its releases or the way to them, and has not the key, cannot add a plugin, change an archive or have an update by itself install one. It does not protect from:
 
 - **an old list shown again**, which is signed as well. It can hide an update for as long as it is shown. It cannot bring an installed plugin back, for an update by itself only goes up;
 - **a taken-over account that can also approve the publishing**: what is published that way is signed;
@@ -121,7 +121,7 @@ You need the other fields only for a list of your own that you write by hand:
 | `title`, `description` (`about`, up to 2,000 bytes), `author`, `category`, `needs`, `homepage`, `changes`, `date` | Shown in the store. Without a `homepage`, `tools/publish` names the plugin's folder at GitHub. |
 | `icon`, `screenshots` | `{"url", "sha256"}`, and up to 4 of them. |
 | `parts` | Ids and names of the parts, by which the store marks where the plugin works (window, terminal, model). `connections` has the whole objects of `plugin.json`, `programs` their `id`, `title`, `command`, `find` and `platforms`, but none with `when`, which is only another way to run one that is listed: by these agenticc offers the plugin to a person whose profile names the connection, or who has its program or login file. |
-| `versions` | Earlier versions, newest first. Each has `version`, `api`, `agenticc`, `platforms`, `source`, `sha256`, `size`, `date`, `changes` and `content`, with the meaning they have here; `permissions` is not among them. With `versions`, the entry and each of them must have a `version`, and none twice. |
+| `versions` | Earlier versions, newest first. An agenticc (from 0.9.9) for which the latest is too new offers and installs the first of these that it runs, so raise `agenticc` in `plugin.json` only when you need it. Each has `version`, `api`, `agenticc`, `platforms`, `source`, `sha256`, `size`, `date`, `changes` and `content`, with the meaning they have here; `permissions` is not among them. With `versions`, the entry and each of them must have a `version`, and none twice. |
 | `content` | For `tools/publish` alone: the digest it finds a change without a new version by. |
 
 ## Hosting your own plugin repository
