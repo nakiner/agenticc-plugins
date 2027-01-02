@@ -46,7 +46,7 @@ for (const s of manifest.settings ?? []) {
 // What each action has beside do, and each element of a panel beside kind (docs/events-and-actions.md, docs/panels.md).
 const actions = {
   "panel": "id title elements", "composer.insert": "text", "notify": "text level", "progress": "text share",
-  "http": "method url headers body body_base64 with", "login": "with", "store.get": "keys prefix with", "store.set": "values",
+  "http": "method url headers body body_base64 body_secrets with", "login": "with", "store.get": "keys prefix with", "store.set": "values",
   "changes.threads": "view base threads count", "chat.send": "text", "done": "text data error",
 };
 const elements = {
@@ -61,7 +61,7 @@ const needs = {"notify": "notify", "chat.send": "chat.send", "store.get": "kv", 
 
 // The fields that hold a text, and those that hold a list of texts, or of rows of them.
 const texts = new Set("id title text level method url body body_base64 prefix view base error label placeholder alt icon style detail author at file side state".split(" "));
-const lists = new Set("columns rows options keys lines before after".split(" "));
+const lists = new Set("columns rows options keys lines before after body_secrets".split(" "));
 const noText = value => value != null && typeof value !== "string"; // agenticc takes null for an empty one
 
 function only(object, own, name, at = "") {
@@ -117,8 +117,13 @@ function check({do: name, ...rest}) {
     if ("body" in rest && "body_base64" in rest) throw new Error("body_base64: is in place of body; give one of them");
     const secrets = text => [...String(text ?? "").matchAll(/\$\{secret\.([^}]*)\}/g)].map(use => use[1]);
     if (secrets(rest.url).length) throw new Error("url: a secret goes into a header or the body, never into the address");
-    if (secrets(rest.body).includes("login")) throw new Error("body: the login goes into a header, never into the body");
-    const used = [rest.body, ...Object.values(rest.headers ?? {})].flatMap(secrets);
+    const own = rest.body_secrets ?? []; // any other ${secret.…} in the body is text
+    if (own.includes("login")) throw new Error("body_secrets: the login goes into a header, never into the body");
+    for (const key of own) {
+      const n = secrets(rest.body).filter(one => one === key).length;
+      if (n !== 1) throw new Error(`body_secrets: \${secret.${key}} has to stand once in the body, and stands there ${n} times`);
+    }
+    const used = [...own, ...Object.values(rest.headers ?? {}).flatMap(secrets)];
     if (!URL.canParse(rest.url) || !new URL(rest.url).hostname) throw new Error("url: is not an address with a host");
     const {hostname, protocol} = new URL(rest.url), host = hostname.replace(/^\[|\]$/g, "");
     const named = granted.some(p => p.toLowerCase() === "net:" + host);

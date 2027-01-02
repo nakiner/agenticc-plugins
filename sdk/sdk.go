@@ -262,13 +262,16 @@ type Action struct {
 	Level    string    `json:"level,omitempty"`    // notify: info or error
 	Share    *float64  `json:"share,omitempty"`    // progress: from 0 to 1, such as new(0.4)
 
-	Method   string            `json:"method,omitempty"` // http, and so are the next four
+	Method   string            `json:"method,omitempty"` // http, and so are the next five
 	URL      string            `json:"url,omitempty"`
 	Headers  map[string]string `json:"headers,omitempty"`
 	Body     string            `json:"body,omitempty"`
 	BodyData []byte            `json:"body_base64,omitempty"` // in place of Body, never beside it
-	With     any               `json:"with,omitempty"`        // http, login: comes back with the answer
-	Values   map[string]any    `json:"values,omitempty"`      // store.set: nil deletes a key
+	// BodySecrets are the secrets to put into Body, where ${secret.<key>} then stands exactly once.
+	// Without a name here it is text like any other (agenticc 0.9.9).
+	BodySecrets []string       `json:"body_secrets,omitempty"`
+	With        any            `json:"with,omitempty"`   // http, login: comes back with the answer
+	Values      map[string]any `json:"values,omitempty"` // store.set: nil deletes a key
 
 	View    string   `json:"view,omitempty"` // changes.threads, and so are the next three
 	Base    string   `json:"base,omitempty"` // for the view branch only

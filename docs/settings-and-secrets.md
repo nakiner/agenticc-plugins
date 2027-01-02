@@ -79,10 +79,11 @@ The secret value is never passed as a command-line argument and **plugin code ne
 
 Write `${secret.<key>}` as a placeholder:
 
-- **In an `http` action:** inside `headers` or `body` (never in `url`, and not in `body_base64`). agenticc substitutes the value only when the request uses `https://` to a host explicitly declared with `net:<host>` in `permissions`. Any other destination refuses the action.
+- **In an `http` action:** inside `headers`, or inside `body` with the key in `body_secrets` (never in `url`, and not in `body_base64`). agenticc substitutes the value only when the request uses `https://` to a host explicitly declared with `net:<host>` in `permissions`. Any other destination refuses the action.
   ```json
   {"do": "http", "method": "POST", "url": "https://api.example.org/notes", "headers": {"Authorization": "Bearer ${secret.token}"}, "body": "{\"title\":\"Hi\"}", "with": {"step": "create"}}
   ```
+- **In a body:** from agenticc 0.9.9 on, `"body_secrets": ["token"]` in the action says that `${secret.token}` is to be filled in, and it has to stand in `body` exactly once. Without that it is text like any other, for what you send there may quote somebody else. An older agenticc does not know the field and fills in every `${secret.<key>}` of a body: if the plugin is for that too, put other people's text there only with `${` escaped, as [github-review](../plugins/github-review/main.js) does.
 - **In a remote `mcp` server:** inside `mcp[].headers`. agenticc sends it only to that server.
 - **For a connection that is an address:** name the key in its [`secret`](connections.md#an-address), without `${…}`.
 - **Never in programs:** `${secret.<key>}` is refused in `mcp[].command`/`args`/`env`, `connections`, `programs` and `hooks`.
