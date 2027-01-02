@@ -6,7 +6,7 @@ loop, prompts and tools and asks for your approval as always; Muse only answers 
 **Before.** Install Muse Code, run `muse` once in a terminal and sign in.
 
 **Switch it on.** Install the plugin (Settings, Plugins, or `agenticc plugin install muse`) and switch it on. You are asked
-about the program and its folders `~/.config/muse` and `~/.local/share/muse`. Then choose `muse:sdk` in the settings or with
+about the program, its folders `~/.config/muse` and `~/.local/share/muse`, and on a Mac the keychain, where Muse keeps its sign-in. Then choose `muse:sdk` in the settings or with
 `/connections muse:sdk`. No restart is needed.
 
 **How Muse runs** is a setting of the plugin. "A Muse for each message" is the default: you choose the model, for example

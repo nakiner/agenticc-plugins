@@ -133,7 +133,7 @@ One that needs a file for its agent and its servers, and shows in a log that it 
 
 | Field | Meaning and limits |
 | --- | --- |
-| `home` | The program runs with the person's home folder and sign-in and reads and writes its `folders`, one to four. `keychain_without`: the macOS keychain is open while this file in one of them is missing or empty. |
+| `home` | The program runs with the person's home folder and sign-in and reads and writes its `folders`, one to four. `keychain_without`: the macOS keychain is open while this file in one of them is missing or empty. `keychain`: `true` if the program keeps its sign-in in the macOS keychain and only a note of it in a file: the keychain is then always open to it (from agenticc 0.9.9). Give one of the two. |
 | `sign_in` | `hint` says what to do, and is required with `home`. `link_after` stands before a link the program prints. In its log: `log_missing` means no sign-in, `log_done` signed in after all, lines with `log_show` (small letters) are shown. |
 | `files` | Up to 16 texts of at most 32 KiB, written before each start into a folder the program can read and not write. What is not listed is removed from it. |
 | `host_tools` | The program has no tools of its own: its model gets agenticc's over MCP. See [below](#how-the-program-gets-agenticcs-tools). `prefix`, required, is what the program puts before their names. `conversation_key` is the `_meta` entry of `tools/call` that names the session; required if one of `files` has `${relay}`. Optional: `list_meta` (the `_meta` of each tool, up to 4 KiB), `call_seconds` (10 to 3,600, how long the program waits for a call; 170), `extra_args` (up to 16 arguments the program adds by itself). |
@@ -241,7 +241,7 @@ With `host_tools` a program also has these fields of [one that speaks ACP](#a-pr
 | --- | --- |
 | `host_tools` | `prefix`, required, `call_seconds`, `list_meta` and `extra_args`. No `conversation_key`, for each process has a server of its own. `result_bytes` stands beside it, not in it. |
 | `files` | A file with `${system}` in its text, where agenticc's instructions go and what was said before, is written once for each chat into the folder `${chat}`, and deleted with it. The others are in `${files}`, for all chats. The program can only read both. One with `${system}` is required, unless an argument has `${system:json}`. |
-| `home` | `folders`, up to four, required, and `keychain_without`. `journal` is the program's own record of a conversation, a JSON object a line, in the first folder, which `program.added` reads: `${session}` is a folder of its own in it. No `env`, `transcripts` or `leftovers`. |
+| `home` | `folders`, up to four, required, `keychain_without` and `keychain`. `journal` is the program's own record of a conversation, a JSON object a line, in the first folder, which `program.added` reads: `${session}` is a folder of its own in it. No `env`, `transcripts` or `leftovers`. |
 | `sign_in`, `check`, `history` | `sign_in.hint` is required. A turn that fails while the log says `log_missing` fails with `hint`. `check` and `log_missing` need `${log}` in arguments that are always there. `history` deletes a conversation when its chat ends. |
 
 Values for `when` and `${…}` are then `model`, `effort`, `tools`, `session`, `name`, `log`, `files` and `chat`, and in arguments also `${relay}` and `${relay_arg}`, each as `${…:json}` too.

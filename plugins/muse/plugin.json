@@ -1,8 +1,8 @@
 {
   "api": 2,
-  "agenticc": "0.9.7",
+  "agenticc": "0.9.9",
   "name": "muse",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "title": "Muse Code",
   "about": "The models of the Muse Code you have installed, with your own sign-in.",
   "code": {"js": "main.js"},
@@ -26,7 +26,7 @@
       "pass_env": ["MUSE_REGION"],
       "install": "Install Muse Code, run muse once in a terminal and sign in.",
       "version_args": ["--version"],
-      "home": {"folders": [".config/muse", ".local/share/muse"]},
+      "home": {"folders": [".config/muse", ".local/share/muse"], "keychain": true},
       "sign_in": {"hint": "sign in with `muse` in a terminal"},
       "host_tools": {"prefix": "mcp__ag__"}
     }

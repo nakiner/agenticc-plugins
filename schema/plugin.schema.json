@@ -300,7 +300,8 @@
           "description": "The program runs with the person's own home folder and sign-in, and reads and writes these folders of its own.",
           "properties": {
             "folders": { "type": "array", "minItems": 1, "maxItems": 4, "items": { "$ref": "#/$defs/ownFolder" } },
-            "keychain_without": { "$ref": "#/$defs/below", "description": "The macOS keychain is open while this file in one of the folders is missing or empty." }
+            "keychain_without": { "$ref": "#/$defs/below", "description": "The macOS keychain is open while this file in one of the folders is missing or empty." },
+            "keychain": { "type": "boolean", "description": "The macOS keychain is open: the program keeps its sign-in there. Not together with keychain_without. From agenticc 0.9.9." }
           }
         },
         "sign_in": { "$ref": "#/$defs/signIn" },
@@ -516,7 +517,7 @@
                 "home": {
                   "if": { "minProperties": 1 },
                   "then": { "required": ["folders"] },
-                  "properties": { "keychain_without": { "const": "" }, "journal": { "const": "" }, "folders": { "maxItems": 1 } }
+                  "properties": { "keychain_without": { "const": "" }, "keychain": { "const": false }, "journal": { "const": "" }, "folders": { "maxItems": 1 } }
                 },
                 "args": {
                   "items": { "properties": { "when": { "$ref": "#/$defs/openWhen" }, "args": { "items": { "$ref": "#/$defs/programValue" } } } }
@@ -657,6 +658,7 @@
               "anyOf": [{ "const": "" }, { "$ref": "#/$defs/below" }],
               "description": "With host_tools: the macOS keychain is open while this file in one of the folders is missing or empty."
             },
+            "keychain": { "type": "boolean", "description": "With host_tools: the macOS keychain is open. Not together with keychain_without. From agenticc 0.9.9." },
             "journal": {
               "anyOf": [{ "const": "" }, { "allOf": [{ "$ref": "#/$defs/below" }, { "pattern": "(?:^|/)\\$\\{session\\}(?:/|$)" }] }],
               "description": "With host_tools: the program's own record of a conversation in the first folder, a JSON object a line, which program.added reads."

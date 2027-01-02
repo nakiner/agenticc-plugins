@@ -53,6 +53,7 @@ type AgentSpec struct {
 type agentHome struct {
 	Folders         []string `json:"folders"`
 	KeychainWithout string   `json:"keychain_without"`
+	Keychain        bool     `json:"keychain"`
 }
 
 type signIn struct {
@@ -202,6 +203,7 @@ type programHome struct {
 	Leftovers   string   `json:"leftovers"`
 	// With Tools.
 	KeychainWithout string `json:"keychain_without"`
+	Keychain        bool   `json:"keychain"`
 	Journal         string `json:"journal"`
 }
 
@@ -350,7 +352,7 @@ func (m *manifest) inherit(raw []byte) error {
 			p.Env = append(p.Env, programEnv{Name: name, Value: c.Env[name]})
 		}
 		if c.Home != nil {
-			p.Home = programHome{Folders: c.Home.Folders, KeychainWithout: c.Home.KeychainWithout}
+			p.Home = programHome{Folders: c.Home.Folders, KeychainWithout: c.Home.KeychainWithout, Keychain: c.Home.Keychain}
 		}
 		p.Tools.ResultBytes, p.Tools.ConversationKey = 0, "" // no such program has them there
 		if err := json.Unmarshal(written.Programs[i], &p); err != nil {
@@ -556,6 +558,9 @@ const noLog = "reads a log, and no argument that is always there has ${log}: add
 func (c *checker) home(f string, h agentHome) {
 	c.folders(f+".home.folders", h.Folders, 4, programFolder)
 	if file := h.KeychainWithout; file != "" {
+		if h.Keychain {
+			c.fail(f+".home.keychain_without", "says when the keychain is open, and home.keychain that it always is: give one of them")
+		}
 		c.below(f+".home.keychain_without", file)
 		if !slices.ContainsFunc(h.Folders, func(folder string) bool { return file != folder && nested(file, folder) }) {
 			c.fail(f+".home.keychain_without", "%q is in none of the folders", file)
@@ -744,8 +749,8 @@ func (p installedProgram) inArgs() []string {
 func (p installedProgram) checkClosed(c *checker, f string) {
 	h := p.Home
 	if p.Tools == nil {
-		if len(p.Files) > 0 || p.SignIn != nil || p.Check != nil || p.History != nil || h.KeychainWithout+h.Journal != "" {
-			c.fail(f, "has files, sign_in, check, history, home.keychain_without or home.journal, which need host_tools")
+		if len(p.Files) > 0 || p.SignIn != nil || p.Check != nil || p.History != nil || h.KeychainWithout+h.Journal != "" || h.Keychain {
+			c.fail(f, "has files, sign_in, check, history, home.keychain, home.keychain_without or home.journal, which need host_tools")
 		}
 		if p.PerMessage {
 			c.fail(f+".per_message", "needs host_tools: the program reads one message and nothing after it, so it cannot be answered a call in its lines")
@@ -763,7 +768,7 @@ func (p installedProgram) checkClosed(c *checker, f string) {
 	}
 	given, any := strings.Join(always, "\n"), strings.Join(all, "\n")
 	hasLog := strings.Contains(given, "${log}")
-	spec := AgentSpec{Home: &agentHome{Folders: h.Folders, KeychainWithout: h.KeychainWithout}, SignIn: p.SignIn, Files: p.Files, Tools: p.Tools, Check: p.Check, History: p.History}
+	spec := AgentSpec{Home: &agentHome{Folders: h.Folders, KeychainWithout: h.KeychainWithout, Keychain: h.Keychain}, SignIn: p.SignIn, Files: p.Files, Tools: p.Tools, Check: p.Check, History: p.History}
 	if len(h.Folders) == 0 {
 		c.fail(f+".home.folders", "is missing: a program with host_tools reaches its sign-in nowhere else")
 	} else {
