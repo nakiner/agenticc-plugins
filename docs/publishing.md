@@ -48,7 +48,7 @@ The store also takes less of two fields of `plugin.json` than agenticc does: `ti
 
 ## Icon and screenshots
 
-- `icon.png`: **required**. PNG, **256×256**, at most **256 KiB**.
+- `icon.png`: **required**. PNG, **256×256**, at most **256 KiB**. The corners outside a rounded tile are transparent. A new icon needs no new version of the plugin.
 - `screenshots/*.png`: optional, at most **4** PNG files, at most **256 KiB** each.
 - Only shown by the store; never packed into the `.tar.gz` archive, so `plugin.json` may name nothing there.
 

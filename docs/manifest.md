@@ -48,6 +48,7 @@ A plugin must have `code` or at least one part (`tools`, `settings`, `actions`, 
 | `about` | string | no | Short summary, up to 500 characters, one line. |
 | `license` | string | no | Licence identifier or short text, up to 100 characters, one line. |
 | `homepage` | string | no | `https://` address, up to 2,048 bytes. |
+| `web_search` | string | no | Only for a web search plugin: the service it asks, `searxng` (or `brave`, `exa`, which are known by their host without it). From agenticc 0.9.9. See [tools-and-wasm.md](tools-and-wasm.md). |
 | `code` | object | no | Programs to run (see below). |
 | `permissions` | string[] | no | Up to 64 entries. Requires `code`. See [permissions.md](permissions.md). |
 | `tools` | object[] | no | Up to 64 tools for the model. Requires `code.wasm`. See [tools-and-wasm.md](tools-and-wasm.md). |
@@ -72,7 +73,7 @@ This documentation describes the format of agenticc **0.9.7**. An older version 
 - has a script, or a module that answers events,
 - has `speech`, `connections`, `programs`, `pass_env`, `platforms`, or `min`/`max` of a `number`.
 
-Write `"agenticc": "0.9.9"`, which is checked too, for `when` in `files`, `options` of a `list`, more than 16 `files`, or `body_secrets` of an `http` action, which the check does not see.
+Write `"agenticc": "0.9.9"`, which is checked too, for `when` in `files`, `options` of a `list`, more than 16 `files`, `web_search`, or `body_secrets` of an `http` action, which the check does not see.
 
 A module with tools alone, and plain skills, commands, agents, hooks and MCP servers without those fields need none.
 

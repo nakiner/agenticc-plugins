@@ -860,6 +860,10 @@
       "$ref": "#/$defs/httpsUrl",
       "description": "Project homepage URL (must start with https:// and have no user name)."
     },
+    "web_search": {
+      "enum": ["brave", "exa", "searxng"],
+      "description": "Only for a web search plugin, with the one tool 'search' and the one permission net:<host>: the service it asks. Brave and Exa are known by their host without it. From agenticc 0.9.9."
+    },
     "code": {
       "type": "object",
       "additionalProperties": false,

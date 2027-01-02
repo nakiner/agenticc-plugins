@@ -82,6 +82,7 @@ type manifest struct {
 	About       string   `json:"about"`
 	License     string   `json:"license"`
 	Homepage    string   `json:"homepage"`
+	WebSearch   string   `json:"web_search"`
 	Permissions []string `json:"permissions"`
 	Skills      []string `json:"skills"`
 	Commands    []string `json:"commands"`
@@ -457,6 +458,15 @@ func (m manifest) validate() []string {
 	}
 	if m.Homepage != "" {
 		c.https("homepage", m.Homepage, false)
+	}
+	if m.WebSearch != "" {
+		hosts := map[string]string{"brave": "api.search.brave.com", "exa": "api.exa.ai"}
+		c.oneOf("web_search", m.WebSearch, []string{"brave", "exa", "searxng"})
+		if len(m.Tools) != 1 || m.Tools[0].Name != "search" || len(m.Permissions) != 1 || !strings.HasPrefix(m.Permissions[0], "net:") {
+			c.fail("web_search", "needs exactly one tool, search, and exactly one permission, net:<host>")
+		} else if host := hosts[m.WebSearch]; host != "" && m.Permissions[0] != "net:"+host {
+			c.fail("web_search", "%s is at %s", m.WebSearch, host)
+		}
 	}
 
 	// Code requirements and top-level list limits as tables.
