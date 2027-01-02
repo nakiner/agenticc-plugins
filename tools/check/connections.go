@@ -7,7 +7,6 @@ import (
 	"io/fs"
 	"maps"
 	"path"
-	"path/filepath"
 	"reflect"
 	"regexp"
 	"slices"
@@ -261,6 +260,8 @@ func (m manifest) signsIn() bool {
 	return slices.ContainsFunc(m.Connections, func(c connection) bool { return c.URL != "" && c.Secret == loginSecret })
 }
 
+var drivePath = regexp.MustCompile(`^[A-Za-z]:[/\\]`)
+
 func (m manifest) checkGives(c *checker) {
 	if len(m.Connections)+len(m.Programs) > 0 && m.Name != "" {
 		if m.Name[0] <= '9' {
@@ -285,8 +286,11 @@ func (m manifest) checkGives(c *checker) {
 		if name := connectionName(m.Name, cn.ID); cn.Tools != nil && slices.Contains(providers, name) {
 			c.fail(f+".id", "%s:sdk would read as a provider of agenticc's own: choose another id, or leave out host_tools for a program that runs its own loop", name)
 		}
-		if !filepath.IsAbs(cn.Command) {
+		switch windows := drivePath.MatchString(cn.Command); {
+		case !windows && !strings.HasPrefix(cn.Command, "/"):
 			c.bareName(f+".command", cn.Command)
+		case len(cn.Platforms) == 0 || slices.ContainsFunc(cn.Platforms, func(p string) bool { return (p == "windows") != windows }):
+			c.fail(f+".command", "is a whole path, which is not one on every system: name in platforms those that have it, or write the name alone")
 		}
 		c.runs(f, program{command: cn.Command, env: cn.Env, passEnv: cn.PassEnv, install: cn.Install, envFilled: []string{"private"}}, cn.Find, cn.VersionArgs)
 		c.count(f+".args", len(cn.Args), 64)

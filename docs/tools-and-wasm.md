@@ -103,7 +103,7 @@ Optional side-effect fields allowed on **any** step (final or continuation):
 {"tool": "forecast", "args": {"place": "Berlin"}, "phase": {"http_response": {"status": 200, "body": "..."}}}
 ```
 
-The response `body` is truncated at **1 MiB**.
+The response `body` is truncated at **1 MiB**, and each byte sequence in it that is not UTF-8 becomes `U+FFFD` (from agenticc 0.9.9; before, such an answer failed the call).
 
 **After `need_llm`:** agenticc calls the helper model and runs the next step with:
 

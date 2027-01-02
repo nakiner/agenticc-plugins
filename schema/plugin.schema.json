@@ -267,7 +267,7 @@
             { "$ref": "#/$defs/connValue" },
             { "maxLength": 1000, "pattern": "^(?:/.*|[A-Za-z]:[/\\\\].*|[^/\\\\]*)$" }
           ],
-          "description": "The program's name, or a whole path."
+          "description": "The program's name, or a whole path with the platforms that have it."
         },
         "args": {
           "type": "array",
