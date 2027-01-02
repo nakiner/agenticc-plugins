@@ -496,6 +496,8 @@ interface ProgramStep {
   results?: ProgramResult[];
   notes?: string[];
   images?: ProgramImage[];
+  /** After program.steers: a message of the person beside results. Send it before them. */
+  words?: ProgramMessage[];
 }
 
 interface ProgramTurn {
@@ -588,6 +590,8 @@ declare const program: {
   /** Nothing may go on in this process. */
   broken(): void;
   trace(note: string): void;
+  /** The program takes a message while it waits for results, and the model reads it behind them: turn may bring words. agenticc 0.9.9 or later. */
+  steers?(): void;
 
   // Only with host_tools:
 
