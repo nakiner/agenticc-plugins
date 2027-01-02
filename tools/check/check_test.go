@@ -207,6 +207,14 @@ func TestCheckDirNamesTheFault(t *testing.T) {
 				t.Skip("needs node")
 			}
 			dir := filepath.Join(t.TempDir(), "demo")
+			if tc.want == "only in case" {
+				// A disk that does not tell case apart makes one folder of the two.
+				probe := t.TempDir()
+				mustWrite(t, filepath.Join(probe, "a"), "")
+				if _, err := os.Stat(filepath.Join(probe, "A")); err == nil {
+					t.Skip("the disk does not tell case apart")
+				}
+			}
 			for file, text := range map[string]string{
 				"plugin.json":           `{"api":2,"agenticc":"0.9.7","name":"demo","version":"1.0.0","code":{"js":"main.js"},"skills":["write"],"agents":["helper"]}`,
 				"store.json":            `{"category":"Examples","author":"A","changes":"First version."}`,
