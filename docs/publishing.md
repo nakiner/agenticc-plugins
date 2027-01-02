@@ -16,6 +16,8 @@ plugins/<name>/
 └── …                     main.js, skills/, commands/, agents/, bin/, hooks/, data/
 ```
 
+A module in another language has its source in `src/<module>/` too, and no `"build"`: the publisher has only Go. Its folder holds a `build.sh` that pins the toolchain and every dependency and makes the same bytes each time, and the module itself is committed in `plugins/<name>/` under another name than `plugin.wasm`. Who reviews a change runs `build.sh` and sees with `git status` that the module is the one of this source. Example: [src/tinyasr](../src/tinyasr/).
+
 For Go WebAssembly modules, put the Go package in `src/<module>/` and set `"build": "src/<module>"` in `store.json`. Do not commit a prebuilt `plugin.wasm`; the publisher builds it cleanly when packing a new version.
 
 ## `store.json`

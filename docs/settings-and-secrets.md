@@ -27,7 +27,7 @@ A plugin can declare up to **64** settings in `plugin.json` under `"settings"`. 
 | `about` | string | no | Help text, up to 500 characters, one line. |
 | `kind` | string | yes | One of `bool`, `choice`, `integer`, `number`, `text`, `list`, `secret`. |
 | `default` | varies | no | Value matching `kind`. Forbidden when `kind` is `secret`. Defaults when omitted: `false` (`bool`), first entry of `options` (`choice`), `0` brought into `min`..`max` (`integer`, `number`), `""` (`text`), `[]` (`list`). |
-| `options` | string[] | for `choice` | 1–100 unique non-empty one-line strings, each up to 100 characters. Allowed only when `kind` is `choice`. |
+| `options` | string[] | for `choice` | 1–100 unique non-empty one-line strings, each up to 100 characters. Only for `choice` and, from agenticc 0.9.9 on, for `list`: it is then drawn as checkboxes and holds only these, none of which may have a comma. `default` is some of them. |
 | `min`, `max` | number | no | For `integer` and `number`. Whole for an `integer`, at most 9007199254740991 above or below zero, and `max` not below `min`. An absent bound sets no limit. |
 | `unit` | string | no | Short unit label (for example `ms` or `%`), up to 20 characters, one line. |
 | `placeholder` | string | no | Input placeholder, up to 200 characters, one line. |

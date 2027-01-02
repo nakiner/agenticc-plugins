@@ -56,7 +56,7 @@ A plugin must have `code` or at least one part (`tools`, `settings`, `actions`, 
 | `ui` | object[] | no | Up to 16 buttons and panels. Requires `code`. See below. |
 | `speech` | object | no | `{}`: the module turns recordings into text. Requires `code.wasm` and `microphone` permission. See [speech-and-files.md](speech-and-files.md). |
 | `auth` | object | no | Browser OAuth/device login. Requires `code` and at least one `net:<host>` permission, or a connection that uses it. See [auth.md](auth.md). |
-| `files` | object[] | no | Up to 16 large files, downloaded when the person asks. Requires `code.wasm`. See [speech-and-files.md](speech-and-files.md). |
+| `files` | object[] | no | Up to 64 large files (16 before agenticc 0.9.9), downloaded when the person asks. Requires `code.wasm`. See [speech-and-files.md](speech-and-files.md). |
 | `mcp` | object[] | no | Up to 16 MCP servers. See [parts.md](parts.md). |
 | `skills` | string[] | no | Up to 200 part names (`skills/<name>/SKILL.md`). See [parts.md](parts.md). |
 | `commands` | string[] | no | Up to 200 part names (`commands/<name>.md`). See [parts.md](parts.md). |
@@ -71,6 +71,8 @@ This documentation describes the format of agenticc **0.9.7**. An older version 
 
 - has a script, or a module that answers events,
 - has `speech`, `connections`, `programs`, `pass_env`, `platforms`, or `min`/`max` of a `number`.
+
+Write `"agenticc": "0.9.9"`, which is checked too, for `when` in `files`, `options` of a `list`, or more than 16 `files`.
 
 A module with tools alone, and plain skills, commands, agents, hooks and MCP servers without those fields need none.
 

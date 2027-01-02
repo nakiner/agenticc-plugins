@@ -20,6 +20,7 @@ The list of this store is signed, and what comes from it is shown as **Verified*
 | [local-review](plugins/local-review/) | Comments on lines of the changes, sent to the agent as one review |
 | [github-review](plugins/github-review/) | The comments of a GitHub pull request at their lines, and your answers back |
 | [web-search-brave](plugins/web-search-brave/), [web-search-exa](plugins/web-search-exa/) | Web search with your own key |
+| [tinyasr](plugins/tinyasr/) | Dictation: speech becomes text on your computer, in more than 70 languages |
 | [cua-driver](plugins/cua-driver/) | Sees the screen and uses the mouse and keyboard |
 | [agy](plugins/agy/) | Antigravity as a connection, with the sign-in it has |
 | [claude](plugins/claude/) | Claude Code as a connection, with the sign-in it has |

@@ -1,3 +1,5 @@
 /dist/
 /plugins/*/plugin.wasm
 .DS_Store
+/src/tinyasr/target/
+/src/tinyasr/upstream/

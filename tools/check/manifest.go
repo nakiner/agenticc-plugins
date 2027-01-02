@@ -129,10 +129,11 @@ type manifest struct {
 		Check     string            `json:"check"`
 	} `json:"auth"`
 	Files []struct {
-		Name   string `json:"name"`
-		URL    string `json:"url"`
-		SHA256 string `json:"sha256"`
-		Size   int64  `json:"size"`
+		Name   string     `json:"name"`
+		URL    string     `json:"url"`
+		SHA256 string     `json:"sha256"`
+		Size   int64      `json:"size"`
+		When   *condition `json:"when"` // without it the file is always wanted
 	} `json:"files"`
 	MCP []struct {
 		Name      string            `json:"name"`
@@ -347,14 +348,17 @@ func (c *checker) platforms(field string, names []string) {
 
 func (c *checker) options(field, kind string, opts []string) {
 	c.count(field+".options", len(opts), 100)
-	if (kind == "choice") != (len(opts) > 0) {
-		c.fail(field+".options", "are for a choice, which needs at least one")
+	if kind != "list" && (kind == "choice") != (len(opts) > 0) {
+		c.fail(field+".options", "are for a choice, which needs at least one, and for a list")
 	}
 	seen := map[string]bool{}
 	for i, o := range opts {
 		at := fmt.Sprintf("%s.options[%d]", field, i)
 		c.text(at, o, true, 100)
 		c.once(at, o, seen)
+		if kind == "list" && strings.Contains(o, ",") {
+			c.fail(at, "must have no comma: an entry of a list has none")
+		}
 	}
 }
 
@@ -480,7 +484,7 @@ func (m manifest) validate() []string {
 	}{
 		{"permissions", len(m.Permissions), 64}, {"tools", len(m.Tools), 64},
 		{"settings", len(m.Settings), 64}, {"actions", len(m.Actions), 64},
-		{"ui", len(m.UI), 16}, {"files", len(m.Files), 16},
+		{"ui", len(m.UI), 16}, {"files", len(m.Files), 64},
 		{"mcp", len(m.MCP), 16}, {"connections", len(m.Connections), 16}, {"programs", len(m.Programs), 16},
 		{"hooks", len(m.Hooks), 64},
 	} {
@@ -582,6 +586,28 @@ func (m manifest) checkToolsAndFiles(c *checker) {
 		if fl.Size < 1 || fl.Size > maxFileSize {
 			c.fail(f+".size", "must be from 1 byte to 4 GiB")
 		}
+		if fl.When != nil {
+			m.checkFileWhen(c, f+".when", *fl.When)
+		}
+	}
+}
+
+func (m manifest) checkFileWhen(c *checker, f string, w condition) {
+	at := slices.IndexFunc(m.Settings, func(s setting) bool {
+		return s.Key == w.Key && slices.Contains([]string{"bool", "choice", "list"}, s.Kind)
+	})
+	if at < 0 || len(w.Values) == 0 {
+		c.fail(f, "must name a setting of kind bool, choice or list and its values")
+		return
+	}
+	options := m.Settings[at].Options
+	if m.Settings[at].Kind == "bool" {
+		options = []string{"true", "false"}
+	}
+	for _, v := range w.Values {
+		if len(options) > 0 && !slices.Contains(options, v) {
+			c.fail(f+".values", "%q is no value of the setting %s", v, w.Key)
+		}
 	}
 }
 
@@ -665,6 +691,11 @@ func checkSettingDefault(s setting) error {
 			return len(v) > 1000 || strings.ContainsRune(v, ',') || strings.ContainsFunc(v, reorders)
 		}) {
 			return errors.New("must have at most 100 entries of 1000 bytes, without commas, control characters and line breaks")
+		}
+		for _, v := range list {
+			if len(s.Options) > 0 && !slices.Contains(s.Options, v) {
+				return fmt.Errorf("%q is not one of %s", v, strings.Join(s.Options, ", "))
+			}
 		}
 	case "secret":
 		return errors.New("a secret has no default")

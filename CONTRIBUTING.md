@@ -132,4 +132,4 @@ Also:
 - **No secrets:** no API keys, tokens, personal URLs or machine-specific paths anywhere in the repo.
 - **Clear texts:** short, plain English in `title`, `about`, setting labels, action descriptions, `README.md` and `store.json` `changes`. No marketing claims.
 - **Icon and screenshots:** `icon.png` is crisp at small sizes (256×256 PNG, ≤ 256 KiB); optional screenshots (≤ 4 PNGs, ≤ 256 KiB each) show real usage.
-- **Simple, self-contained code:** Go standard library and `sdk` only; plain JavaScript without npm or a build step.
+- **Simple, self-contained code:** Go standard library and `sdk` only; plain JavaScript without npm or a build step. A module in another language only where Go cannot do it: rebuild it and compare ([docs/publishing.md](docs/publishing.md#plugin-folder-in-this-repository)).

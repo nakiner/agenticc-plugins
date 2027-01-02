@@ -37,6 +37,7 @@ Each time after `go run ./tools/publish`, delete `dist/` and revert `index.json`
 
 - **JavaScript:** single file in `code.js` (≤ 1 MiB), plain JS, no npm, no build step, no `import`/`export`.
 - **Go:** standard library and this repository's `sdk` only (`go.mod` has no dependencies); compile WASM with `GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0`.
+- **A module in another language:** pinned `build.sh` in `src/<module>/`, the module committed, no `"build"` ([docs/publishing.md](docs/publishing.md#plugin-folder-in-this-repository)).
 - **Strict JSON:** no unknown fields or duplicate keys in `plugin.json`; an action and a panel element have only the fields of their kind.
 - **Module answers:** the last line of every answer to an event is `{"do": "end"}` (`sdk` writes it). A tool's answer has none.
 - **Named files exist:** everything `plugin.json` names, `${plugin}/…` included, is in the plugin's folder.
